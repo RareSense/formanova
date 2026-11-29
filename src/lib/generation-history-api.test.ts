@@ -500,3 +500,11 @@ describe('jewelry CAD workflows in history', () => {
     expect(isRingCadWorkflow('jewelry_photoshoot')).toBe(false);
   });
 });
+
+describe('jewelry design pictures (design_image_v1)', () => {
+  it('lands in jewelry_design even when the backend says unknown', () => {
+    expect(resolveSourceType('unknown', 'design_image_v1')).toBe('jewelry_design');
+    expect(resolveSourceType(undefined, 'design_image_v1')).toBe('jewelry_design');
+    expect(resolveSourceType('jewelry_design', 'design_image_v1')).toBe('jewelry_design');
+  });
+});

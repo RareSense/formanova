@@ -127,6 +127,7 @@ export function WorkflowSection({
 export const SectionIcons = {
   photo: <PeopleIcon className="h-4 w-4" />,
   productShot: <RingIcon className="h-4 w-4" />,
+  jewelryDesign: <ImageIcon className="h-4 w-4" />,
   cadRender: <Box className="h-4 w-4" />,
   textToCad: <RingIcon className="h-4 w-4" />,
   imageToCad: <ImageIcon className="h-4 w-4" />,

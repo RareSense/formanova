@@ -71,7 +71,7 @@ export function usePrefetchGenerations() {
         saveCache(valid, enriched);
 
         // Start background enrichment for the first ~15 workflows (covers page 1 of all sections)
-        const { extractPhotoThumbnail, extractCadTextData, extractProductShotThumbnail } = await getExtractors();
+        const { extractPhotoThumbnail, extractCadTextData, extractProductShotThumbnail, extractJewelryDesignThumbnail } = await getExtractors();
         const toEnrich = valid
           .filter(w => w.status === 'completed' || (w.source_type === 'text_to_cad' && w.status === 'failed'))
           .slice(0, 15);
@@ -82,8 +82,10 @@ export function usePrefetchGenerations() {
           const results = await Promise.allSettled(
             batch.map(async (wf) => {
               const details = await getWorkflowDetails(wf.workflow_id);
-              if (wf.source_type === 'product_shot') {
-                const thumb = extractProductShotThumbnail(details.steps ?? []);
+              if (wf.source_type === 'product_shot' || wf.source_type === 'jewelry_design') {
+                const thumb = wf.source_type === 'jewelry_design'
+                  ? extractJewelryDesignThumbnail(details.steps ?? [])
+                  : extractProductShotThumbnail(details.steps ?? []);
                 return { id: wf.workflow_id, thumbnail_url: thumb ?? '' };
               }
               if (wf.source_type === 'text_to_cad' || wf.source_type === 'image_to_cad') {

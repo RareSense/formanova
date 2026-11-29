@@ -17,7 +17,7 @@ export { fetchCadResult };
 
 // ─── Types ──────────────────────────────────────────────────────────
 
-export type SourceType = 'photo' | 'product_shot' | 'cad_render' | 'text_to_cad' | 'image_to_cad' | 'unknown';
+export type SourceType = 'photo' | 'product_shot' | 'cad_render' | 'text_to_cad' | 'image_to_cad' | 'jewelry_design' | 'unknown';
 
 export interface WorkflowSummary {
   workflow_id: string;
@@ -221,6 +221,7 @@ export async function listMyWorkflows(
       text_to_cad: mapped.filter(w => w.source_type === 'text_to_cad').length,
       cad_render: mapped.filter(w => w.source_type === 'cad_render').length,
       image_to_cad: mapped.filter(w => w.source_type === 'image_to_cad').length,
+      jewelry_design: mapped.filter(w => w.source_type === 'jewelry_design').length,
       unknown: mapped.filter(w => w.source_type === 'unknown').length,
     });
   }
@@ -394,6 +395,10 @@ export function inferSourceType(name: string): SourceType {
 
   if (isRingCadWorkflow(name)) return 'image_to_cad';
 
+  // CAD Studio design pictures (design_image_v1). The backend has no
+  // source_type for these yet, so the name is the only signal.
+  if (lower.startsWith('design_image')) return 'jewelry_design';
+
   // Text-to-CAD workflows (ring_full_pipeline, ring_generate, text_to_cad, etc.)
   if (
     lower.includes('ring_full_pipeline') ||
@@ -461,6 +466,7 @@ const BACKEND_SOURCE_TYPE_MAP: Record<string, SourceType> = {
   cad_text: 'text_to_cad',
   cad_sketch: 'image_to_cad',
   cad_render: 'cad_render',
+  jewelry_design: 'jewelry_design',
 };
 
 /**

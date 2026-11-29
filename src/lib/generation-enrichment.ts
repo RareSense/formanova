@@ -296,3 +296,41 @@ export function extractCadTextData(steps: any[]) {
   const front = screenshots[0];
   return { thumbnail_url: front?.url ?? '', screenshots, glb_url, glb_filename, threedm_url, ai_model };
 }
+
+// ── Jewelry design picture extraction (design_image_v1) ──────────────
+
+function findImageArtifact(obj: unknown, depth = 0): { uri?: unknown; sha256?: unknown } | null {
+  if (!obj || typeof obj !== 'object' || depth > 6) return null;
+  const record = obj as Record<string, unknown>;
+  const direct = record.image_artifact;
+  if (direct && typeof direct === 'object') return direct as { uri?: unknown; sha256?: unknown };
+  for (const value of Object.values(record)) {
+    const found = findImageArtifact(value, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * The picture a CAD Studio design run made. Its step output carries it as
+ * `image_artifact` ({ uri, sha256 }); history hands the uri back as the
+ * artifact proxy, so it is resolved to the same-origin /api/artifacts form.
+ * The last step that made a picture wins; otherwise the generic scan is used.
+ */
+export function extractJewelryDesignThumbnail(steps: Array<{ output_data?: unknown; output?: unknown }>): string | null {
+  for (let i = steps.length - 1; i >= 0; i -= 1) {
+    const out = steps[i]?.output_data ?? steps[i]?.output ?? {};
+    const artifact = findImageArtifact(out);
+    if (!artifact) continue;
+    const uri = typeof artifact.uri === 'string' ? artifact.uri : '';
+    const sha = typeof artifact.sha256 === 'string' && /^[a-f0-9]{64}$/i.test(artifact.sha256)
+      ? artifact.sha256
+      : uri.match(/\/api\/artifacts\/([a-f0-9]{64})/i)?.[1];
+    if (sha) return `/api/artifacts/${sha.toLowerCase()}`;
+    if (typeof artifact.uri === 'string') {
+      const url = azureUriToUrl(artifact.uri);
+      if (url) return url;
+    }
+  }
+  return extractProductShotThumbnail(steps);
+}
