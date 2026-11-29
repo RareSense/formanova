@@ -13,7 +13,7 @@ import {
   fetchCadResult,
   type WorkflowSummary,
 } from '@/lib/generation-history-api';
-import { extractPhotoThumbnail, extractCadTextData, extractProductShotThumbnail } from '@/lib/generation-enrichment';
+import { extractPhotoThumbnail, extractCadTextData, extractProductShotThumbnail, extractJewelryDesignThumbnail } from '@/lib/generation-enrichment';
 import { fetchUserAssets, getAssetDisplayName } from '@/lib/assets-api';
 import {
   loadCache,
@@ -35,7 +35,7 @@ import CADRuntimeErrorBoundary from '@/components/cad/CADRuntimeErrorBoundary';
 
 const PER_PAGE = 5;
 
-type SourceType = 'photo' | 'product_shot' | 'cad_render' | 'text_to_cad' | 'image_to_cad';
+type SourceType = 'photo' | 'product_shot' | 'cad_render' | 'text_to_cad' | 'image_to_cad' | 'jewelry_design';
 
 interface SectionState {
   workflows: WorkflowSummary[];
@@ -73,6 +73,7 @@ export default function Generations() {
 
   const [photoPage, setPhotoPage] = useState(1);
   const [productShotPage, setProductShotPage] = useState(1);
+  const [jewelryDesignPage, setJewelryDesignPage] = useState(1);
   const [textCadPage, setTextCadPage] = useState(1);
   const [imageCadPage, setImageCadPage] = useState(1);
   const [inspirationCadPage, setInspirationCadPage] = useState(1);
@@ -112,7 +113,7 @@ export default function Generations() {
           const workflow = visibleCachedWorkflows.find((w) => w.workflow_id === workflowId);
           if (!workflow) return false;
           if (Object.keys(data).length === 0) return false;
-          if (workflow?.source_type === 'product_shot' && data.thumbnail_url === '') return false;
+          if ((workflow?.source_type === 'product_shot' || workflow?.source_type === 'jewelry_design') && data.thumbnail_url === '') return false;
           const isCad = workflow?.source_type === 'text_to_cad' || workflow?.source_type === 'image_to_cad';
           if (isCad && data.screenshots !== undefined && !data.glb_url) return false;
           return true;
@@ -233,6 +234,7 @@ export default function Generations() {
 
   const photoSection = getSection('photo', photoPage, true);
   const productShotSection = getSection('product_shot', productShotPage, true);
+  const jewelryDesignSection = getSection('jewelry_design', jewelryDesignPage, true);
   // CAD runs carry the flow that started them; older runs fall back to their inputs.
   const cadFlow = (w: WorkflowSummary) => w.client_flow ?? (w.source_type === 'text_to_cad' ? 'idea' : 'image');
   const getCadSection = (flow: 'image' | 'idea' | 'inspiration', page: number): SectionState => {
@@ -249,7 +251,7 @@ export default function Generations() {
   // Only the cards on the pages being shown are enriched and audited. History
   // now holds every run, so walking all of them first left the shown cards
   // waiting behind hundreds of hidden ones.
-  const shownIdsKey = [photoSection, productShotSection, textCadSection, imageCadSection, inspirationCadSection]
+  const shownIdsKey = [photoSection, productShotSection, jewelryDesignSection, textCadSection, imageCadSection, inspirationCadSection]
     .flatMap(s => s.workflows.map(w => w.workflow_id))
     .join(',');
 
@@ -341,7 +343,7 @@ export default function Generations() {
               }
               return;
             }
-            if (wf.source_type === 'product_shot') {
+            if (wf.source_type === 'product_shot' || wf.source_type === 'jewelry_design') {
               const details = await retryNullable(
                 () => withTimeout(getWorkflowDetails(wf.workflow_id), 5000),
                 2,
@@ -350,7 +352,9 @@ export default function Generations() {
                 if (!cancelled) applyEnrichment(wf.workflow_id, { thumbnail_url: '' });
                 return;
               }
-              const thumbnail_url = extractProductShotThumbnail(details.steps ?? []);
+              const thumbnail_url = wf.source_type === 'jewelry_design'
+                ? extractJewelryDesignThumbnail(details.steps ?? [])
+                : extractProductShotThumbnail(details.steps ?? []);
               if (thumbnail_url) preloadImage(thumbnail_url);
               if (!cancelled) applyEnrichment(wf.workflow_id, { thumbnail_url: thumbnail_url ?? '' });
               return;
@@ -537,6 +541,19 @@ export default function Generations() {
               onPageChange={setProductShotPage}
               onWorkflowClick={() => {}}
               onUpscaled={() => setRefreshKey(k => k + 1)}
+            />
+
+            <WorkflowSection
+              title="Jewelry Designs"
+              subtitle="Design pictures from CAD Studio"
+              icon={SectionIcons.jewelryDesign}
+              workflows={jewelryDesignSection.workflows}
+              loading={jewelryDesignSection.loading}
+              currentPage={jewelryDesignSection.page}
+              totalPages={jewelryDesignSection.totalPages}
+              columns={5}
+              onPageChange={setJewelryDesignPage}
+              onWorkflowClick={() => {}}
             />
 
             <CADRuntimeErrorBoundary

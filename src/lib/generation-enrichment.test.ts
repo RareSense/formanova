@@ -303,3 +303,21 @@ describe('extractProductShotThumbnail', () => {
     expect(extractProductShotThumbnail(steps)).toBe('https://cdn.example.com/container/output/real-result.jpg');
   });
 });
+
+describe('extractJewelryDesignThumbnail', () => {
+  const sha = 'ab'.repeat(32);
+  it('uses the sha256 of the picture the design run made', async () => {
+    const { extractJewelryDesignThumbnail } = await import('./generation-enrichment');
+    const steps = [{ tool: 'design_image', output: { result: { image_artifact: { uri: `https://formanova.ai/api/artifacts/${sha}`, sha256: sha, type: 'image/jpeg' } } } }];
+    expect(extractJewelryDesignThumbnail(steps)).toBe(`/api/artifacts/${sha}`);
+  });
+  it('falls back to the proxy uri when no sha256 is given', async () => {
+    const { extractJewelryDesignThumbnail } = await import('./generation-enrichment');
+    const steps = [{ output: { result: { image_artifact: { uri: `https://formanova.ai/api/artifacts/${sha}` } } } }];
+    expect(extractJewelryDesignThumbnail(steps)).toBe(`/api/artifacts/${sha}`);
+  });
+  it('returns null when no step made a picture', async () => {
+    const { extractJewelryDesignThumbnail } = await import('./generation-enrichment');
+    expect(extractJewelryDesignThumbnail([{ output: {} }])).toBeNull();
+  });
+});

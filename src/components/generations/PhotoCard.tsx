@@ -36,7 +36,8 @@ export function PhotoCard({ workflow, index, onUpscaled }: { workflow: WorkflowS
   const [previewOpen, setPreviewOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [displayName, setDisplayName] = useState<string | null>(
-    () => loadPhotoRenames()[workflow.workflow_id] ?? workflow.output_asset_name ?? null,
+    () => loadPhotoRenames()[workflow.workflow_id] ?? workflow.output_asset_name ??
+      (workflow.source_type === 'jewelry_design' ? 'Jewelry Design' : null),
   );
   const [renameValue, setRenameValue] = useState('');
 
@@ -199,7 +200,7 @@ export function PhotoCard({ workflow, index, onUpscaled }: { workflow: WorkflowS
           >
             <OptimizedImage
               src={resolvedThumbnail ?? ""}
-              alt={workflow.name || 'Generation preview'}
+              alt={workflow.source_type === 'jewelry_design' ? 'Jewelry Design' : workflow.name || 'Generation preview'}
               sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 20vw"
               className="w-full aspect-square object-cover transition-transform duration-300 group-hover:scale-105"
             />
@@ -224,6 +225,13 @@ export function PhotoCard({ workflow, index, onUpscaled }: { workflow: WorkflowS
           </div>
         ) : null}
         </div>
+
+        {/* A design picture with no linked asset still says what it is. */}
+        {!workflow.output_asset_id && workflow.source_type === 'jewelry_design' && (
+          <div className="mx-2 sm:mx-3 mt-2 min-w-0 text-center font-mono text-[10px] tracking-wider text-foreground truncate">
+            Jewelry Design
+          </div>
+        )}
 
         {/* Rename row - only when asset is linked */}
         {workflow.output_asset_id && (
