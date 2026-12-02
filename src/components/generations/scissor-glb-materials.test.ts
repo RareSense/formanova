@@ -139,6 +139,58 @@ describe('applyHistoryPreviewMaterials', () => {
     expect((stone.material as THREE.MeshPhysicalMaterial).color.getHex()).toBe(0xe86aa6);
   });
 
+  it('keeps a finished white gold and teal stone on a forced-palette card without the authored mark', () => {
+    const whiteGold = new THREE.MeshStandardMaterial({ color: 0xdedee3, metalness: 1, roughness: 0.12 });
+    const tourmaline = new THREE.MeshStandardMaterial({ color: 0x0d736b, metalness: 0, roughness: 0.02, transparent: true, opacity: 0.75 });
+    const model = new THREE.Group();
+    const bail = meshNamed('BAIL', whiteGold);
+    const stone = meshNamed('GEMSTONE_TOURMALINE', tourmaline);
+    model.add(bail, stone);
+    markEmbeddedGltfMaterials({
+      scene: model,
+      parser: {
+        associations: new Map([[bail, { meshes: 0, primitives: 0 }], [stone, { meshes: 1, primitives: 0 }]]),
+        json: {
+          meshes: [{ primitives: [{ material: 0 }] }, { primitives: [{ material: 1 }] }],
+          materials: [
+            { name: '14K_White_Gold', pbrMetallicRoughness: { baseColorFactor: [0.871, 0.871, 0.89, 1], metallicFactor: 1 } },
+            { name: 'Lagoon_Tourmaline', pbrMetallicRoughness: { baseColorFactor: [0.051, 0.451, 0.42, 0.749], metallicFactor: 0 } },
+          ],
+        },
+      },
+    });
+
+    applyHistoryPreviewMaterials(model, true);
+
+    expect((bail.material as THREE.MeshStandardMaterial).color.getHex()).toBe(0xdedee3);
+    expect((stone.material as THREE.MeshStandardMaterial).color.getHex()).toBe(0x0d736b);
+  });
+
+  it('still paints pipeline placeholder and grey clay materials with the palette', () => {
+    const model = new THREE.Group();
+    const shank = meshNamed('Shank', new THREE.MeshStandardMaterial({ color: 0xffffff }));
+    const clay = meshNamed('Head', new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0 }));
+    model.add(shank, clay);
+    markEmbeddedGltfMaterials({
+      scene: model,
+      parser: {
+        associations: new Map([[shank, { meshes: 0, primitives: 0 }], [clay, { meshes: 1, primitives: 0 }]]),
+        json: {
+          meshes: [{ primitives: [{ material: 0 }] }, { primitives: [{ material: 1 }] }],
+          materials: [
+            { name: 'formanova_metal', pbrMetallicRoughness: { metallicFactor: 1 } },
+            { name: 'clay', pbrMetallicRoughness: { baseColorFactor: [0.47, 0.47, 0.47, 1], metallicFactor: 0 } },
+          ],
+        },
+      },
+    });
+
+    applyHistoryPreviewMaterials(model, true);
+
+    expect((shank.material as THREE.MeshStandardMaterial).color.getHex()).toBe(0xffd88a);
+    expect((clay.material as THREE.MeshStandardMaterial).color.getHex()).toBe(0xffd88a);
+  });
+
   it('still gives the palette to a part without a material in a file marked as authored', () => {
     const model = new THREE.Group();
     const mesh = meshNamed('Shank');
