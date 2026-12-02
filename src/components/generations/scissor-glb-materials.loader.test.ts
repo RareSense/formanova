@@ -4,7 +4,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { applyHistoryPreviewMaterials, markEmbeddedGltfMaterials } from './scissor-glb-materials';
 
 /** A one-triangle GLB whose only mesh carries a dark, rough metal material. */
-function buildGlb(assetExtras?: Record<string, unknown>): ArrayBuffer {
+function buildGlb(assetExtras?: Record<string, unknown>, material: Record<string, unknown> = {
+  name: 'Gold_black_rhodium',
+  pbrMetallicRoughness: { baseColorFactor: [0.02, 0.02, 0.03, 1], metallicFactor: 1, roughnessFactor: 0.3 },
+}): ArrayBuffer {
   const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
   const json = {
     asset: { version: '2.0', ...(assetExtras ? { extras: assetExtras } : {}) },
@@ -12,10 +15,7 @@ function buildGlb(assetExtras?: Record<string, unknown>): ArrayBuffer {
     scenes: [{ nodes: [0] }],
     nodes: [{ mesh: 0, name: 'gold_black_rhodium_pave_hoop' }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
-    materials: [{
-      name: 'Gold_black_rhodium',
-      pbrMetallicRoughness: { baseColorFactor: [0.02, 0.02, 0.03, 1], metallicFactor: 1, roughnessFactor: 0.3 },
-    }],
+    materials: [material],
     accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }],
     bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: positions.byteLength }],
     buffers: [{ byteLength: positions.byteLength }],
@@ -53,9 +53,17 @@ async function loadForcedPaletteCard(glb: ArrayBuffer): Promise<THREE.MeshStanda
 }
 
 describe('forced-palette cards, through the real GLTF loader', () => {
-  it('shows gold on a GLB that does not mark its materials (unchanged behaviour)', async () => {
-    const material = await loadForcedPaletteCard(buildGlb());
+  it('shows gold on an unmarked GLB that embeds grey clay', async () => {
+    const material = await loadForcedPaletteCard(buildGlb(undefined, {
+      name: 'clay', pbrMetallicRoughness: { baseColorFactor: [0.47, 0.47, 0.47, 1], metallicFactor: 0 },
+    }));
     expect(material.color.getHex()).toBe(0xffd88a);
+  });
+
+  it('keeps a finished metal on an unmarked GLB (hand-built delivery without the mark)', async () => {
+    const material = await loadForcedPaletteCard(buildGlb());
+    expect(material.name).toBe('Gold_black_rhodium');
+    expect(material.color.getHex()).not.toBe(0xffd88a);
   });
 
   it('keeps the file materials on a GLB marked formanovaMaterials: "authored"', async () => {

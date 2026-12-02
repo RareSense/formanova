@@ -28,6 +28,7 @@ interface ParsedGltfMaterialMetadata {
     json: {
       asset?: { extras?: unknown };
       meshes?: Array<{ primitives?: Array<{ material?: number }> }>;
+      materials?: GltfMaterialJson[];
     };
   };
 }
@@ -51,6 +52,31 @@ function fallbackGemColor(name: string): number {
   return GEM_COLORS.find(([pattern]) => pattern.test(name))?.[1] ?? 0x4f7ce0;
 }
 
+interface GltfMaterialJson {
+  name?: string;
+  extensions?: Record<string, unknown>;
+  pbrMetallicRoughness?: { baseColorFactor?: number[]; metallicFactor?: number };
+}
+
+// Materials the CAD pipeline writes carry a name only (no colour or factors).
+const PIPELINE_MATERIAL_NAME = /^formanova_(metal|gem)$/i;
+
+/** A material that is clearly a finished look, not grey clay or a pipeline
+ * placeholder: an explicit metal (metallicFactor >= 0.5), a real colour
+ * (white gold next to a teal tourmaline), or a see-through stone. Hand-built
+ * deliveries exported without the authored mark were repainted yellow gold
+ * with white stones on the delivered card. */
+export function looksLikeFinishedMaterial(material: GltfMaterialJson | undefined): boolean {
+  if (!material || PIPELINE_MATERIAL_NAME.test(material.name ?? '')) return false;
+  if (material.extensions && 'KHR_materials_transmission' in material.extensions) return true;
+  const pbr = material.pbrMetallicRoughness ?? {};
+  if (typeof pbr.metallicFactor === 'number' && pbr.metallicFactor >= 0.5) return true;
+  const c = pbr.baseColorFactor;
+  if (!c || c.length < 3) return false;
+  if (Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]) >= 0.15) return true;
+  return c.length > 3 && c[3] < 0.95;
+}
+
 function declaresAuthoredMaterials(extras: unknown): boolean {
   return typeof extras === 'object' && extras !== null
     && (extras as Record<string, unknown>)[AUTHORED_MATERIALS_KEY] === AUTHORED_MATERIALS_MARK;
@@ -69,7 +95,8 @@ export function markEmbeddedGltfMaterials(gltf: ParsedGltfMaterialMetadata): voi
       : gltf.parser.json.meshes?.[association.meshes]?.primitives?.[association.primitives];
     const embedded = primitive?.material !== undefined;
     child.userData[HAS_EMBEDDED_GLTF_MATERIAL] = embedded;
-    child.userData[HAS_AUTHORED_GLTF_MATERIAL] = authored && embedded;
+    child.userData[HAS_AUTHORED_GLTF_MATERIAL] = embedded
+      && (authored || looksLikeFinishedMaterial(gltf.parser.json.materials?.[primitive.material as number]));
   });
 }
 
