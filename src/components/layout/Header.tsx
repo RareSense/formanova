@@ -16,6 +16,7 @@ function ShopifyMenuIcon({ className }: { className?: string }) {
 import { useAuth } from '@/contexts/AuthContext';
 import { useIsAdmin } from '@/hooks/useIsAdmin';
 import { useUserType } from '@/hooks/useUserType';
+import { heldCreditsLabel } from '@/lib/credits-api';
 import { useCredits } from '@/contexts/CreditsContext';
 import { useGenerations, buildCadRestorePath } from '@/contexts/GenerationsContext';
 import {
@@ -145,7 +146,8 @@ export function Header() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut, signInWithGoogle } = useAuth();
-  const { credits, lastDelta } = useCredits();
+  const { credits, available, reserved, lastDelta } = useCredits();
+  const heldCredits = heldCreditsLabel(available, reserved);
   const isAdmin = useIsAdmin();
   const isJewelryBrand = useUserType() === 'jewelry_brand';
   const [visibleDelta, setVisibleDelta] = useState<{ amount: number; id: number } | null>(null);
@@ -250,8 +252,8 @@ export function Header() {
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-border/40 hover:border-border transition-colors"
                   >
                     <img src={creditCoinIcon} alt="" className="h-7 w-7 object-contain" width={28} height={28} loading="eager" decoding="sync" />
-                    <span className="text-sm font-medium text-foreground">
-                      {credits !== null ? credits : '—'}
+                    <span className="whitespace-nowrap text-sm font-medium text-foreground">
+                      {heldCredits ?? (credits !== null ? credits : '—')}
                     </span>
                   </Link>
                   {/* Animated delta badge — CSS animation (no framer-motion) */}
@@ -439,7 +441,7 @@ export function Header() {
                 <Link to="/credits">
                   <Button variant="outline" size="lg" className="gap-2 w-full">
                     <img src={creditCoinIcon} alt="" className="h-7 w-7 object-contain" width={28} height={28} loading="eager" decoding="sync" />
-                    My Credits
+                    {heldCredits ?? 'My Credits'}
                   </Button>
                 </Link>
                 {isJewelryBrand && (

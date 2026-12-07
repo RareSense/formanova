@@ -32,6 +32,8 @@ const memory = vi.hoisted(() => ({
   openPastLink: () => null,
 }));
 vi.mock('@/lib/ruby-call/call-memory', () => memory);
+const ACCOUNT = vi.hoisted(() => ({ cad_requests: [], credits: { balance: 160, reserved: 0, available: 160 } }));
+vi.mock('@/lib/ruby-call/account', () => ({ fetchAccount: async () => ACCOUNT }));
 
 const SUMMARY = { mime: 'audio/webm', final_sha256: 'f', parts: [{ seq: 0, sha256: 's', bytes: 3 }], duration_ms: 9, audio_seen: true, failed_parts: 0 };
 
@@ -124,6 +126,7 @@ describe('RubyCallDialog', () => {
       clientEmail: 'a@b.c',
       caller: memory.callerContext(),
       pastCalls: [{ date: 'd', lead: {}, transcript: 'Ruby: hi', uploads: 0, links: 0 }],
+      account: ACCOUNT,
     });
     expect(api.callAudioUploader).toHaveBeenCalledWith('wf1', 'cs1');
     expect(f.recorder.setUploader).toHaveBeenCalledWith('uploader');

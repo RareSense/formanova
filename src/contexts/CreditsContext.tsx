@@ -10,6 +10,9 @@ interface CreditDelta {
 
 interface CreditsContextType {
   credits: number | null;
+  /** Held by runs in progress, and what is left to spend. */
+  reserved: number;
+  available: number | null;
   loading: boolean;
   refreshCredits: () => Promise<void>;
   /** Last balance change — use to show animated +/- badge */
@@ -25,6 +28,7 @@ export function CreditsProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [credits, setCredits] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [reserved, setReserved] = useState(0);
   const [lastDelta, setLastDelta] = useState<CreditDelta | null>(null);
   const prevCreditsRef = useRef<number | null>(null);
   const isInitialLoadRef = useRef(true);
@@ -35,6 +39,7 @@ export function CreditsProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await fetchBalance();
       setCredits(data.balance);
+      setReserved(data.reserved ?? data.reserved_balance ?? 0);
     } catch (error: any) {
       if (error instanceof AuthExpiredError) {
         setCredits(null);
@@ -100,8 +105,10 @@ export function CreditsProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user?.id, refreshCredits]);
 
+  const available = credits === null ? null : credits - reserved;
+
   return (
-    <CreditsContext.Provider value={{ credits, loading, refreshCredits, lastDelta }}>
+    <CreditsContext.Provider value={{ credits, reserved, available, loading, refreshCredits, lastDelta }}>
       {children}
     </CreditsContext.Provider>
   );

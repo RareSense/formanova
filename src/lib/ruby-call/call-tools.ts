@@ -3,6 +3,7 @@
  * gets back; nothing here throws (errors become `{error}`). The page supplies a
  * ToolHost for the screen and call state.
  */
+import { fetchAccount } from './account';
 import { isReachChannel, reachField } from './reach-contact';
 import type { ToolOutput, ToolRunner } from './delegation';
 import { createPaymentLink as createPaymentLinkDefault } from './payment-link';
@@ -80,6 +81,7 @@ export interface ToolApi {
   runQuote(req: QuoteRequest): Promise<Record<string, unknown>>;
   runNegotiate(args: Record<string, unknown>): Promise<Record<string, unknown>>;
   createPaymentLink: typeof createPaymentLinkDefault;
+  readAccount?: typeof fetchAccount;
 }
 
 const DEFAULT_API: ToolApi = {
@@ -202,6 +204,11 @@ export function createCallTools(host: ToolHost, api: ToolApi = DEFAULT_API): Too
   let nextStepsSaid = false;
   let quotesShown = 0;
   const tools: Record<string, (args: Record<string, unknown>) => Promise<ToolOutput> | ToolOutput> = {
+    check_account: async () => {
+      const { cad_requests, credits } = await (api.readAccount ?? fetchAccount)();
+      const unseen = 'cannot be read right now: say you cannot see it, never guess';
+      return { cad_requests: cad_requests ?? unseen, credits: credits ?? unseen };
+    },
     show_on_screen: async (args) => {
       const panel = panelFromShowArgs(args);
       if ('error' in panel) return panel;

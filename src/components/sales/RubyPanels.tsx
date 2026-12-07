@@ -84,6 +84,11 @@ function PanelBody({
       return (
         <>
           <Rows columns={panel.columns} rows={panel.rows} highlight={panel.highlight} total={panel.total} compact={compact} />
+          <CopyButton
+            className="mt-3"
+            text={[panel.columns, ...panel.rows].map((r) => r.join('\t')).concat(panel.total ? [`Total\t${panel.total}`] : []).join('\n')}
+            label={`Copy ${panel.title}`}
+          />
           {panel.delivery && <p className="mt-3 break-words text-sm">{panel.delivery}</p>}
           {panel.schedule && <Schedule plan={panel.schedule} />}
           {panel.note && !compact && <Note text={panel.note} />}
@@ -93,6 +98,15 @@ function PanelBody({
       return (
         <>
           <Rows columns={['Item']} rows={panel.items.map((i) => [i])} compact={compact} />
+          <CopyButton className="mt-3" text={panel.items.join('\n')} label={`Copy ${panel.title}`} />
+          {panel.note && !compact && <Note text={panel.note} />}
+        </>
+      );
+    case 'text':
+      return (
+        <>
+          <p className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words border border-border/70 p-3 text-sm">{panel.text}</p>
+          <CopyButton className="mt-3" text={panel.text} label={`Copy ${panel.title}`} />
           {panel.note && !compact && <Note text={panel.note} />}
         </>
       );
@@ -122,12 +136,15 @@ function PanelBody({
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">Write to the FormaNova team and they will get back to you.</p>
           <p className="break-all font-mono text-sm">{TEAM_EMAIL}</p>
-          <Button asChild size="lg" className="h-12 w-full px-6 sm:w-auto">
-            <a href={`mailto:${TEAM_EMAIL}`}>
-              <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
-              Email the team
-            </a>
-          </Button>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Button asChild size="lg" className="h-12 w-full px-6">
+              <a href={`mailto:${TEAM_EMAIL}`}>
+                <Mail className="mr-2 h-4 w-4" aria-hidden="true" />
+                Email the team
+              </a>
+            </Button>
+            <CopyButton text={TEAM_EMAIL} label="Copy email address" caption="Copy email" />
+          </div>
         </div>
       );
     case 'deal':
@@ -246,21 +263,21 @@ function Schedule({ plan }: { plan: Installment[] }) {
   );
 }
 
-function CopyLinkButton({ url, label }: { url: string; label: string }) {
+function CopyButton({ text, label, caption = 'Copy', className = '' }: { text: string; label: string; caption?: string; className?: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      /* clipboard blocked: the link is still on the Pay button */
+      /* clipboard blocked: the text is still on screen (a payment link is on the Pay button) */
     }
   };
   return (
-    <Button variant="outline" size="lg" className="h-12 w-full px-4" aria-label={label} onClick={() => void copy()}>
+    <Button variant="outline" size="lg" className={`h-12 w-full px-4 ${className}`} aria-label={label} onClick={() => void copy()}>
       {copied ? <Check className="mr-2 h-4 w-4" /> : <Copy className="mr-2 h-4 w-4" />}
-      {copied ? 'Copied' : 'Copy link'}
+      {copied ? 'Copied' : caption}
     </Button>
   );
 }
@@ -303,7 +320,7 @@ function Deal({ panel, compact }: { panel: Extract<Panel, { kind: 'deal' }>; com
                     </a>
                   </Button>
                 )}
-                <CopyLinkButton url={p.url} label={`Copy link for payment ${p.n}`} />
+                <CopyButton text={p.url} caption="Copy link" label={`Copy link for payment ${p.n}`} />
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">Link sent by email when we deliver</p>
