@@ -192,11 +192,16 @@ export default function GenerationProgress({
 
               {isQueued && (
                 <>
-                  <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-[15px]">
-                    Your CAD starts as soon as the queue clears. You&rsquo;ll have it within 24 hours.
+                  {/* The wait is what people call about, so it is the loudest
+                      thing on the screen after the heading. */}
+                  <p className="mx-auto mt-5 max-w-[470px] border-2 border-[hsl(var(--formanova-hero-accent))] bg-[hsl(var(--formanova-hero-accent)/0.1)] px-4 py-4 font-display text-[24px] uppercase leading-tight tracking-[0.06em] text-foreground sm:text-[30px]">
+                    Ready within <span className="whitespace-nowrap text-[hsl(var(--formanova-hero-accent))]">24 hours</span>
                   </p>
-                  <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                    We&rsquo;ll email you when it&rsquo;s ready.
+                  <p className="mt-4 text-base font-semibold leading-6 text-foreground">
+                    Your request is saved. You can safely close this tab.
+                  </p>
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    Your CAD starts as soon as the queue clears. We&rsquo;ll email you when it&rsquo;s ready.
                   </p>
                 </>
               )}
