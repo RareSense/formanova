@@ -73,9 +73,7 @@ export function GenerationIndicator() {
     if (mostRecent.kind === 'cad') {
       const cadRoute = mostRecent.cadRoute ?? '/image-to-cad';
       navigate(
-        mostRecent.status === 'completed'
-          ? buildCadRestorePath(mostRecent.workflowId, mostRecent.glbUrl ?? null, cadRoute, 'header')
-          : cadRoute,
+        buildCadRestorePath(mostRecent.workflowId, mostRecent.glbUrl ?? null, cadRoute, 'header'),
       );
       return;
     }

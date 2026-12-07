@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { useLocation, MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 
 import { GenerationIndicator, Header, isNavLinkActivePath } from './Header';
@@ -7,7 +7,7 @@ import { GenerationIndicator, Header, isNavLinkActivePath } from './Header';
 const mockGenerations = vi.hoisted(() => ({ list: [] as unknown[] }));
 vi.mock('@/contexts/GenerationsContext', () => ({
   useGenerations: () => ({ generations: mockGenerations.list }),
-  buildCadRestorePath: vi.fn(),
+  buildCadRestorePath: vi.fn((id: string, _glb: string | null, route: string) => `${route}?workflow_id=${id}`),
 }));
 
 const mockAuth = vi.hoisted(() => ({ user: null as null | { id: string; email: string } }));
@@ -38,6 +38,16 @@ function renderPill() {
 }
 
 describe('GenerationIndicator', () => {
+  it('opens the workspace of the queued run when the pill is clicked', () => {
+    mockGenerations.list = [running({ supervised: true, cadRoute: '/text-to-cad' })];
+    let at = '';
+    const Where = () => { const l = useLocation(); at = l.pathname + l.search; return null; };
+    render(<MemoryRouter><GenerationIndicator /><Where /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'In queue' }));
+    expect(at.startsWith('/text-to-cad?')).toBe(true);
+    expect(at).toContain('workflow_id=w1');
+  });
+
   it('shows a calm In queue pill, with no spinner, when every running run is supervised CAD', () => {
     mockGenerations.list = [running({ supervised: true })];
     const { container } = renderPill();
