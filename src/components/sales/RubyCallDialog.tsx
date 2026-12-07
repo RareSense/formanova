@@ -327,6 +327,7 @@ export function RubyCallDialog({ open, onOpenChange, createCall, createRecorder 
               onUpload={call.uploadFiles}
               onLink={call.shareLink}
               onLinkTyping={call.linkTyping}
+              onPayLinkOpened={call.payLinkOpened}
               onReach={call.shareReach}
               onBrief={call.shareBrief}
             />

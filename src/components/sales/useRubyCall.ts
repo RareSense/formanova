@@ -22,7 +22,8 @@ import {
   type CallUpload,
 } from '@/lib/ruby-call/sales-call-api';
 import { ScreenNotes } from '@/lib/ruby-call/screen-notes';
-import { paymentLinkStatus, watchPayment } from '@/lib/ruby-call/payment-link';
+import { paymentLinkStatus } from '@/lib/ruby-call/payment-link';
+import { PaymentChecks, paidRecord, type PaymentResult } from '@/lib/ruby-call/payment-check';
 import {
   trackRubyCallConnected,
   trackRubyCallEnded,
@@ -53,6 +54,16 @@ interface CallStats {
 }
 
 const secondsSince = (t: number) => Math.round((Date.now() - t) / 1000);
+
+const PAID_NOTE =
+  'The client just paid on screen: the payment was received. Thank them warmly in one sentence, say their project has started, then go straight to the production brief and their uploads.';
+
+/** The last payment check of an ending call, and what to do (once) if it finds the payment. */
+interface LastCheck {
+  linkId: string;
+  result: Promise<PaymentResult>;
+  paid: (payment: CallPayment | null) => void;
+}
 
 export type Phase = 'idle' | 'connecting' | 'live' | 'ended' | 'error';
 
@@ -91,8 +102,8 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
   const notesRef = useRef<ScreenNotes | null>(null);
   const sessionRef = useRef<{ callSessionId: string | null; workflowId: string | null; startedAt: string } | null>(null);
   const leadRef = useRef<Record<string, unknown>>({});
-  /** Stops the payment check for the current deal (a new deal or a reset replaces it). */
-  const stopPaymentWatch = useRef<(() => void) | null>(null);
+  /** This call's on-demand payment checks (a reset drops them). */
+  const paymentChecks = useRef<PaymentChecks | null>(null);
   const uploadsRef = useRef<CallUpload[]>([]);
   const linksRef = useRef<CallLink[]>([]);
   const paymentRef = useRef<CallPayment | null>(null);
@@ -167,23 +178,34 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
       );
     };
     const onShow = () => recorderRef.current?.pageShow();
+    // Coming back after opening the payment link is one of the few moments it is checked.
+    const onBlur = () => paymentChecks.current?.pageLeft();
+    const onFocus = () => {
+      if (callRef.current?.getState() === 'live') paymentChecks.current?.pageBack();
+    };
     const onVisibility = () => {
       if (callRef.current?.getState() !== 'live') return;
       note(document.hidden ? 'The client switched to another browser tab.' : 'The client came back to the call tab.');
+      if (document.hidden) onBlur();
+      else onFocus();
     };
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
     window.addEventListener('pagehide', onHide);
     window.addEventListener('pageshow', onShow);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('pagehide', onHide);
       window.removeEventListener('pageshow', onShow);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [note, snapshot]);
 
   const reset = useCallback(() => {
-    stopPaymentWatch.current?.();
-    stopPaymentWatch.current = null;
+    paymentChecks.current?.stop();
+    paymentChecks.current = null;
     setPhase('idle');
     setTurns([]);
     setSpeaker(null);
@@ -249,7 +271,7 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
 
   /** Saves the call whatever way it ended (error, closed window, empty transcript). */
   const saveCall = useCallback(
-    async (turnList: CallTurn[], reason: CallEndReason, recorder: CallRecorder | null) => {
+    async (turnList: CallTurn[], reason: CallEndReason, recorder: CallRecorder | null, last: LastCheck | null) => {
       if (!sessionRef.current) {
         // The session never started, so there is no call to save; just release the audio.
         void recorder?.stop();
@@ -259,8 +281,22 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
       const known = snapshot();
       // A copy first, so a tab closed during the final audio upload loses nothing.
       keepLocally(who, buildPostCallPayload({ ...known, turns: turnList, reason, recording: recorder?.summary() ?? null }));
+      // The last payment check runs beside the save and never holds it up.
+      let found: PaymentResult | null = null;
+      const checked = last?.result.then((r) => {
+        if (r.state !== 'paid') return;
+        found = r;
+        last.paid(known.payment);
+      });
+      const marked = (record: Record<string, unknown>) => (found ? paidRecord(record, last.linkId, found.paidAt) : null);
       const recording = recorder ? await recorder.stop() : null;
-      await saveCallRecord(who, buildPostCallPayload({ ...known, turns: turnList, reason, recording }));
+      const record = buildPostCallPayload({ ...known, turns: turnList, reason, recording });
+      const sent = marked(record) ?? record;
+      await saveCallRecord(who, sent);
+      // Found paid after the record went: send it again, marked paid (billing keeps the later one).
+      await checked;
+      const later = marked(sent);
+      if (later) await saveCallRecord(who, later);
     },
     [snapshot],
   );
@@ -278,8 +314,8 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
       recorderRef.current = recorder;
       const pastCalls = fetchPastCalls();
       const account = fetchAccount();
-      // Owner, 2026-11-08: a link from the last call that is not paid yet is watched once this call is live,
-      // so Ruby hears the moment the caller pays it (her backend already checked it before she picked up).
+      // An unpaid link from the last call can be checked if the caller asks (Ruby's backend already checked
+      // it before she picked up).
       let pastLink: string | null = null;
       notesRef.current?.stop();
       // eslint-disable-next-line prefer-const
@@ -323,6 +359,23 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
         }
       };
 
+      const countPaid = (p: CallPayment | null) => {
+        if (stats.paid) return;
+        stats.paid = true;
+        trackRubyPaymentReceived({
+          amount_cents: p?.installments?.[0]?.amountCents ?? p?.totalCents ?? 0,
+          seconds_into_call: secondsSince(stats.liveAt ?? stats.startedAt),
+        });
+      };
+      const checks = new PaymentChecks({
+        query: (linkId) => paymentLinkStatus(linkId),
+        announce: (_paidAt, tellRuby) => {
+          countPaid(paymentRef.current);
+          if (tellRuby) callRef.current?.appendInstruction(PAID_NOTE);
+        },
+      });
+      paymentChecks.current = checks;
+
       const host: ToolHost = {
         showPanel: (spec) => {
           if (!isCurrent()) return false;
@@ -356,26 +409,9 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
         quoteShown: () => {
           stats.quotes += 1;
         },
-        watchPayment: (linkId, onPaid) => {
-          stopPaymentWatch.current?.();
-          stopPaymentWatch.current = watchPayment(() => paymentLinkStatus(linkId), {
-            isLive: () => isCurrent() && callRef.current?.getState() === 'live',
-            onPaid: (paidAt) => {
-              const p = paymentRef.current;
-              if (!stats.paid) {
-                stats.paid = true;
-                trackRubyPaymentReceived({
-                  amount_cents: p?.installments?.[0]?.amountCents ?? p?.totalCents ?? 0,
-                  seconds_into_call: secondsSince(stats.liveAt ?? stats.startedAt),
-                });
-              }
-              onPaid(paidAt);
-              callRef.current?.appendInstruction(
-                'The client just paid on screen: the payment was received. Thank them warmly in one sentence, say their project has started, then go straight to the production brief and their uploads.',
-              );
-            },
-          });
-        },
+        watchPayment: (linkId, onPaid) => checks.watch(linkId, onPaid),
+        checkPayment: () => checks.ask(),
+        confirmPayment: () => checks.recheck(),
         endAfterGoodbye: () => call?.endAfterGoodbye(),
         callSessionId: () => sessionRef.current?.callSessionId ?? null,
       };
@@ -387,7 +423,7 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
             if (stats.liveAt === null) {
               stats.liveAt = Date.now();
               trackRubyCallConnected({ language, connect_ms: stats.liveAt - stats.startedAt });
-              if (pastLink && !paymentRef.current) host.watchPayment?.(pastLink, () => {});
+              if (pastLink && !paymentRef.current) checks.restore(pastLink, () => {});
             }
           }
         },
@@ -442,8 +478,10 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
             setReconnecting(false);
             setPhase(errorRef.current ? 'error' : 'ended');
           }
+          // Started now, before anything can reset the window.
+          const final = checks.finalCheck();
           try {
-            await saveCall(result.turns, result.reason, recorder);
+            await saveCall(result.turns, result.reason, recorder, final && { ...final, paid: countPaid });
           } catch {
             /* best effort: kept locally and retried on the next visit */
           }
@@ -534,6 +572,9 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
     callRef.current?.appendInstruction(linkMessage(url));
   }, []);
 
+  /** The caller opened or copied the payment link: check once when they come back. */
+  const payLinkOpened = useCallback(() => paymentChecks.current?.linkOpened(), []);
+
   const linkTyping = useCallback(() => note('The client opened the link field and is typing.'), [note]);
 
   /** Live loudness for the orb, read every frame: Ruby's voice, else a softer echo of the caller's. */
@@ -592,6 +633,7 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
     uploadFiles,
     shareLink,
     linkTyping,
+    payLinkOpened,
     shareReach,
     shareBrief,
     voiceLevel,

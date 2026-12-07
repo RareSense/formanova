@@ -3,7 +3,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 const api = vi.hoisted(() => ({ runPaymentLink: vi.fn(), runPaymentStatus: vi.fn() }));
 vi.mock('./sales-call-api', async (orig) => ({ ...(await orig<object>()), ...api }));
 
-import { createPaymentLink, paymentLinkStatus, watchPayment } from './payment-link';
+import { createPaymentLink, paymentLinkStatus } from './payment-link';
 
 const DEAL = { lines: [{ productId: 'ecommerce-1k', quantity: 50 }], turnaround: 'standard', installmentCount: 2 };
 const REQ = { callSessionId: 'cs-1', email: 'a@b.co', quote: {}, installment: 1, amountCents: 17500, deal: DEAL };
@@ -51,48 +51,9 @@ describe('createPaymentLink', () => {
   });
 });
 
-describe('payment status and watching for the payment', () => {
+describe('payment status', () => {
   it('reads paid, open and the rest from the server', async () => {
     api.runPaymentStatus.mockResolvedValue({ status: 'paid', paid_at: '2026-11-04T10:00:00Z' });
     expect(await paymentLinkStatus('plink_1')).toEqual({ status: 'paid', paidAt: '2026-11-04T10:00:00Z' });
-  });
-
-  it('checks every few seconds and calls back once when it is paid, then stops', async () => {
-    vi.useFakeTimers();
-    const check = vi.fn()
-      .mockResolvedValueOnce({ status: 'open', paidAt: null })
-      .mockRejectedValueOnce(new Error('blip'))
-      .mockResolvedValue({ status: 'paid', paidAt: 't' });
-    const onPaid = vi.fn();
-    watchPayment(check, { intervalMs: 5000, maxMs: 60_000, isLive: () => true, onPaid });
-    await vi.advanceTimersByTimeAsync(5000);
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(onPaid).not.toHaveBeenCalled(); // an error is just a missed check
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(onPaid).toHaveBeenCalledWith('t');
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(check).toHaveBeenCalledTimes(3);
-  });
-
-  it('stops when the call ends, when the link is dead, or after the time limit', async () => {
-    vi.useFakeTimers();
-    let live = true;
-    const check = vi.fn().mockResolvedValue({ status: 'open', paidAt: null });
-    watchPayment(check, { intervalMs: 5000, maxMs: 60_000, isLive: () => live, onPaid: vi.fn() });
-    await vi.advanceTimersByTimeAsync(5000);
-    live = false;
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(check).toHaveBeenCalledTimes(1);
-
-    const expired = vi.fn().mockResolvedValue({ status: 'expired', paidAt: null });
-    watchPayment(expired, { intervalMs: 5000, maxMs: 60_000, isLive: () => true, onPaid: vi.fn() });
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(expired).toHaveBeenCalledTimes(1);
-
-    const forever = vi.fn().mockResolvedValue({ status: 'open', paidAt: null });
-    const stop = watchPayment(forever, { intervalMs: 5000, maxMs: 12_000, isLive: () => true, onPaid: vi.fn() });
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(forever).toHaveBeenCalledTimes(2);
-    stop();
   });
 });
