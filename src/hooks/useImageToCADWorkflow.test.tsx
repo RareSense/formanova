@@ -294,6 +294,21 @@ describe('useImageToCADWorkflow supervised runs', () => {
     trackCadGenerationMock.mockReset();
   });
 
+  it('reopens the queue screen for a run still tracked as queued (header pill)', async () => {
+    generationsState.generations = [{ workflowId: 'state-q', kind: 'cad', status: 'running', supervised: true, generationStep: '' }];
+    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) } as Response);
+    const { result } = renderWorkflow();
+    act(() => { result.current.handleKeepCreating(); });
+    let restored: boolean | undefined;
+    await act(async () => { restored = await result.current.restoreCompletedWorkflow('state-q', null); });
+
+    expect(restored).toBe(true);
+    expect(result.current.isGenerating).toBe(true);
+    expect(result.current.isQueued).toBe(true);
+    expect(result.current.statusNotice).toBeNull();
+    expect(result.current.generationFailed).toBe(false);
+  });
+
   it('opens a waiting run as still in progress, not as a failure', async () => {
     mockFetch.mockResolvedValue({
       ok: false,

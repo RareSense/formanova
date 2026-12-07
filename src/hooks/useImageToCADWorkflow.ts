@@ -539,6 +539,21 @@ export function useImageToCADWorkflow({
     setSelectedVersionId(seed?.selectedVersionId ?? null);
     setRestoredReferenceUrls(seed?.referenceImageUrls ?? []);
     setRestoredPrompt(seed?.prompt ?? null);
+    // A run still going (the header pill): back to its waiting screen. The
+    // tracked-run effect takes over from here when it finishes.
+    if (generations.some(g => g.workflowId === workflowId && g.kind === 'cad' && g.status === 'running')) {
+      setHasModel(false);
+      setIsModelLoading(false);
+      setProgressStep('building');
+      setIsGenerating(true);
+      if (workflowId) {
+        void fetchCadRunInputs(workflowId).then(({ referenceImageUrls, prompt }) => {
+          setRestoredReferenceUrls(referenceImageUrls);
+          setRestoredPrompt(prompt);
+        });
+      }
+      return true;
+    }
     setThreedmArtifact(null);
     setStlArtifacts([]);
     setStepArtifacts([]);
@@ -600,7 +615,7 @@ export function useImageToCADWorkflow({
       });
     }
     return true;
-  }, [onWorkspaceActivate, cadSource]);
+  }, [onWorkspaceActivate, cadSource, generations]);
 
   /**
    * Resolves true once the run has been handed a workflow id (or failed in
