@@ -4,6 +4,7 @@ import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
+import { heldCreditsLabel } from '@/lib/credits-api';
 import { useCredits } from '@/contexts/CreditsContext';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { useBillingLocale } from '@/hooks/use-billing-locale';
@@ -16,7 +17,8 @@ const CHECKOUT_URL = '/billing/checkout';
 
 export default function Pricing() {
   const { user, initializing } = useAuth();
-  const { credits } = useCredits();
+  const { credits, available, reserved } = useCredits();
+  const heldCredits = heldCreditsLabel(available, reserved);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
@@ -147,7 +149,7 @@ export default function Pricing() {
           </div>
           {credits !== null && (
             <p className="hidden md:block font-mono text-[9px] tracking-[0.2em] text-muted-foreground uppercase">
-              Balance: {credits} credits
+              Balance: {heldCredits ?? `${credits} credits`}
             </p>
           )}
         </div>

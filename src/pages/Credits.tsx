@@ -4,6 +4,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Loader2, Check, AlertCircle, Gift } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { heldCreditsLabel } from '@/lib/credits-api';
 import { useCredits } from '@/contexts/CreditsContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,7 +41,10 @@ export default function Credits() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, loading: authLoading } = useAuth();
-  const { credits, loading: creditsLoading, refreshCredits } = useCredits();
+  const { credits, available, reserved, loading: creditsLoading, refreshCredits } = useCredits();
+  const heldCredits = heldCreditsLabel(available, reserved);
+  // A run can only use what is not reserved by another one.
+  const spendable = heldCredits ? available : credits;
 
   const { currency, symbol, country } = useBillingLocale();
   const isINR = currency === 'INR';
@@ -174,7 +178,7 @@ export default function Credits() {
   // shortfall message in place of the balance header.
   const navState = location.state as { requiredCredits?: number; workflowName?: string } | null;
   const requiredCredits = navState?.requiredCredits;
-  const isShort = typeof requiredCredits === 'number' && credits !== null && credits < requiredCredits;
+  const isShort = typeof requiredCredits === 'number' && credits !== null && spendable < requiredCredits;
   // A CAD run blocked on credits: offer only the packages that can fund it
   // (display-only; the other packages stay available on a normal visit).
   const cadRequiredCredits = isShort && isCadWorkflow(navState?.workflowName) ? requiredCredits : undefined;
@@ -198,7 +202,7 @@ export default function Credits() {
             Not enough credits
           </h2>
           <p className="mt-2 text-sm font-medium text-foreground md:text-base">
-            You have {credits ?? 0} credits. This generation needs {requiredCredits}. Buy some to finish it.
+            You have {heldCredits ?? `${credits ?? 0} credits`}. This generation needs {requiredCredits}. Buy some to finish it.
           </p>
         </div>
       </div>
@@ -249,10 +253,10 @@ export default function Credits() {
           </span>
           <div className="flex items-baseline gap-2">
             <span className="font-display text-5xl uppercase tracking-tight text-foreground">
-              {creditsLoading ? '...' : (credits !== null ? credits.toLocaleString() : '—')}
+              {creditsLoading ? '...' : (credits !== null ? spendable.toLocaleString() : '—')}
             </span>
             <span className="font-mono text-[10px] tracking-wider text-muted-foreground">
-              credits remaining
+              {heldCredits ? `available · ${reserved.toLocaleString()} reserved` : 'credits remaining'}
             </span>
           </div>
           <p className="font-mono text-[9px] tracking-wider text-muted-foreground mt-3">

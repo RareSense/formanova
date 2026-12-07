@@ -35,6 +35,8 @@ export type PanelSpec =
       delivery?: string;
     }
   | { kind: 'list'; title: string; kicker?: string; items: string[]; note?: string }
+  /** A message to copy, such as a drafted email; line breaks are kept. */
+  | { kind: 'text'; title: string; kicker?: string; text: string; note?: string }
   | { kind: 'upload'; title: string; purpose: UploadPurpose; note?: string }
   | { kind: 'link'; title: string; note?: string }
   /** Where the creative team may text the client: a field matching the channel they chose. */
@@ -62,6 +64,7 @@ const MAX_ROWS = 30;
 // A label column plus 1K, 2K, 4K, 8K and 12K side by side, and one more.
 const MAX_COLUMNS = 7;
 const MAX_CELL = 200;
+const MAX_TEXT = 4000;
 
 const cell = (v: unknown): string => (v === null || v === undefined ? '' : String(v)).slice(0, MAX_CELL);
 const text = (v: unknown, fallback = ''): string => (typeof v === 'string' && v.trim() ? v.trim().slice(0, MAX_CELL) : fallback);
@@ -93,7 +96,14 @@ export function panelFromShowArgs(args: Record<string, unknown>): PanelSpec | { 
     if (args.items.length > MAX_ROWS) return { error: `Too long to fit: use at most ${MAX_ROWS} items.` };
     return { kind: 'list', title, kicker, items: args.items.slice(0, MAX_ROWS).map(cell), note };
   }
-  return { error: 'kind must be "table" or "list".' };
+  if (args.kind === 'text') {
+    const body = typeof args.text === 'string' ? args.text.trim() : '';
+    if (!body) return { error: 'A text panel needs text.' };
+    // Never cut: what is copied must be the whole message.
+    if (body.length > MAX_TEXT) return { error: `Too long to fit: use at most ${MAX_TEXT} characters.` };
+    return { kind: 'text', title, kicker, text: body, note };
+  }
+  return { error: 'kind must be "table", "list" or "text".' };
 }
 
 export function money(cents: unknown): string {

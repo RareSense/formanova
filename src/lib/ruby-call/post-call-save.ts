@@ -4,7 +4,7 @@
  * with keepalive when the tab closes, and retried on the next visit (Nova did the
  * same after losing a 9-minute call).
  */
-import { savePostCall } from './sales-call-api';
+import { postCallSaved, savePostCall } from './sales-call-api';
 
 const STORE_KEY = 'ruby_unsaved_calls';
 const MAX_KEPT = 5;
@@ -14,10 +14,13 @@ export interface SaveDeps {
   save(payload: Record<string, unknown>, opts?: { keepalive?: boolean }): Promise<void>;
   sleep(ms: number): Promise<void>;
   storage(): Storage | null;
+  /** Whether the server already has this record (a tab-hide send whose answer never came back). */
+  alreadySaved?(payload: Record<string, unknown>): Promise<boolean>;
 }
 
 const defaultDeps: SaveDeps = {
   save: savePostCall,
+  alreadySaved: (payload) => postCallSaved(payload),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   storage: () => {
     try {
@@ -70,6 +73,19 @@ function dropLocal(payload: Record<string, unknown>, deps: SaveDeps) {
   );
 }
 
+/** Drops the local copy only if it is still the one that was sent: a later, fuller copy must stay. */
+function dropIfUnchanged(payload: Record<string, unknown>, deps: SaveDeps) {
+  const key = keyOf(payload);
+  const sent = JSON.stringify(payload);
+  writeKept(
+    deps,
+    readKept(deps).filter((k) => keyOf(k.payload) !== key || JSON.stringify(k.payload) !== sent),
+  );
+}
+
+/** Records being sent right now, so a retry never sends one a second time. */
+const sending = new Set<string>();
+
 /** Saves the record with retries; true once the server has it. */
 export async function saveCallRecord(
   owner: string,
@@ -77,36 +93,56 @@ export async function saveCallRecord(
   deps: SaveDeps = defaultDeps,
 ): Promise<boolean> {
   keepLocally(owner, payload, deps);
-  for (let i = 0; i < TRIES; i++) {
-    try {
-      await deps.save(payload);
-      dropLocal(payload, deps);
-      return true;
-    } catch (e) {
-      if ((e as Error)?.name === 'AuthExpiredError') return false; // kept for the next visit
-      if (i < TRIES - 1) await deps.sleep(800 * 2 ** i);
+  sending.add(keyOf(payload));
+  try {
+    for (let i = 0; i < TRIES; i++) {
+      try {
+        await deps.save(payload);
+        dropLocal(payload, deps);
+        return true;
+      } catch (e) {
+        if ((e as Error)?.name === 'AuthExpiredError') return false; // kept for the next visit
+        if (i < TRIES - 1) await deps.sleep(800 * 2 ** i);
+      }
     }
+    return false;
+  } finally {
+    sending.delete(keyOf(payload));
   }
-  return false;
 }
 
 /** The tab is closing mid-call: send what we have with keepalive, keep a copy for next time. */
 export function saveOnPageHide(owner: string, payload: Record<string, unknown>, deps: SaveDeps = defaultDeps) {
   keepLocally(owner, payload, deps);
-  void deps.save(payload, { keepalive: true }).catch(() => {});
+  const key = keyOf(payload);
+  sending.add(key);
+  void deps
+    .save(payload, { keepalive: true })
+    .then(() => dropIfUnchanged(payload, deps))
+    .catch(() => {})
+    .finally(() => sending.delete(key));
 }
 
 /** Retries records an earlier visit of the same user could not save. */
 export async function retryUnsavedCalls(owner: string, deps: SaveDeps = defaultDeps): Promise<number> {
   let saved = 0;
   for (const kept of readKept(deps)) {
-    if (kept.owner !== owner) continue;
+    const key = keyOf(kept.payload);
+    if (kept.owner !== owner || sending.has(key)) continue;
+    sending.add(key);
     try {
+      // The page may have closed before the tab-hide send was answered.
+      if (await deps.alreadySaved?.(kept.payload).catch(() => false)) {
+        dropIfUnchanged(kept.payload, deps);
+        continue;
+      }
       await deps.save(kept.payload);
       dropLocal(kept.payload, deps);
       saved++;
     } catch {
       /* try again next time */
+    } finally {
+      sending.delete(key);
     }
   }
   return saved;

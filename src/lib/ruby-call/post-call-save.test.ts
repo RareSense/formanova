@@ -69,3 +69,62 @@ describe('post-call save', () => {
     expect(await saveCallRecord('u1', rec('a'), { save, sleep: async () => {}, storage: () => null })).toBe(true);
   });
 });
+
+describe('one call is never saved twice (owner, 2026-12-07)', () => {
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+
+  it('the tab-hide save clears the local copy once the server answers', async () => {
+    const save = vi.fn<SaveDeps['save']>(async () => {});
+    const { store, d } = deps(save);
+    saveOnPageHide('u1', rec('hide-ok'), d);
+    await settle();
+    expect(store.getItem('ruby_unsaved_calls')).toBeNull();
+    expect(await retryUnsavedCalls('u1', d)).toBe(0);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the copy when the tab-hide save fails', async () => {
+    const save = vi.fn<SaveDeps['save']>(async () => {
+      throw new Error('down');
+    });
+    const { store, d } = deps(save);
+    saveOnPageHide('u1', rec('hide-bad'), d);
+    await settle();
+    expect(store.getItem('ruby_unsaved_calls')).toContain('hide-bad');
+  });
+
+  it('a late tab-hide answer never drops a newer copy of the same call', async () => {
+    let answer = () => {};
+    const save = vi.fn<SaveDeps['save']>(() => new Promise<void>((r) => (answer = r)));
+    const { store, d } = deps(save);
+    saveOnPageHide('u1', rec('late'), d);
+    keepLocally('u1', { ...rec('late'), ended_at: '2026-12-07T10:05:00Z' }, d);
+    answer();
+    await settle();
+    expect(store.getItem('ruby_unsaved_calls')).toContain('10:05');
+  });
+
+  it('on the next visit, does not resend a record the server already has', async () => {
+    const save = vi.fn<SaveDeps['save']>(async () => {});
+    const { store, d } = deps(save);
+    keepLocally('u1', rec('there'), d);
+    expect(await retryUnsavedCalls('u1', { ...d, alreadySaved: async () => true })).toBe(0);
+    expect(save).not.toHaveBeenCalled();
+    expect(store.getItem('ruby_unsaved_calls')).toBeNull();
+  });
+
+  it('resends when the server cannot be asked', async () => {
+    const save = vi.fn<SaveDeps['save']>(async () => {});
+    const { d } = deps(save);
+    keepLocally('u1', rec('unknown'), d);
+    expect(await retryUnsavedCalls('u1', { ...d, alreadySaved: async () => Promise.reject(new Error('down')) })).toBe(1);
+  });
+
+  it('two retries at once send a record only once', async () => {
+    const save = vi.fn<SaveDeps['save']>(async () => {});
+    const { d } = deps(save);
+    keepLocally('u1', rec('twice'), d);
+    await Promise.all([retryUnsavedCalls('u1', d), retryUnsavedCalls('u1', d)]);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+});

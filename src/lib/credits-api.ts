@@ -62,8 +62,17 @@ export const TOOL_COSTS: Record<string, number> = {
 
 export interface CreditBalance {
   balance: number;
+  /** Held by runs in progress. */
+  reserved?: number;
   reserved_balance?: number;
   available?: number;
+}
+
+/** "N available · M reserved" while something is reserved, else null (owner, 2026-12-07). */
+export function heldCreditsLabel(available: number | null | undefined, reserved: number | null | undefined): string | null {
+  return typeof available === 'number' && typeof reserved === 'number' && reserved > 0
+    ? `${available.toLocaleString()} available · ${reserved.toLocaleString()} reserved`
+    : null;
 }
 
 /**

@@ -2,6 +2,7 @@
  * Runs one Ruby call for RubyCallDialog: the engine, recording, tools and panels,
  * screen notes, and saving the call. Rendering stays in the dialog.
  */
+import { fetchAccount } from '@/lib/ruby-call/account';
 import { reachLead, reachMessage, type ReachChannel } from '@/lib/ruby-call/reach-contact';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -276,6 +277,7 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
       recorder.prepare();
       recorderRef.current = recorder;
       const pastCalls = fetchPastCalls();
+      const account = fetchAccount();
       // Owner, 2026-11-08: a link from the last call that is not paid yet is watched once this call is live,
       // so Ruby hears the moment the caller pays it (her backend already checked it before she picked up).
       let pastLink: string | null = null;
@@ -462,6 +464,7 @@ export function useRubyCall({ createCall, createRecorder }: UseRubyCallOptions =
             clientEmail: user?.email ?? null,
             caller: callerContext(),
             pastCalls: await pastCalls,
+            account: await account,
           });
           pastLink = openPastLink(await pastCalls);
           sessionRef.current = { callSessionId: session.callSessionId, workflowId: session.workflowId, startedAt: new Date().toISOString() };

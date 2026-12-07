@@ -8,6 +8,7 @@
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { pollWorkflow } from '@/lib/poll-workflow';
 import bundledLanguages from './languages.json';
+import type { AccountSnapshot } from './account';
 import { AudioUploadError, type AudioUploader, type RecordingSummary } from './call-recorder';
 import type { CallEndReason, CallTurn, SessionAnswer } from './webrtc-call';
 
@@ -174,6 +175,8 @@ export async function startVoiceSession(args: {
   clientEmail?: string | null;
   caller?: CallerContext | null;
   pastCalls?: PastCall[];
+  /** The caller's CAD requests and credits; sending it also tells Ruby this page runs check_account. */
+  account?: AccountSnapshot | null;
 }): Promise<VoiceSession> {
   if (!isRubyDevMode()) {
     const callSessionId = crypto.randomUUID();
@@ -186,6 +189,7 @@ export async function startVoiceSession(args: {
         client: { name: args.clientName || null, email: args.clientEmail || null },
         ...(args.caller ? { caller: args.caller } : {}),
         past_calls: args.pastCalls ?? [],
+        ...(args.account ? { account: args.account } : {}),
       },
       ['session'],
     );
@@ -257,6 +261,20 @@ export async function savePostCall(payload: Record<string, unknown>, opts: { kee
   }
   // The run is the saved record of the call (GraphFlow keeps its input and result).
   await startRun(POST_CALL_WORKFLOW, payload, ['clean'], opts.keepalive);
+}
+
+/** True when the server already has this call's record, as new as this copy. False when it cannot tell. */
+export async function postCallSaved(payload: Record<string, unknown>): Promise<boolean> {
+  const id = payload.call_session_id;
+  if (isRubyDevMode() || typeof id !== 'string' || !id) return false;
+  const res = await authenticatedFetch(`/api/history/workflows/me?workflow_name=${POST_CALL_WORKFLOW}&limit=20&offset=0`);
+  if (!res.ok) return false;
+  const data = await res.json();
+  const runs = (Array.isArray(data) ? data : (data?.workflows ?? [])) as { status?: string; input?: Record<string, unknown> }[];
+  const ended = String(payload.ended_at ?? '');
+  return runs.some(
+    (r) => (r.status === 'running' || r.status === 'completed') && r.input?.call_session_id === id && String(r.input?.ended_at ?? '') >= ended,
+  );
 }
 
 export function endCall(args: EndCallArgs): Promise<void> {
