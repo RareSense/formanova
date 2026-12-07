@@ -7,6 +7,7 @@ import { fetchAccount } from './account';
 import { isReachChannel, reachField } from './reach-contact';
 import type { ToolOutput, ToolRunner } from './delegation';
 import { createPaymentLink as createPaymentLinkDefault } from './payment-link';
+import type { PaymentResult } from './payment-check';
 import {
   installmentsOf,
   money,
@@ -51,8 +52,12 @@ export interface ToolHost {
   setPayment(payment: CallPayment): void;
   endAfterGoodbye(): void;
   callSessionId(): string | null;
-  /** Checks a real link for the payment while the call is live; calls back once when it is paid. */
+  /** Remembers a real link so it can be checked on demand; calls back when a check finds it paid. */
   watchPayment?(linkId: string, onPaid: (paidAt: string | null) => void): void;
+  /** One check because the caller asked; null when there is no link to check. */
+  checkPayment?(): Promise<PaymentResult | null>;
+  /** Billing says the open link is already paid: check it so the screen and the record show it. */
+  confirmPayment?(): void;
   /** A price was put on screen (for the call's analytics summary). */
   quoteShown?(): void;
   /** The email the caller is logged in with. The payment link always uses it, so Ruby never asks (owner, 2026-11-06). */
@@ -73,9 +78,31 @@ export const SAY_ON_DATA =
 
 /** Said before the goodbye while the link is unpaid. */
 export const SAY_BEFORE_GOODBYE =
-  'Not ended yet: their payment link is not paid. First tell Ruby to say, in two short sentences: whenever they are ready, pay with the link on their screen; ' +
+  'Not ended yet: no payment has been seen for their link. First tell Ruby to say, in two short sentences: if they have not paid yet, whenever they are ready, pay with the link on their screen; ' +
   "then just come back to this page and give her a call again, and they'll do the photos and brief together (anything already uploaded stays with their order). " +
   'Then her goodbye, then call end_call again.';
+
+const NOT_PAID = ' Never say it is paid.';
+
+/** What check_payment tells Ruby. Only a paid result may ever be spoken of as paid. */
+const PAYMENT_ANSWERS: Record<PaymentResult['state'], { payment: string; say_next: string }> = {
+  paid: {
+    payment: 'paid',
+    say_next: 'The payment was received. Thank them warmly in one sentence, say their project has started, then go to the production brief and their uploads.',
+  },
+  not_seen: {
+    payment: 'not seen yet',
+    say_next: `Tell Ruby to say "I don't see it yet, give it a moment". Check again only if they ask.${NOT_PAID}`,
+  },
+  invalid: {
+    payment: 'link no longer valid',
+    say_next: `Their link no longer works. If they still want the order, offer to put a fresh link on screen.${NOT_PAID}`,
+  },
+  unknown: {
+    payment: 'could not check',
+    say_next: `Tell Ruby to say she cannot check it right now. If they paid, the team confirms it by email from studio@formanova.ai.${NOT_PAID}`,
+  },
+};
 
 export interface ToolApi {
   runQuote(req: QuoteRequest): Promise<Record<string, unknown>>;
@@ -204,6 +231,7 @@ export function createCallTools(host: ToolHost, api: ToolApi = DEFAULT_API): Too
   let nextStepsSaid = false;
   let quotesShown = 0;
   const tools: Record<string, (args: Record<string, unknown>) => Promise<ToolOutput> | ToolOutput> = {
+    check_payment: async () => PAYMENT_ANSWERS[(await host.checkPayment?.())?.state ?? 'unknown'],
     check_account: async () => {
       const { cad_requests, credits } = await (api.readAccount ?? fetchAccount)();
       const unseen = 'cannot be read right now: say you cannot see it, never guess';
@@ -353,6 +381,7 @@ export function createCallTools(host: ToolHost, api: ToolApi = DEFAULT_API): Too
           ...(replaces ? { replacesLinkId: replaces } : {}),
         });
         if (first.alreadyPaid) {
+          host.confirmPayment?.();
           openLink = null;
           return {
             already_paid: true,

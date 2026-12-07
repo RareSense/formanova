@@ -361,6 +361,53 @@ describe('call tools', () => {
     });
   });
 
+  describe('check_payment (owner, 2026-12-07: only on demand)', () => {
+    const ask = (result: unknown) =>
+      createCallTools({ ...makeHost(), checkPayment: vi.fn(async () => result as never) }, makeApi())('check_payment', {});
+
+    it('tells Ruby paid, not seen yet, no longer valid or could not check, and only a paid result says paid', async () => {
+      const paidOut = await ask({ state: 'paid', paidAt: 't' });
+      expect(paidOut.payment).toBe('paid');
+      expect(String(paidOut.say_next)).toContain('project has started');
+      const notSeen = await ask({ state: 'not_seen', paidAt: null });
+      expect(notSeen.payment).toBe('not seen yet');
+      expect(String(notSeen.say_next)).toContain("I don't see it yet, give it a moment");
+      expect((await ask({ state: 'invalid', paidAt: null })).payment).toBe('link no longer valid');
+      expect((await ask({ state: 'unknown', paidAt: null })).payment).toBe('could not check');
+      for (const state of ['not_seen', 'invalid', 'unknown']) {
+        expect(String((await ask({ state, paidAt: null })).say_next)).toContain('Never say it is paid');
+      }
+    });
+
+    it('with no link to check it could not check', async () => {
+      expect((await ask(null)).payment).toBe('could not check');
+      expect((await createCallTools(makeHost(), makeApi())('check_payment', {})).payment).toBe('could not check');
+    });
+
+    it('when billing says the replaced link is already paid, that link is checked so screen and record show it', async () => {
+      const host = { ...makeHost(), watchPayment: vi.fn(), confirmPayment: vi.fn() };
+      const createPaymentLink = vi
+        .fn()
+        .mockResolvedValueOnce({ url: 'https://buy.stripe.com/x', simulated: false, linkId: 'plink_1' })
+        .mockResolvedValueOnce({ url: '', simulated: false, linkId: 'plink_1', alreadyPaid: true });
+      const run = createCallTools(host, makeApi({ createPaymentLink }));
+      const order = { lines: [{ productId: 'p2k', quantity: 120 }], email: 'a@b.co' };
+      await run('send_payment_link', order);
+      expect(host.confirmPayment).not.toHaveBeenCalled();
+      await run('send_payment_link', { ...order, lines: [{ productId: 'p2k', quantity: 100 }] });
+      expect(host.confirmPayment).toHaveBeenCalledTimes(1);
+    });
+
+    it('the goodbye reminder never states the link is unpaid for certain', async () => {
+      const host = makeHost();
+      const run = createCallTools(host, makeApi());
+      await run('send_payment_link', { lines: [{ productId: 'p2k', quantity: 120 }], email: 'a@b.co' });
+      const held = await run('end_call', {});
+      expect(String(held.say_first)).toContain('no payment has been seen');
+      expect(String(held.say_first)).not.toContain('is not paid');
+    });
+  });
+
   describe('send_payment_link', () => {
     const args = {
       lines: [{ productId: 'p2k', quantity: 120 }],

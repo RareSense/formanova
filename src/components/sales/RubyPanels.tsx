@@ -16,6 +16,8 @@ interface RubyStageProps {
   onUpload(panel: Panel, files: File[]): Promise<UploadOutcome[]>;
   onLink(url: string): void;
   onLinkTyping(): void;
+  /** The payment link was opened or copied. */
+  onPayLinkOpened?(): void;
   /** The client shared where the creative team may text them. */
   onReach?(channel: ReachChannel, value: string): void;
   /** The client saved their typed brief. */
@@ -30,7 +32,7 @@ const ROWS_SHOWN_COMPACT = 4;
 /**
  * Ruby's stage (like Eva's): one calm card at a time. Prices are a real table that scrolls sideways only inside its box.
  */
-export function RubyStage({ panel, compact = false, onClose, onRendered, onUpload, onLink, onLinkTyping, onReach, onBrief }: RubyStageProps) {
+export function RubyStage({ panel, compact = false, onClose, onRendered, onUpload, onLink, onLinkTyping, onReach, onBrief, onPayLinkOpened }: RubyStageProps) {
   useEffect(() => {
     onRendered?.(panel.id);
   }, [panel.id, onRendered]);
@@ -56,7 +58,7 @@ export function RubyStage({ panel, compact = false, onClose, onRendered, onUploa
         {panel.title}
       </h3>
       <div className="mt-4 min-w-0">
-        <PanelBody panel={panel} compact={compact} onUpload={onUpload} onLink={onLink} onLinkTyping={onLinkTyping} onReach={onReach} onBrief={onBrief} />
+        <PanelBody panel={panel} compact={compact} onUpload={onUpload} onLink={onLink} onLinkTyping={onLinkTyping} onReach={onReach} onBrief={onBrief} onPayLinkOpened={onPayLinkOpened} />
       </div>
     </section>
   );
@@ -70,6 +72,7 @@ function PanelBody({
   onLinkTyping,
   onReach,
   onBrief,
+  onPayLinkOpened,
 }: {
   panel: Panel;
   compact: boolean;
@@ -78,6 +81,7 @@ function PanelBody({
   onLinkTyping: RubyStageProps['onLinkTyping'];
   onReach: RubyStageProps['onReach'];
   onBrief: RubyStageProps['onBrief'];
+  onPayLinkOpened: RubyStageProps['onPayLinkOpened'];
 }) {
   switch (panel.kind) {
     case 'table':
@@ -148,7 +152,7 @@ function PanelBody({
         </div>
       );
     case 'deal':
-      return <Deal panel={panel} compact={compact} />;
+      return <Deal panel={panel} compact={compact} onPayLinkOpened={onPayLinkOpened} />;
   }
 }
 
@@ -263,9 +267,22 @@ function Schedule({ plan }: { plan: Installment[] }) {
   );
 }
 
-function CopyButton({ text, label, caption = 'Copy', className = '' }: { text: string; label: string; caption?: string; className?: string }) {
+function CopyButton({
+  text,
+  label,
+  caption = 'Copy',
+  className = '',
+  onCopy,
+}: {
+  text: string;
+  label: string;
+  caption?: string;
+  className?: string;
+  onCopy?: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
+    onCopy?.();
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -282,7 +299,15 @@ function CopyButton({ text, label, caption = 'Copy', className = '' }: { text: s
   );
 }
 
-function Deal({ panel, compact }: { panel: Extract<Panel, { kind: 'deal' }>; compact: boolean }) {
+function Deal({
+  panel,
+  compact,
+  onPayLinkOpened,
+}: {
+  panel: Extract<Panel, { kind: 'deal' }>;
+  compact: boolean;
+  onPayLinkOpened?: () => void;
+}) {
   const plan: DealInstallment[] = panel.installments?.length
     ? panel.installments
     : [{ n: 1, label: 'Full payment', amountCents: 0, amount: panel.total, due: null, url: panel.url }];
@@ -314,13 +339,13 @@ function Deal({ panel, compact }: { panel: Extract<Panel, { kind: 'deal' }>; com
               <div className="grid grid-cols-1 gap-3">
                 {p.n === 1 && (
                   <Button asChild size="lg" className="h-12 w-full px-4">
-                    <a href={p.url} target="_blank" rel="noopener noreferrer">
+                    <a href={p.url} target="_blank" rel="noopener noreferrer" onClick={onPayLinkOpened} onAuxClick={onPayLinkOpened}>
                       <ExternalLink className="mr-2 h-4 w-4" aria-hidden="true" />
                       Pay now and start your project
                     </a>
                   </Button>
                 )}
-                <CopyButton text={p.url} caption="Copy link" label={`Copy link for payment ${p.n}`} />
+                <CopyButton text={p.url} caption="Copy link" label={`Copy link for payment ${p.n}`} onCopy={onPayLinkOpened} />
               </div>
             ) : (
               <p className="text-xs text-muted-foreground">Link sent by email when we deliver</p>

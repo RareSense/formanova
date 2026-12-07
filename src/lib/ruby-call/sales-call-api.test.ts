@@ -93,6 +93,7 @@ describe('sales-call-api (GraphFlow workflows)', () => {
     expect(payload.client).toEqual({ name: 'U', email: 'u@x.y' });
     expect(payload.caller).toEqual(caller);
     expect(payload.past_calls).toEqual(pastCalls);
+    expect(payload.payment_check).toBe(true); // Ruby offers check_payment only to such a page
   });
 
   it('builds the full post-call record (contract section 4)', () => {

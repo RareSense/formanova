@@ -190,6 +190,8 @@ export async function startVoiceSession(args: {
         ...(args.caller ? { caller: args.caller } : {}),
         past_calls: args.pastCalls ?? [],
         ...(args.account ? { account: args.account } : {}),
+        // This page checks payment links only on demand, so Ruby offers it check_payment.
+        payment_check: true,
       },
       ['session'],
     );
