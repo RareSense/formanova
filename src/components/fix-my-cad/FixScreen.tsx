@@ -56,7 +56,13 @@ const TYPED_ONLY = 'Typed guide. Voice calls are not available yet.';
 /** Only a problem with saving is worth a line under the call; "saved" lives in My changes. */
 const SAVE_PROBLEM = /^Not saved/;
 
-interface Marking { url: string; size?: Size; source: 'view' | 'photo' }
+interface Marking {
+  url: string;
+  size?: Size;
+  source: 'view' | 'photo';
+  /** Held while the piece was still turning (Ruby's hold): the settled view replaces it until the first mark. */
+  early?: boolean;
+}
 
 export function FixScreen(props: FixScreenProps) {
   const phone = useCadBreakpoint() === 'phone';
@@ -123,8 +129,13 @@ export function FixScreen(props: FixScreenProps) {
     if (marking && marks.length) return false;
     const shot = ready ? still ?? stage.current?.snapshot() : null;
     if (!shot) return false;
-    startMarking({ url: shot.src, size: shot.size, source: 'view' });
+    startMarking({ url: shot.src, size: shot.size, source: 'view', early: !still });
     return true;
+  };
+  /** The stage's word on motion. A view held mid-turn is swapped for the settled one while nothing is drawn on it. */
+  const onMotion = (next: Still | null) => {
+    setStill(next);
+    if (next && marking?.early && !marks.length) startMarking({ url: next.src, size: next.size, source: 'view' });
   };
   /** A tap on a tool: draws with it on the held view. Greyed (never called) while the piece turns. */
   const pickTool = (next: SurfaceTool) => {
@@ -251,7 +262,7 @@ export function FixScreen(props: FixScreenProps) {
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div className="relative min-h-0 flex-1 bg-black">
-          <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} onMotion={setStill} />
+          <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} onMotion={onMotion} />
           {marking && (
             <MarkSurface
               key={marking.url}

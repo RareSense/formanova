@@ -170,6 +170,19 @@ describe('Improve My CAD on the call', () => {
     expect(changes()).toBe(0);
   });
 
+  it('swaps a view caught mid-turn for the settled one while nothing is drawn on it', async () => {
+    await open();
+    fireEvent(screen.getByTestId('fix-stage'), new MouseEvent('pointerdown', { bubbles: true }));
+    vi.mocked(HTMLCanvasElement.prototype.toDataURL).mockReturnValue('data:image/jpeg;base64,midturn');
+    expect(await tool('hold_this_view')).toMatchObject({ ok: true, view_held: true });
+    const picture = () => (screen.getByAltText('The picture you are marking') as HTMLImageElement).src;
+    expect(picture()).toBe('data:image/jpeg;base64,midturn');
+    vi.mocked(HTMLCanvasElement.prototype.toDataURL).mockReturnValue('data:image/jpeg;base64,settled');
+    fireEvent(window, new MouseEvent('pointerup'));
+    await stop();
+    expect(picture()).toBe('data:image/jpeg;base64,settled');
+  });
+
   it('says it could not when the 3D view cannot be turned', async () => {
     await open();
     expect(await tool('show_view', { view: 'top' })).toMatchObject({ ok: false });

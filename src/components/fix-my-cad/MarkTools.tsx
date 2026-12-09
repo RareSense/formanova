@@ -70,9 +70,17 @@ export function MarkTools({
         ? 'relative flex shrink-0 flex-col gap-1 border-t border-border bg-background p-2'
         : 'absolute left-3 top-1/2 z-20 flex -translate-y-1/2 items-center gap-2'}
     >
-      {off && hint && (
-        <p className={cn('font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground', phone ? 'text-center' : 'absolute -top-6 left-0 whitespace-nowrap bg-background/80 px-1')}>
-          {hint}
+      {/* On a phone the line keeps its place when hidden: the piece above must not change size (it would count as moving). */}
+      {(phone || (off && hint)) && (
+        <p
+          aria-hidden={!off || undefined}
+          className={cn(
+            'font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground',
+            phone ? 'text-center' : 'absolute -top-6 left-0 whitespace-nowrap bg-background/80 px-1',
+            !off && 'invisible',
+          )}
+        >
+          {hint || '\u00a0'}
         </p>
       )}
       <div className={group}>
