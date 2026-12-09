@@ -5,6 +5,7 @@
  * it as a past call, and the sales retry never sends it.
  */
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import type { RecordingSummary } from '@/lib/ruby-call/call-recorder';
 import { retryUnsavedCalls, saveCallRecord, saveOnPageHide, type SaveDeps } from '@/lib/ruby-call/post-call-save';
 import { isRubyDevMode } from '@/lib/ruby-call/sales-call-api';
 import type { CallEndReason, CallTurn } from '@/lib/ruby-call/webrtc-call';
@@ -23,6 +24,8 @@ export interface FixSession {
   reason: CallEndReason | 'page_closed';
   /** Changes that existed when it began. */
   startIds: Set<string>;
+  /** The call audio, recorded and uploaded like a sales call (voice only). */
+  recording?: RecordingSummary | null;
 }
 
 export function buildFixCallRecord(
@@ -38,6 +41,8 @@ export function buildFixCallRecord(
     ended_at: new Date(args.endedAt).toISOString(),
     turns: args.turns.filter((t) => t.text.trim())
       .map((t) => ({ role: t.role, text: t.text.trim(), start_ms: t.start_ms, end_ms: t.end_ms })),
+    // The audio's uploaded parts (hashes only), like a sales call record.
+    recording: args.recording ?? null,
     // Words and counts only: the pictures stay with the draft.
     changes: args.changes.map((c, i) => ({
       n: i + 1, text: c.text, source: c.source, marks: c.marks.length, added_in_this_call: !args.startIds.has(c.id),

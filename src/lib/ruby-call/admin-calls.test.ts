@@ -168,6 +168,14 @@ describe('Improve My CAD calls in Ruby Calls', () => {
     expect(row).toMatchObject({ purpose: 'cad_fix', outcome: 'CAD improve', cadAssetId: 'ver-1', changes: ['thinner band'] });
   });
 
+  it('keep the recording of a voice Improve call, read like a sales one', () => {
+    const recording = { mime: 'audio/webm', final_sha256: 'a'.repeat(64), parts: [{ seq: 0, sha256: 'b'.repeat(64), bytes: 9 }] };
+    const row = callRowFromDetail(detail({ input: { ...fixInput, mode: 'voice', recording } }));
+    expect(row.outcome).toBe('CAD improve');
+    expect(row.recordingSha).toBe('a'.repeat(64));
+    expect(row.recording).not.toBeNull();
+  });
+
   it('are listed beside sales calls, and their list failing never hides the sales ones', async () => {
     admin.listAdminGenerations.mockImplementation(async ({ workflow_name }: { workflow_name: string }) => ({
       items: [{ workflow_id: workflow_name }], total: 1, limit: 50, offset: 0,
