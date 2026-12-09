@@ -14,14 +14,17 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 export async function startFixSession(args: {
   sdp: string; language: string; context: FixCallContext; callSessionId: string;
+  /** The session's run id, for uploading the call audio like sales does. */
+  onRun?: (workflowId: string) => void;
 }): Promise<SessionAnswer> {
   const payload = { language: args.language, sdp: args.sdp, call_session_id: args.callSessionId, fix_context: args.context };
-  return runFixTool(FIX_SESSION_WORKFLOW, '/dev/fix-voice-session', payload, 'session', parseVoiceSessionResult);
+  return runFixTool(FIX_SESSION_WORKFLOW, '/dev/fix-voice-session', payload, 'session', parseVoiceSessionResult, args.onRun);
 }
 
 /** One short fix workflow and its answer; dev mode posts to the local Ruby service instead. */
 export async function runFixTool<T>(
   workflow: string, devPath: string, payload: object, returnNode: string, parse: (data: unknown) => T,
+  onRun?: (workflowId: string) => void,
 ): Promise<T> {
   if (isRubyDevMode()) {
     const base = String(import.meta.env.VITE_RUBY_DEV_URL).trim().replace(/\/+$/, '');
@@ -37,6 +40,7 @@ export async function runFixTool<T>(
   if (!res.ok) throw new Error('fix_session_failed');
   const workflowId = (await res.json())?.workflow_id;
   if (!workflowId) throw new Error('fix_session_failed');
+  onRun?.(workflowId);
   const polled = await pollWorkflow<T>({
     mode: 'status-then-result',
     fetchStatus: () => authenticatedFetch(`/api/status/${workflowId}`),

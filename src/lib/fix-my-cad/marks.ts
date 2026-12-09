@@ -37,10 +37,21 @@ export function containRect(box: Size, picture: Size) {
   return { x: (box.w - w) / 2, y: (box.h - h) / 2, w, h };
 }
 
+/** Fills the box like the live 3D view does (a held view): no bars, the overflow is cropped evenly. */
+export function coverRect(box: Size, picture: Size) {
+  const scale = Math.max(box.w / picture.w, box.h / picture.h);
+  const w = picture.w * scale;
+  const h = picture.h * scale;
+  return { x: (box.w - w) / 2, y: (box.h - h) / 2, w, h };
+}
+
+/** 'contain' keeps a photo whole; 'cover' fills the stage with a held 3D view. */
+export type Fit = 'contain' | 'cover';
+
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
-export function toPicturePoint(clientX: number, clientY: number, box: Box, picture: Size): Point {
-  const r = containRect({ w: box.width, h: box.height }, picture);
+export function toPicturePoint(clientX: number, clientY: number, box: Box, picture: Size, fit: Fit = 'contain'): Point {
+  const r = (fit === 'cover' ? coverRect : containRect)({ w: box.width, h: box.height }, picture);
   if (!r.w || !r.h) return { x: 0, y: 0 };
   return { x: clamp((clientX - box.left - r.x) / r.w), y: clamp((clientY - box.top - r.y) / r.h) };
 }

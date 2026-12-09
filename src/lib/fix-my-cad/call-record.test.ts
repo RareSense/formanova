@@ -30,6 +30,16 @@ describe('saving a fix call', () => {
     expect(record()).not.toHaveProperty('lead');
   });
 
+  it('carries the call recording like a sales call record, and null when there is none', () => {
+    const recording = {
+      mime: 'audio/webm', final_sha256: 'a'.repeat(64), parts: [{ seq: 0, sha256: 'b'.repeat(64), bytes: 9 }],
+      duration_ms: 3000, audio_seen: true, failed_parts: 0,
+    };
+    const base = { sessionId: 's1', assetId: 'v', mode: 'voice' as const, reason: 'user' as const, startedAt: 0, endedAt: 1, turns: [], startIds: new Set<string>(), changes: [] };
+    expect(buildFixCallRecord({ ...base, recording }).recording).toEqual(recording);
+    expect(buildFixCallRecord(base).recording).toBeNull();
+  });
+
   it('goes to its own workflow, never the sales one', async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ workflow_id: 'w' }) } as Response);
     await expect(saveFixCall('u1', record())).resolves.toBe(true);

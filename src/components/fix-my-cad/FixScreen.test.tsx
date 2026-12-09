@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { startImproveFromVersion } from '@/lib/cad-versions-api';
 import { FixScreen, type FixScreenProps } from './FixScreen';
+import { STILL_MS } from './FixStage';
 
 vi.mock('@/components/text-to-cad/CADCanvas', () => ({
   default: forwardRef(function Canvas({ onModelReady }: { onModelReady?: () => void }, _ref) {
@@ -49,11 +50,18 @@ const type = async (text: string) => {
   await press('Say it');
 };
 const stored = () => JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1') ?? '{"changes":[]}');
-/** The typed guide opens My request from "tell me", then "Add a picture". */
+/** The typed guide opens My request from "Add a picture". */
 const openRequest = async () => {
-  await press('No, I will just tell you');
   await press('Add a picture');
 };
+/** Lets the piece stand still long enough for the screen to hold the view. */
+const stop = async () => { await act(async () => { await new Promise((r) => setTimeout(r, STILL_MS + 60)); }); };
+/** A finger or mouse turning the piece: down on it, and (optionally) let go. */
+const turn = (release = true) => {
+  fireEvent(screen.getByTestId('fix-stage'), new MouseEvent('pointerdown', { bubbles: true }));
+  if (release) fireEvent(window, new MouseEvent('pointerup'));
+};
+const enabled = (name: string) => !(screen.getByRole('button', { name }) as HTMLButtonElement).disabled;
 const drag = (from: [number, number], to: [number, number]) => {
   const surface = screen.getByTestId('mark-surface');
   const at = (kind: string, [x, y]: [number, number]) =>
@@ -73,34 +81,89 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 describe('FixScreen', () => {
-  it('starts with only the piece and the call bar: no toolbar, chips or helper text', async () => {
+  it('starts with the piece, the greyed drawing tools and the call bar: no chips or helper text', async () => {
     const { container } = await open();
     expect(screen.queryByRole('button', { name: 'My request' })).toBeNull();
-    expect(screen.queryByRole('toolbar')).toBeNull();
+    // Greyed, not hidden, until the piece has stood still.
+    expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeTruthy();
+    for (const name of ['Circle', 'Arrow', 'Point', 'Undo', 'More', 'Close drawing tools']) expect(enabled(name)).toBe(false);
+    expect(screen.queryByTestId('mark-surface')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('region', { name: 'Call with Ruby' })).toBeTruthy();
     expect(screen.getByText('Typed guide. Voice calls are not available yet.')).toBeTruthy();
     expect(container.ownerDocument.body.textContent).not.toMatch(/Improve My CAD ·|\p{Extended_Pictographic}/u);
-    expect(screen.queryByRole('button', { name: 'Circle' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /let me show|show you|mark this view|freeze/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^my changes/i })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Send my changes' })).toBeNull();
   });
 
-  it('reveals Circle, Arrow, Point and Undo only after yes, and extras only on More', async () => {
+  it('wakes Circle, Arrow and Point when the piece stops, with extras only on More', async () => {
     await open();
-    await press('Yes, let me show you');
-    for (const name of ['Circle', 'Arrow', 'Point', 'Undo']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    await stop();
+    for (const name of ['Circle', 'Arrow', 'Point', 'More']) expect(enabled(name)).toBe(true);
+    expect(enabled('Undo')).toBe(false);
     expect(screen.queryByRole('button', { name: 'Eraser' })).toBeNull();
     await press('More');
     for (const name of ['Pen', 'Text', 'Eraser', 'Thick', 'Red']) expect(screen.getByRole('button', { name })).toBeTruthy();
+  });
+
+  it('greys the tools while the piece turns and wakes them when it stops, on a fresh still of the view', async () => {
+    await open();
+    await stop();
+    const shots = vi.mocked(HTMLCanvasElement.prototype.toDataURL).mock.calls.length;
+    expect(shots).toBe(1);
+    turn(false);
+    await act(async () => {});
+    expect(enabled('Circle')).toBe(false);
+    expect(screen.getByText('Stop turning to draw')).toBeTruthy();
+    // Held down: still turning, however long.
+    await stop();
+    expect(enabled('Circle')).toBe(false);
+    fireEvent(window, new MouseEvent('pointerup'));
+    await act(async () => {});
+    expect(enabled('Circle')).toBe(false);
+    await stop();
+    expect(enabled('Circle')).toBe(true);
+    expect(screen.queryByText('Stop turning to draw')).toBeNull();
+    expect(vi.mocked(HTMLCanvasElement.prototype.toDataURL).mock.calls.length).toBe(shots + 1);
+  });
+
+  it('draws straight on the held view, which fills the stage like the live piece (no bars)', async () => {
+    const { container } = await open();
+    await stop();
+    await press('Circle');
+    const picture = screen.getByAltText('The picture you are marking') as HTMLImageElement;
+    expect(picture.src).toBe('data:image/jpeg;base64,view');
+    expect(picture.dataset.fit).toBe('cover');
+    expect(picture.className).toContain('object-cover');
+    expect(container.ownerDocument.querySelector('[data-testid="mark-surface"] svg')?.getAttribute('preserveAspectRatio')).toBe('xMidYMid slice');
+    // No blurred copy filling bars behind it.
+    expect(container.ownerDocument.querySelector('img.blur-2xl')).toBeNull();
+  });
+
+  it('does not turn while there are unsaved marks; Close clears them and the piece turns again', async () => {
+    await open();
+    await stop();
+    await press('Circle');
+    drag([30, 30], [200, 120]);
+    await act(async () => {});
+    // The marks cover the piece: a press lands on them, not on the 3D view.
+    expect(screen.getByTestId('mark-surface')).toBeTruthy();
+    expect(enabled('Undo')).toBe(true);
+    expect(enabled('Circle')).toBe(true);
     await press('Close drawing tools');
-    expect(screen.queryByRole('toolbar')).toBeNull();
     expect(screen.queryByTestId('mark-surface')).toBeNull();
+    turn();
+    await act(async () => {});
+    expect(enabled('Circle')).toBe(false);
+    await stop();
+    expect(enabled('Circle')).toBe(true);
   });
 
   it('adds a marked change only after yes, then opens My changes with Send when they are done', async () => {
     await open();
-    await press('Yes, let me show you');
+    await stop();
+    await press('Circle');
     drag([30, 30], [200, 120]);
     await type('band is too thin');
     expect(screen.queryByRole('button', { name: 'Send my changes' })).toBeNull();
@@ -176,7 +239,8 @@ describe('FixScreen', () => {
     await openRequest();
     await press('Mark your photo 1');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Circle' })).toBeTruthy();
+    expect(enabled('Circle')).toBe(true);
+    expect((screen.getByAltText('The picture you are marking') as HTMLImageElement).dataset.fit).toBe('contain');
     await press('Close drawing tools');
     expect(screen.queryByTestId('mark-surface')).toBeNull();
   });
@@ -184,7 +248,8 @@ describe('FixScreen', () => {
   it('still draws and adds on a plain http address, where randomUUID does not exist', async () => {
     vi.stubGlobal('crypto', {});
     await open();
-    await press('Yes, let me show you');
+    await stop();
+    await press('Arrow');
     drag([30, 30], [200, 120]);
     await type('thicker');
     await press('Yes, add it');

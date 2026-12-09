@@ -1,11 +1,15 @@
 /**
- * A still picture the user draws on: a frozen 3D view, their photo, or one they
+ * A still picture the user draws on: the held 3D view, their photo, or one they
  * added. It takes all touches (no scrolling or turning while drawing).
+ * The held view fills the stage exactly like the live piece ('cover': no bars on
+ * a phone); a photo is shown whole ('contain').
  */
 import { useRef, useState } from 'react';
 import { useAuthenticatedImageState } from '@/hooks/useAuthenticatedImage';
 import { newId } from '@/lib/fix-my-cad/id';
-import { isRealMark, markHit, markShape, toPicturePoint, type Mark, type MarkTool, type Size } from '@/lib/fix-my-cad/marks';
+import {
+  isRealMark, markHit, markShape, toPicturePoint, type Fit, type Mark, type MarkTool, type Size,
+} from '@/lib/fix-my-cad/marks';
 
 export type SurfaceTool = MarkTool | 'eraser';
 
@@ -13,6 +17,8 @@ export interface MarkSurfaceProps {
   url: string;
   /** Known for a 3D still; a photo reports its own on load. */
   size?: Size;
+  /** 'cover' for the held 3D view, 'contain' (default) for a photo. */
+  fit?: Fit;
   marks: Mark[];
   tool: SurfaceTool;
   colour: string;
@@ -23,7 +29,7 @@ export interface MarkSurfaceProps {
   onSource: (src: string) => void;
 }
 
-export function MarkSurface({ url, size: known, marks, tool, colour, thick, onAdd, onErase, onSource }: MarkSurfaceProps) {
+export function MarkSurface({ url, size: known, fit = 'contain', marks, tool, colour, thick, onAdd, onErase, onSource }: MarkSurfaceProps) {
   const { src, failed } = useAuthenticatedImageState(url);
   const [loaded, setLoaded] = useState<Size | null>(null);
   const [drawing, setDrawing] = useState<Mark | null>(null);
@@ -32,7 +38,7 @@ export function MarkSurface({ url, size: known, marks, tool, colour, thick, onAd
   const box = useRef<HTMLDivElement>(null);
   const size = known ?? loaded ?? { w: 1000, h: 1000 };
 
-  const at = (e: React.PointerEvent) => toPicturePoint(e.clientX, e.clientY, box.current!.getBoundingClientRect(), size);
+  const at = (e: React.PointerEvent) => toPicturePoint(e.clientX, e.clientY, box.current!.getBoundingClientRect(), size, fit);
   const fresh = (point: { x: number; y: number }, markTool: MarkTool): Mark =>
     ({ id: newId(), tool: markTool, colour, thick, points: [point] });
 
@@ -74,8 +80,6 @@ export function MarkSurface({ url, size: known, marks, tool, colour, thick, onAd
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-black">
-      {/* A 3D still only: fills the margins left when the panel's height changes. A photo keeps clear edges. */}
-      {src && known && <img src={src} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 object-cover blur-2xl" />}
       <div
         ref={box}
         data-testid="mark-surface"
@@ -90,14 +94,15 @@ export function MarkSurface({ url, size: known, marks, tool, colour, thick, onAd
             src={src}
             alt="The picture you are marking"
             draggable={false}
-            className="absolute inset-0 h-full w-full object-contain"
+            data-fit={fit}
+            className={`absolute inset-0 h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'}`}
             onLoad={(e) => {
               setLoaded({ w: e.currentTarget.naturalWidth || 1000, h: e.currentTarget.naturalHeight || 1000 });
               onSource(src);
             }}
           />
         )}
-        <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${size.w} ${size.h}`} preserveAspectRatio="xMidYMid meet">
+        <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${size.w} ${size.h}`} preserveAspectRatio={fit === 'cover' ? 'xMidYMid slice' : 'xMidYMid meet'}>
           {shown.map((mark, index) => {
             const shape = markShape(mark, size);
             return (

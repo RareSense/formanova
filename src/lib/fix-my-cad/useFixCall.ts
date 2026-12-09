@@ -1,13 +1,16 @@
 /**
  * The live Ruby call on the Improve My CAD screen. Same call engine as sales
  * (WebRTCCall + DelegationRunner), nothing else shared: its own session, tools,
- * claim guard and fix_cad_ events. The words are saved; the audio is not recorded.
+ * claim guard and fix_cad_ events. The words are saved, and the audio is recorded
+ * and uploaded with the sales CallRecorder, exactly like a sales call.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   trackFixCadCallConnected, trackFixCadCallEnded, trackFixCadCallFailed, trackFixCadCallStarted, trackFixCadClaimFlagged,
 } from '@/lib/posthog-events';
+import { CallRecorder } from '@/lib/ruby-call/call-recorder';
+import { callAudioUploader } from '@/lib/ruby-call/sales-call-api';
 import { claimsOnScreen, falseScreenClaim, SCREEN_CLAIM_GRACE_MS, SCREEN_CLAIM_NOTE } from '@/lib/ruby-call/screen-claims';
 import { WebRTCCall, type CallCallbacks, type CallErrorCode, type CallTurn } from '@/lib/ruby-call/webrtc-call';
 import { factsText, type FixCallContext } from './call-context';
@@ -34,6 +37,7 @@ export interface FixCallOptions {
   /** Test seams. */
   createCall?: (callbacks: CallCallbacks) => WebRTCCall;
   createSession?: typeof startFixSession;
+  createRecorder?: () => CallRecorder;
 }
 
 /** How loud Ruby is (0..1), so the engine knows she is already speaking. */
@@ -64,6 +68,18 @@ export function useFixCall(options: FixCallOptions) {
   const latest = useRef(options);
   latest.current = options;
   const call = useRef<WebRTCCall | null>(null);
+  const recorder = useRef<CallRecorder | null>(null);
+  // The tab closes mid-call: the newest audio goes with keepalive, like sales.
+  useEffect(() => {
+    const hide = () => { if (call.current) recorder.current?.pageHide(); };
+    const show = () => recorder.current?.pageShow();
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', show);
+    return () => {
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', show);
+    };
+  }, []);
   /** Ruby's live loudness for the orb; zero when there is no call. */
   const loudness = useRef<() => number>(() => 0);
   const quiet = useRef<{ watch: SilenceWatch | null; hanging: { rubyChars: number; fallback: ReturnType<typeof setTimeout> } | null }>({
@@ -132,7 +148,10 @@ export function useFixCall(options: FixCallOptions) {
       turns.splice(after, 0, { role: 'client', text, start_ms: null, end_ms: null });
     });
     if (!call.current || !turns.length) return null;
-    return { sessionId: state.sessionId, mode: 'voice', turns, startedAt: state.startedAt, reason, startIds: state.startIds };
+    return {
+      sessionId: state.sessionId, mode: 'voice', turns, startedAt: state.startedAt, reason, startIds: state.startIds,
+      recording: recorder.current?.summary() ?? null,
+    };
   }, []);
 
   const start = useCallback(async () => {
@@ -149,6 +168,10 @@ export function useFixCall(options: FixCallOptions) {
     setWarning(null);
     setMuted(false);
     let ruby = { level: () => 0, close: () => {} };
+    // Created inside the tap that started the call, so the browser lets its audio run.
+    const tape = latest.current.createRecorder ? latest.current.createRecorder() : new CallRecorder();
+    tape.prepare();
+    recorder.current = tape;
     let connected = false;
     let failed = false;
     const rubyChars = (all: CallTurn[]) => all.filter((t) => t.role === 'ruby').reduce((n, t) => n + t.text.length, 0);
@@ -204,7 +227,8 @@ export function useFixCall(options: FixCallOptions) {
       },
       onMuteChange: setMuted,
       onBusy: (busy) => { state.busy = busy; },
-      onRemoteStream: (stream) => { ruby = meter(stream); loudness.current = () => ruby.level(); },
+      onLocalStream: (mic) => tape.start(mic),
+      onRemoteStream: (stream) => { tape.addRemote(stream); ruby = meter(stream); loudness.current = () => ruby.level(); },
       onError: (code) => {
         failed = true;
         setError(code);
@@ -213,7 +237,9 @@ export function useFixCall(options: FixCallOptions) {
       onEnded: (summary) => {
         stopQuiet();
         const done = connected ? snapshot(summary?.reason ?? 'user', summary?.turns) : null;
-        if (done) latest.current.onRecord?.(done);
+        const save = latest.current.onRecord;
+        // Saved once the last audio part is uploaded; a call that never connected only lets go of the microphone.
+        void tape.stop().then((recording) => { if (done) save?.({ ...done, recording }); }, () => { if (done) save?.(done); });
         ruby.close();
         loudness.current = () => 0;
         call.current = null;
@@ -243,6 +269,7 @@ export function useFixCall(options: FixCallOptions) {
       rubyLevel: () => ruby.level(),
       createSession: ({ sdp, language }) => (latest.current.createSession ?? startFixSession)({
         sdp, language, context: latest.current.getContext(), callSessionId: state.sessionId,
+        onRun: (workflowId) => tape.setUploader(callAudioUploader(workflowId, state.sessionId)),
       }),
       runTool: async (name, args) => {
         state.toolCalls += 1;

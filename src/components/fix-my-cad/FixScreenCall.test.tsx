@@ -12,6 +12,7 @@ import { startImproveFromVersion } from '@/lib/cad-versions-api';
 import type { ToolRunner } from '@/lib/ruby-call/delegation';
 import type { CallCallbacks, StartOptions, WebRTCCall } from '@/lib/ruby-call/webrtc-call';
 import { FixScreen, type FixScreenProps } from './FixScreen';
+import { STILL_MS } from './FixStage';
 
 vi.mock('@/components/text-to-cad/CADCanvas', () => ({
   default: forwardRef(function Canvas({ onModelReady }: { onModelReady?: () => void }, _ref) {
@@ -84,6 +85,8 @@ const tool = async (name: string, args: Record<string, unknown> = {}) => {
   await settle();
   return result as Promise<Record<string, unknown>>;
 };
+/** Lets the piece stand still long enough for the screen to hold the view. */
+const stop = async () => { await act(async () => { await new Promise((r) => setTimeout(r, STILL_MS + 60)); }); };
 const press = async (name: string) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name })); }); };
 /** How many changes are in the saved draft. */
 const changes = () => JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1') ?? '{"changes":[]}').changes.length;
@@ -95,14 +98,14 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 describe('Improve My CAD on the call', () => {
-  it('opens straight on the call with only the piece and the call bar', async () => {
+  it('opens straight on the call with only the piece, the drawing tools and the call bar', async () => {
     await open();
     expect(engine.start).toHaveBeenCalledOnce();
     expect(screen.getByText(/^Ruby · AI · 00:0\d$/)).toBeTruthy();
     for (const name of ['Mute', 'End call', 'Say it', 'Close Improve My CAD']) expect(screen.getByRole('button', { name })).toBeTruthy();
-    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
-    for (const name of [/my request/i, /my changes/i, /send my changes/i, /let me show you/i]) {
+    for (const name of [/my request/i, /my changes/i, /send my changes/i, /let me show you/i, /mark this view|freeze/i]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     expect(document.body.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
@@ -111,9 +114,10 @@ describe('Improve My CAD on the call', () => {
   it('opens each panel only when Ruby opens it, and the user can close it', async () => {
     await open();
     expect(await tool('show_drawing_tools')).toMatchObject({ ok: true, tools_visible: ['circle', 'arrow', 'point', 'undo'] });
-    expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeTruthy();
+    expect(await tool('hold_this_view')).toMatchObject({ ok: true, view_held: true, tools_enabled: true, you_can_see_it: false });
+    expect(screen.getByTestId('mark-surface')).toBeTruthy();
     await press('Close drawing tools');
-    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(screen.queryByTestId('mark-surface')).toBeNull();
     expect(engine.notes).toContain('[Screen] The user closed the drawing tools.');
     expect(await tool('open_my_request')).toMatchObject({ ok: true, open_sheet: 'request' });
     await press('Close');
@@ -134,11 +138,49 @@ describe('Improve My CAD on the call', () => {
 
   it('shows tools only when asked and reports the real screen', async () => {
     await open();
-    expect(await tool('get_screen')).toMatchObject({ ok: true, tools_visible: [], changes_count: 0 });
+    expect(await tool('get_screen')).toMatchObject({ ok: true, tools_visible: ['circle', 'arrow', 'point', 'undo'], changes_count: 0 });
     expect(await tool('show_extra_tool', { tool: 'eraser' })).toMatchObject({
       ok: true, tools_visible: ['circle', 'arrow', 'point', 'undo', 'colour', 'pen', 'text', 'thick', 'eraser'],
     });
     expect(screen.getByRole('button', { name: 'Eraser' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('reports greyed tools while the piece turns and usable ones once it stops', async () => {
+    await open();
+    fireEvent(screen.getByTestId('fix-stage'), new MouseEvent('pointerdown', { bubbles: true }));
+    expect(await tool('get_screen')).toMatchObject({ ok: true, tools_enabled: false, view_held: false });
+    fireEvent(window, new MouseEvent('pointerup'));
+    await stop();
+    expect(await tool('get_screen')).toMatchObject({ ok: true, tools_enabled: true, view_held: false });
+  });
+
+  it('holds the view while it turns too, and never throws away marks that are not added', async () => {
+    await open();
+    expect(await tool('hold_this_view')).toMatchObject({ ok: true, view_held: true });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      { left: 0, top: 0, width: 300, height: 150, right: 300, bottom: 150, x: 0, y: 0, toJSON: () => ({}) } as DOMRect,
+    );
+    const surface = screen.getByTestId('mark-surface');
+    const at = (kind: string, x: number, y: number) => fireEvent(surface, new MouseEvent(kind, { bubbles: true, clientX: x, clientY: y }));
+    at('pointerdown', 10, 10); at('pointermove', 100, 80); at('pointerup', 100, 80);
+    await settle();
+    expect(await tool('hold_this_view')).toMatchObject({ ok: false, view_held: true, error: expect.stringMatching(/not added yet/) });
+    expect(await tool('show_view', { view: 'top' })).toMatchObject({ ok: false });
+    expect(screen.getByTestId('mark-surface').querySelectorAll('[data-mark]')).toHaveLength(1);
+    expect(changes()).toBe(0);
+  });
+
+  it('swaps a view caught mid-turn for the settled one while nothing is drawn on it', async () => {
+    await open();
+    fireEvent(screen.getByTestId('fix-stage'), new MouseEvent('pointerdown', { bubbles: true }));
+    vi.mocked(HTMLCanvasElement.prototype.toDataURL).mockReturnValue('data:image/jpeg;base64,midturn');
+    expect(await tool('hold_this_view')).toMatchObject({ ok: true, view_held: true });
+    const picture = () => (screen.getByAltText('The picture you are marking') as HTMLImageElement).src;
+    expect(picture()).toBe('data:image/jpeg;base64,midturn');
+    vi.mocked(HTMLCanvasElement.prototype.toDataURL).mockReturnValue('data:image/jpeg;base64,settled');
+    fireEvent(window, new MouseEvent('pointerup'));
+    await stop();
+    expect(picture()).toBe('data:image/jpeg;base64,settled');
   });
 
   it('says it could not when the 3D view cannot be turned', async () => {

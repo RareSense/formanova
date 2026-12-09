@@ -56,8 +56,12 @@ export interface VoiceScreen {
   setMore: (more: boolean) => void;
   setTool: (tool: SurfaceTool) => void;
   setThick: (thick: boolean) => void;
-  /** Freezes the 3D view for drawing; false while the piece is loading. */
-  freezeView: () => boolean;
+  /** The piece is loaded. */
+  pieceReady: boolean;
+  /** The piece has stopped turning and the screen holds the view: the tools are usable. */
+  still: boolean;
+  /** Draws on the view as it is now; false while loading or with unsaved marks. */
+  holdView: () => boolean;
   showLive: () => void;
   openPicture: (url: string) => void;
   turnView: (view: FixView) => boolean;
@@ -97,7 +101,10 @@ export function useFixVoice(screen: VoiceScreen) {
     read: () => {
       const s = now.current;
       return {
-        tools_visible: s.marking ? [...BASIC_TOOLS, ...(s.more ? EXTRA_TOOLS : [])] : [],
+        // Always on screen; greyed while the piece turns.
+        tools_visible: [...BASIC_TOOLS, ...(s.more ? EXTRA_TOOLS : [])],
+        tools_enabled: s.marking || s.still,
+        view_held: s.marking,
         changes_count: s.draft.changes.length,
         open_sheet: s.sheet,
         awaiting_tap: pending.current !== null,
@@ -112,7 +119,14 @@ export function useFixVoice(screen: VoiceScreen) {
     },
     showDrawingTools: () => {
       now.current.setSheet(null);
-      return now.current.marking || now.current.freezeView();
+      return now.current.pieceReady;
+    },
+    holdView: () => {
+      const s = now.current;
+      if (!s.pieceReady) return 'loading';
+      if (s.markCount) return 'unsaved_marks';
+      s.setSheet(null);
+      return s.holdView() ? 'held' : 'loading';
     },
     showExtraTool: (tool) => {
       if (!controls.showDrawingTools()) return false;
@@ -292,7 +306,7 @@ export function useFixVoice(screen: VoiceScreen) {
     }
   };
 
-  /** The user closed the drawing tools Ruby opened. */
+  /** The user closed the picture they were drawing on (unsaved marks go) to turn the piece again. */
   const closeTools = () => {
     now.current.showLive();
     if (active) note('The user closed the drawing tools.');

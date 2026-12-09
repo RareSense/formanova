@@ -1,4 +1,9 @@
-/** Circle, Arrow, Point, Undo and Close. Everything else stays behind "More". */
+/**
+ * Circle, Arrow, Point, Undo and Close. Everything else stays behind "More".
+ * Always on screen (its place never changes, so the piece above keeps its size):
+ * greyed while the piece turns, usable once it has stopped. Picking a tool draws
+ * on the view the screen already holds; there is no step before it.
+ */
 import { ArrowUpRight, Circle, Eraser, MapPin, Minus, MoreHorizontal, Pencil, Type, Undo2, X } from 'lucide-react';
 import { MARK_COLOURS } from '@/lib/fix-my-cad/marks';
 import { cn } from '@/lib/utils';
@@ -6,6 +11,12 @@ import type { SurfaceTool } from './MarkSurface';
 
 export interface MarkToolsProps {
   phone: boolean;
+  /** False while the piece turns or loads: everything but Close is greyed. */
+  enabled: boolean;
+  /** Said beside greyed tools, e.g. "Stop turning to draw". */
+  hint?: string;
+  /** A picture is being drawn on: Close puts it away. */
+  drawing: boolean;
   tool: SurfaceTool;
   onTool: (tool: SurfaceTool) => void;
   colour: string;
@@ -16,7 +27,7 @@ export interface MarkToolsProps {
   canUndo: boolean;
   more: boolean;
   onMore: (more: boolean) => void;
-  /** Puts the tools away and turns back to the 3D piece. */
+  /** Clears the unsaved marks and turns back to the 3D piece. */
   onClose: () => void;
 }
 
@@ -31,7 +42,10 @@ const EXTRA = [
   { id: 'eraser', label: 'Eraser', Icon: Eraser },
 ] as const;
 
-export function MarkTools({ phone, tool, onTool, colour, onColour, thick, onThick, onUndo, canUndo, more, onMore, onClose }: MarkToolsProps) {
+export function MarkTools({
+  phone, enabled, hint, drawing, tool, onTool, colour, onColour, thick, onThick, onUndo, canUndo, more, onMore, onClose,
+}: MarkToolsProps) {
+  const off = !enabled;
   const button = (active = false) => cn(
     'flex h-14 min-w-11 flex-col items-center justify-center gap-1 border-2 bg-card text-xs font-semibold text-foreground disabled:opacity-40',
     phone ? 'flex-1' : 'w-16',
@@ -40,7 +54,7 @@ export function MarkTools({ phone, tool, onTool, colour, onColour, thick, onThic
   const group = cn('flex gap-2', phone ? 'flex-row' : 'flex-col');
 
   const toolButton = ({ id, label, Icon }: (typeof BASIC | typeof EXTRA)[number]) => (
-    <button key={id} type="button" aria-pressed={tool === id} onClick={() => onTool(id)} className={button(tool === id)}>
+    <button key={id} type="button" disabled={off} aria-pressed={tool === id} onClick={() => onTool(id)} className={button(tool === id)}>
       <Icon className="h-5 w-5" />
       {label}
     </button>
@@ -50,30 +64,46 @@ export function MarkTools({ phone, tool, onTool, colour, onColour, thick, onThic
     <div
       role="toolbar"
       aria-label="Drawing tools"
+      aria-disabled={off || undefined}
+      title={off ? hint : undefined}
       className={phone
-        ? 'flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-background p-2'
+        ? 'relative flex shrink-0 flex-col gap-1 border-t border-border bg-background p-2'
         : 'absolute left-3 top-1/2 z-20 flex -translate-y-1/2 items-center gap-2'}
     >
+      {/* On a phone the line keeps its place when hidden: the piece above must not change size (it would count as moving). */}
+      {(phone || (off && hint)) && (
+        <p
+          aria-hidden={!off || undefined}
+          className={cn(
+            'font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground',
+            phone ? 'text-center' : 'absolute -top-6 left-0 whitespace-nowrap bg-background/80 px-1',
+            !off && 'invisible',
+          )}
+        >
+          {hint || '\u00a0'}
+        </p>
+      )}
       <div className={group}>
         {BASIC.map(toolButton)}
         <button type="button" onClick={onUndo} disabled={!canUndo} className={button()}>
           <Undo2 className="h-5 w-5" />
           Undo
         </button>
-        <button type="button" aria-expanded={more} onClick={() => onMore(!more)} className={button(more)}>
+        <button type="button" disabled={off} aria-expanded={more} onClick={() => onMore(!more)} className={button(more)}>
           <MoreHorizontal className="h-5 w-5" />
           More
         </button>
-        <button type="button" onClick={onClose} aria-label="Close drawing tools" title="Close drawing tools" className={button()}>
+        <button type="button" onClick={onClose} disabled={!drawing} aria-label="Close drawing tools" title="Clear the marks and turn the piece" className={button()}>
           <X className="h-5 w-5" />
           Close
         </button>
       </div>
       {more && (
-        <div className={cn('flex gap-2', phone ? 'flex-col' : 'items-center')}>
+        // On a phone it opens over the piece, so the piece does not change size under the marks.
+        <div className={cn('flex gap-2', phone ? 'absolute inset-x-0 bottom-full flex-col border-t border-border bg-background p-2' : 'items-center')}>
           <div className={group}>
             {EXTRA.map(toolButton)}
-            <button type="button" aria-pressed={thick} onClick={() => onThick(!thick)} className={button(thick)}>
+            <button type="button" disabled={off} aria-pressed={thick} onClick={() => onThick(!thick)} className={button(thick)}>
               <Minus className="h-5 w-5" strokeWidth={5} />
               Thick
             </button>
@@ -83,6 +113,7 @@ export function MarkTools({ phone, tool, onTool, colour, onColour, thick, onThic
               <button
                 key={c.value}
                 type="button"
+                disabled={off}
                 aria-label={c.name}
                 title={c.name}
                 aria-pressed={colour === c.value}
