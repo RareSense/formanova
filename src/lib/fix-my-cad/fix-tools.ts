@@ -34,6 +34,8 @@ export interface FixScreenControls {
   proposeChange(text: string): void;
   openRequest(): Record<string, string>;
   openSend(): void;
+  /** Shows the list of changes the user added. It removes nothing. */
+  openChanges(): void;
   /** True only when this screen can really send now (build flag on, version improvable). Default false. */
   sendingAvailable?(): boolean;
   /** Resolves once the page has drawn the last request. */
@@ -82,6 +84,10 @@ export function createFixTools(screen: FixScreenControls): ToolRunner {
         const request = screen.openRequest();
         return result(true, { request });
       }
+      case 'open_my_changes':
+        if (!screen.read().changes_count) return refused('There are no changes yet.');
+        screen.openChanges();
+        return result(true);
       case 'open_send_confirm':
         if (screen.read().sent) return refused('The changes were already sent.');
         if (!screen.read().changes_count) return refused('There are no changes yet.');

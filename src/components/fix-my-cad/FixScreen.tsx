@@ -1,10 +1,12 @@
 /**
- * Improve My CAD. Starts with only the piece, "My request" and the guide; tools
- * appear when the user says yes to showing, "My changes" and "Send my changes"
- * after the first change.
+ * Improve My CAD, as a call with Ruby: at first only the piece and the call bar.
+ * The drawing tools, "My request", pictures, "My changes" and the send step open
+ * only when Ruby opens them (or the typed guide, when Ruby cannot answer), and
+ * the user can close each one.
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useCadBreakpoint, useCadCanHover } from '@/hooks/use-cad-breakpoint';
 import type { RequestFacts } from '@/lib/fix-my-cad/facts';
@@ -17,11 +19,10 @@ import {
   trackFixCadChangeAdded, trackFixCadChangeDeclined, trackFixCadClosed,
   trackFixCadOpened, trackFixCadPictureAdded, trackFixCadSendClicked,
 } from '@/lib/posthog-events';
-import { CallButtons } from './CallButtons';
 import { ChangesSheet, SendSheet } from './ChangeSheets';
 import { SendConfirm, type FixSend } from './SendConfirm';
 import { FixStage, type FixStageHandle } from './FixStage';
-import { GuidePanel } from './GuidePanel';
+import { FixCallBar } from './FixCallBar';
 import { MarkSurface, type SurfaceTool } from './MarkSurface';
 import { MarkTools } from './MarkTools';
 import { RequestSheet, type FixInputs } from './RequestSheet';
@@ -49,6 +50,9 @@ export type { FixSend };
 
 /** What the typed guide says once the improve has started; the scripted lines never mention the queue before. */
 const SENT_LINE = { say: 'Your improvement request was sent to the team.', choices: [] as { id: never; label: string }[] };
+const TYPED_ONLY = 'Typed guide. Voice calls are not available yet.';
+/** Only a problem with saving is worth a line under the call; "saved" lives in My changes. */
+const SAVE_PROBLEM = /^Not saved/;
 
 interface Marking { url: string; size?: Size; source: 'view' | 'photo' }
 
@@ -162,6 +166,8 @@ export function FixScreen(props: FixScreenProps) {
         startMarking(null);
       } else if (effect.type === 'openPictures') {
         setSheet('request');
+      } else if (effect.type === 'openChanges') {
+        if (draft.changes.length) setSheet('changes');
       } else if (effect.type === 'undo') {
         undo();
         return;
@@ -218,6 +224,10 @@ export function FixScreen(props: FixScreenProps) {
 
   const count = draft.changes.length;
   const close = () => setSheet(null);
+  const leave = () => {
+    trackFixCadClosed({ changes: count, seconds: Math.round((Date.now() - openedAt.current) / 1000) });
+    props.onClose();
+  };
 
   // A portal: the screen covers the site header and any page transform.
   return createPortal(
@@ -227,78 +237,57 @@ export function FixScreen(props: FixScreenProps) {
       onPointerMoveCapture={marking ? ruby.activity : undefined}
       onKeyDownCapture={ruby.activity}
       className="fixed inset-0 z-[100] flex h-[100dvh] flex-col overflow-hidden overscroll-none bg-background text-foreground">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-2">
-        <Button type="button" variant="outline" disabled={!loaded} className="h-11 px-3 sm:px-4" onClick={() => setSheet('request')}>
-          My request
-        </Button>
-        {count > 0 ? (
-          <>
-            <Button type="button" variant="outline" className="h-11 px-3 sm:px-4" onClick={() => setSheet('changes')}>
-              My changes ({count})
-            </Button>
-            <Button type="button" className="ml-auto h-11 px-3 sm:px-4" onClick={() => {
-              trackFixCadSendClicked({ changes: count, pictures: draft.pictures.length });
-              setSheet('send');
-            }}>Send my changes</Button>
-          </>
-        ) : (
-          <span className="ml-auto truncate pr-2 text-sm text-muted-foreground">Improve My CAD · {props.versionName}</span>
-        )}
-      </div>
 
-      <div className="relative min-h-0 flex-1 bg-black">
-        <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div className="relative min-h-0 flex-1 bg-black">
+          <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} />
+          {marking && (
+            <MarkSurface
+              key={marking.url}
+              url={marking.url}
+              size={marking.size}
+              marks={marks}
+              tool={tool}
+              colour={colour}
+              thick={thick}
+              onAdd={addMark}
+              onErase={eraseMark}
+              onSource={(src) => { source.current = src; }}
+            />
+          )}
+          {/* Like the sales call: no title bar, only a way back. */}
+          <Button
+            type="button"
+            variant="ghost"
+            aria-label="Close Improve My CAD"
+            title="Close"
+            onClick={leave}
+            className="absolute left-2 top-2 z-20 h-11 rounded-none bg-background/80 px-4 font-mono text-[10px] uppercase tracking-[0.2em]"
+          >
+            <ArrowLeft className="h-4 w-4 sm:mr-1.5" aria-hidden="true" />
+            <span className="sr-only sm:not-sr-only">Back</span>
+          </Button>
+        </div>
+
         {marking && (
-          <MarkSurface
-            key={marking.url}
-            url={marking.url}
-            size={marking.size}
-            marks={marks}
+          <MarkTools
+            phone={phone}
             tool={tool}
+            onTool={setTool}
             colour={colour}
+            onColour={setColour}
             thick={thick}
-            onAdd={addMark}
-            onErase={eraseMark}
-            onSource={(src) => { source.current = src; }}
+            onThick={setThick}
+            onUndo={undo}
+            canUndo={history.length > 1}
+            more={more}
+            onMore={setMore}
+            onClose={() => {
+              if (ruby.active) ruby.closeTools();
+              else tell({ type: 'choose', id: 'turn' });
+            }}
           />
         )}
-      </div>
-
-      {marking && (
-        <MarkTools
-          phone={phone}
-          tool={tool}
-          onTool={setTool}
-          colour={colour}
-          onColour={setColour}
-          thick={thick}
-          onThick={setThick}
-          onUndo={undo}
-          canUndo={history.length > 1}
-          more={more}
-          onMore={setMore}
-        />
-      )}
-
-      <GuidePanel
-        phone={phone}
-        line={sent ? SENT_LINE : ruby.active ? ruby.line : guideLine(guide, props.jewelryType)}
-        notice={ruby.active ? ruby.warning : ruby.waiting ?? notice}
-        status={status}
-        title={ruby.title}
-        subtitle={ruby.subtitle}
-        controls={props.voice && <CallButtons call={ruby.call} />}
-        onChoose={(id) => (ruby.active ? ruby.choose(id) : tell({ type: 'choose', id }))}
-        onType={(text) => {
-          const went = ruby.say(text);
-          if (went === 'scripted') tell({ type: 'typed', text });
-          else if (went === 'lost') setNotice('That did not reach Ruby. Try again.');
-        }}
-        onClose={() => {
-          trackFixCadClosed({ changes: count, seconds: Math.round((Date.now() - openedAt.current) / 1000) });
-          props.onClose();
-        }}
-      />
 
       {sheet === 'request' && (
         <RequestSheet
@@ -322,6 +311,11 @@ export function FixScreen(props: FixScreenProps) {
       {sheet === 'changes' && (
         <ChangesSheet
           changes={draft.changes}
+          status={status}
+          onSend={ruby.active ? undefined : () => {
+            trackFixCadSendClicked({ changes: count, pictures: draft.pictures.length });
+            setSheet('send');
+          }}
           onRemove={(id) => {
             update((d) => ({ ...d, changes: d.changes.filter((c) => c.id !== id) }));
             if (count === 1) close();
@@ -345,6 +339,20 @@ export function FixScreen(props: FixScreenProps) {
           onFinish={() => { close(); props.onClose(); }}
         />
       ) : <SendSheet count={count} onClose={close} />)}
+      </div>
+
+      <FixCallBar
+        label={ruby.subtitle ?? (props.voice ? 'Ruby · AI' : TYPED_ONLY)}
+        line={sent ? SENT_LINE : ruby.active ? ruby.line : guideLine(guide, props.jewelryType, count)}
+        notice={(ruby.active ? ruby.warning : ruby.waiting ?? notice) ?? (status && SAVE_PROBLEM.test(status) ? status : null)}
+        call={props.voice && ruby.call}
+        onChoose={(id) => (ruby.active ? ruby.choose(id) : tell({ type: 'choose', id }))}
+        onType={(text) => {
+          const went = ruby.say(text);
+          if (went === 'scripted') tell({ type: 'typed', text });
+          else if (went === 'lost') setNotice('That did not reach Ruby. Try again.');
+        }}
+      />
     </div>,
     document.body,
   );

@@ -48,6 +48,12 @@ const type = async (text: string) => {
   fireEvent.change(screen.getByLabelText('Type to the guide'), { target: { value: text } });
   await press('Say it');
 };
+const stored = () => JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1') ?? '{"changes":[]}');
+/** The typed guide opens My request from "tell me", then "Add a picture". */
+const openRequest = async () => {
+  await press('No, I will just tell you');
+  await press('Add a picture');
+};
 const drag = (from: [number, number], to: [number, number]) => {
   const surface = screen.getByTestId('mark-surface');
   const at = (kind: string, [x, y]: [number, number]) =>
@@ -67,10 +73,14 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 describe('FixScreen', () => {
-  it('starts with only the piece, My request and the guide', async () => {
-    await open();
-    expect(screen.getByRole('button', { name: 'My request' })).toBeTruthy();
+  it('starts with only the piece and the call bar: no toolbar, chips or helper text', async () => {
+    const { container } = await open();
+    expect(screen.queryByRole('button', { name: 'My request' })).toBeNull();
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Call with Ruby' })).toBeTruthy();
     expect(screen.getByText('Typed guide. Voice calls are not available yet.')).toBeTruthy();
+    expect(container.ownerDocument.body.textContent).not.toMatch(/Improve My CAD ·|\p{Extended_Pictographic}/u);
     expect(screen.queryByRole('button', { name: 'Circle' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^my changes/i })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Send my changes' })).toBeNull();
@@ -83,21 +93,26 @@ describe('FixScreen', () => {
     expect(screen.queryByRole('button', { name: 'Eraser' })).toBeNull();
     await press('More');
     for (const name of ['Pen', 'Text', 'Eraser', 'Thick', 'Red']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    await press('Close drawing tools');
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(screen.queryByTestId('mark-surface')).toBeNull();
   });
 
-  it('adds a marked change only after yes, then offers My changes and Send', async () => {
+  it('adds a marked change only after yes, then opens My changes with Send when they are done', async () => {
     await open();
     await press('Yes, let me show you');
     drag([30, 30], [200, 120]);
     await type('band is too thin');
     expect(screen.queryByRole('button', { name: 'Send my changes' })).toBeNull();
     await press('Yes, add it');
-    expect(screen.getByRole('button', { name: 'My changes (1)' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Send my changes' })).toBeTruthy();
-    const stored = JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1')!);
-    expect(stored.changes[0]).toMatchObject({ text: 'band is too thin', source: 'view', picture: 'data:image/jpeg;base64,marked' });
-    expect(stored.changes[0].marks).toHaveLength(1);
-    expect(screen.getByText('Saving...')).toBeTruthy();
+    const draft = stored();
+    expect(draft.changes[0]).toMatchObject({ text: 'band is too thin', source: 'view', picture: 'data:image/jpeg;base64,marked' });
+    expect(draft.changes[0].marks).toHaveLength(1);
+    await press('No, that is all');
+    const sheet = screen.getByRole('dialog', { name: 'My changes' });
+    expect(within(sheet).getByText('1. band is too thin')).toBeTruthy();
+    expect(within(sheet).getByText('Saving...')).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: 'Send my changes' })).toBeTruthy();
   });
 
   it('keeps the changes when reopened and lets the user remove one', async () => {
@@ -106,15 +121,17 @@ describe('FixScreen', () => {
     await press('Yes, add it');
     first.unmount();
     await open();
-    await press('My changes (1)');
+    await press('My changes');
     await press('Remove change 1');
-    expect(screen.queryByRole('button', { name: /^my changes/i })).toBeNull();
+    expect(stored().changes).toHaveLength(0);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('does not send or charge: Send says it is not available yet', async () => {
     await open();
     await type('wider band');
     await press('Yes, add it');
+    await press('No, that is all');
     await press('Send my changes');
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/not available yet/i)).toBeTruthy();
@@ -128,7 +145,7 @@ describe('FixScreen', () => {
 
   it('shows real values, Not given for the rest, and keeps the original beside an edit', async () => {
     await open();
-    await press('My request');
+    await openRequest();
     expect((screen.getByLabelText('Your words') as HTMLTextAreaElement).value).toBe('a pear ring');
     expect((screen.getByLabelText('Size') as HTMLInputElement).value).toBe('');
     expect((screen.getByLabelText('Size') as HTMLInputElement).placeholder).toBe('Not given');
@@ -156,11 +173,11 @@ describe('FixScreen', () => {
 
   it('lets a photo be marked, and can go back to the 3D piece', async () => {
     await open();
-    await press('My request');
+    await openRequest();
     await press('Mark your photo 1');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('button', { name: 'Circle' })).toBeTruthy();
-    await press('Back to the 3D piece');
+    await press('Close drawing tools');
     expect(screen.queryByTestId('mark-surface')).toBeNull();
   });
 
@@ -171,22 +188,20 @@ describe('FixScreen', () => {
     drag([30, 30], [200, 120]);
     await type('thicker');
     await press('Yes, add it');
-    expect(screen.getByRole('button', { name: 'My changes (1)' })).toBeTruthy();
+    expect(stored().changes).toHaveLength(1);
     vi.unstubAllGlobals();
   });
 
   it('says the originals could not be loaded rather than showing none', async () => {
     await open({ inputs: { status: 'failed', photos: [] } });
-    await press('My request');
+    await openRequest();
     expect(screen.getByText(/could not load your original words and photos/i)).toBeTruthy();
   });
 
-  it('can hide and enlarge the guide', async () => {
-    await open();
-    await press('Hide guide');
-    expect(screen.queryByLabelText('Type to the guide')).toBeNull();
-    await press('Show guide');
-    await press('Bigger guide');
-    expect(screen.getByRole('button', { name: 'Smaller guide' })).toBeTruthy();
+  it('closes from the one Back control', async () => {
+    const onClose = vi.fn();
+    await open({ onClose });
+    await press('Close Improve My CAD');
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

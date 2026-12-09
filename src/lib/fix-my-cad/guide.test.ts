@@ -40,4 +40,22 @@ describe('fix-my-cad typed guide', () => {
     const marked = guideReduce(shown.state, { type: 'marked' });
     expect(marked.state.step).toBe('confirm');
   });
+
+  it('opens My changes when they are done, where the send step is', () => {
+    const done = run({ type: 'typed', text: 'wider' }, { type: 'choose', id: 'yes' }, { type: 'choose', id: 'done' });
+    expect(done.effects.map((e) => e.type)).toEqual(['addChange', 'showLive', 'openChanges']);
+    expect(guideLine(done.state, 'ring').say).not.toMatch(/at the top/i);
+  });
+
+  it('opens My request from the tell step to add a picture', () => {
+    const asked = run({ type: 'choose', id: 'tell' }, { type: 'choose', id: 'picture' });
+    expect(asked.effects).toEqual([{ type: 'openPictures' }]);
+  });
+
+  it('offers My changes on the first line only when there are saved changes', () => {
+    expect(guideLine(initialGuide, 'ring').choices.map((c) => c.id)).toEqual(['show', 'tell']);
+    const back = guideLine(initialGuide, 'ring', 2);
+    expect(back.choices.map((c) => c.id)).toEqual(['show', 'tell', 'done']);
+    expect(back.choices[2].label).toBe('My changes');
+  });
 });

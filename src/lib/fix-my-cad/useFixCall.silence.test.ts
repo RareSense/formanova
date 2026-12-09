@@ -35,7 +35,7 @@ const says = (role: 'client' | 'ruby', text: string) => {
 const controls = {
   read: () => ({ tools_visible: [], changes_count: 0, open_sheet: null, awaiting_tap: false, sent: false }),
   showView: () => true, showDrawingTools: () => true, showExtraTool: () => true, showReference: () => true,
-  showImageUpload: () => {}, proposeChange: () => {}, openRequest: () => ({}), openSend: () => {}, rendered: async () => {},
+  showImageUpload: () => {}, proposeChange: () => {}, openRequest: () => ({}), openSend: () => {}, openChanges: () => {}, rendered: async () => {},
 };
 const context = () => buildCallContext({
   facts: { words: '', pieceType: '', size: '', metal: '', weightAsked: '', weightMade: '' },

@@ -52,7 +52,7 @@ export interface VoiceScreen {
   sendAvailable: boolean;
   /** The changes were really sent: a started improve, not a tap on a button. */
   sent: boolean;
-  setSheet: (sheet: 'request' | 'send' | null) => void;
+  setSheet: (sheet: 'request' | 'changes' | 'send' | null) => void;
   setMore: (more: boolean) => void;
   setTool: (tool: SurfaceTool) => void;
   setThick: (thick: boolean) => void;
@@ -147,6 +147,7 @@ export function useFixVoice(screen: VoiceScreen) {
       };
     },
     openSend: () => now.current.setSheet('send'),
+    openChanges: () => now.current.setSheet('changes'),
     sendingAvailable: () => now.current.sendAvailable && !now.current.sent,
     rendered: () => new Promise((resolve) => setTimeout(resolve, RENDER_WAIT_MS)),
   };
@@ -266,13 +267,14 @@ export function useFixVoice(screen: VoiceScreen) {
     wasSent.current = screen.sent;
   }, [screen.sent, active, note]);
 
+  // Like the sales call: only her words on screen. The one card is her Yes / No.
   const line: GuideLine = proposal
     ? { say: `Add this change: "${proposal}"?`, choices: [{ id: 'yes', label: 'Yes, add it' }, { id: 'no', label: 'No' }] }
     : {
       say: live
         ? call.caption || 'Ruby is on the line.'
         : text.status === 'thinking' ? 'Ruby is typing...' : text.caption || 'Type to me: what would you like to change?',
-      choices: screen.marking ? [{ id: 'turn', label: 'Back to the 3D piece' }] : [{ id: 'show', label: 'Let me show you' }],
+      choices: [],
     };
 
   /** The panel's buttons during a call. These taps are the only thing that adds. */
@@ -287,17 +289,19 @@ export function useFixVoice(screen: VoiceScreen) {
       trackFixCadChangeDeclined();
       setProposal(null);
       note('The user tapped No. Nothing was added.');
-    } else if (id === 'show') {
-      if (now.current.freezeView()) note('The user opened the drawing tools.');
-    } else if (id === 'turn') {
-      now.current.showLive();
     }
   };
 
+  /** The user closed the drawing tools Ruby opened. */
+  const closeTools = () => {
+    now.current.showLive();
+    if (active) note('The user closed the drawing tools.');
+  };
+
   const subtitle = live
-    ? 'AI assistant. Talk or type.'
+    ? 'Ruby · AI'
     : call.status === 'connecting'
-      ? 'Calling Ruby. You can type here meanwhile.'
+      ? 'Calling Ruby'
       : typing
         ? NO_CALL[call.error ?? ''] ?? (call.status === 'ended' ? 'Call ended. Type to Ruby.' : 'The call is not available. Type to Ruby.')
         : noCall ? SCRIPTED : undefined;
@@ -306,7 +310,7 @@ export function useFixVoice(screen: VoiceScreen) {
   const sessionId = () => callSoFar('page_closed')?.sessionId || chatSoFar('page_closed')?.sessionId || undefined;
 
   return {
-    active, line, choose, say, subtitle, sessionId,
+    active, line, choose, closeTools, say, subtitle, sessionId,
     /** A tap, a key or a stroke on the screen: Ruby's quiet count starts over. */
     activity: call.activity,
     title: active ? 'Ruby' : noCall ? 'Scripted guide' : undefined,

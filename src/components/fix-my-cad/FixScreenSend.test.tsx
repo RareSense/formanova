@@ -66,11 +66,14 @@ const type = async (text: string) => {
   fireEvent.change(screen.getByLabelText('Type to the guide'), { target: { value: text } });
   await press('Say it');
 };
-/** One change in the draft, added the normal way: type, Yes. */
+/** One change in the draft, added the normal way: type, Yes, then "that is all" opens My changes. */
 const addOneChange = async () => {
   await type('make the band thinner');
   await press('Yes, add it');
+  await press('No, that is all');
 };
+/** How many changes are in the saved draft. */
+const saved = () => JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1') ?? '{"changes":[]}').changes.length;
 const sheet = () => screen.getByRole('dialog', { name: 'Send my changes' });
 
 beforeEach(() => {
@@ -90,7 +93,7 @@ describe('Send my changes, send switched on', () => {
     expect(startImproveFromVersion).not.toHaveBeenCalled();
     await press('Not now');
     expect(startImproveFromVersion).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: /^my changes/i }).textContent).toBe('My changes (1)');
+    expect(saved()).toBe(1);
   });
 
   it('starts the improve with the notes in fix_request, then says sent and clears the draft', async () => {
@@ -110,7 +113,7 @@ describe('Send my changes, send switched on', () => {
     expect(p.send!.onStarted).toHaveBeenCalledWith({ workflow_id: 'wf_9' });
     await waitFor(() => expect(sheet().textContent).toMatch(/sent to the team/i));
     expect(sheet().textContent).toMatch(/140 credits were charged/);
-    expect(screen.queryByRole('button', { name: /^my changes/i })).toBeNull();
+    expect(saved()).toBe(0);
   });
 
   it('checks credits with the shared preflight for this workflow before starting', async () => {
@@ -130,7 +133,7 @@ describe('Send my changes, send switched on', () => {
     await press('Send and pay 140 credits');
     expect(startImproveFromVersion).not.toHaveBeenCalled();
     expect(sheet().textContent).toMatch(/saved/i);
-    expect(screen.getByRole('button', { name: /^my changes/i }).textContent).toBe('My changes (1)');
+    expect(saved()).toBe(1);
   });
 
   it('says not enough credits up front, with the draft kept and a way to get credits', async () => {
@@ -171,7 +174,7 @@ describe('Send my changes, send switched on', () => {
     await press('Send and pay 140 credits');
     expect(await screen.findByText(words)).toBeTruthy();
     expect(screen.queryByText(/sent to the team/i)).toBeNull();
-    expect(screen.getByRole('button', { name: /^my changes/i }).textContent).toBe('My changes (1)');
+    expect(saved()).toBe(1);
   });
 
   it('does not start when a picture could not be saved: nothing is sent or charged', async () => {
@@ -187,6 +190,7 @@ describe('Send my changes, send switched on', () => {
     at('pointerdown', 10, 10); at('pointermove', 100, 80); at('pointerup', 100, 80);
     await type('this part');
     await press('Yes, add it');
+    await press('No, that is all');
     await press('Send my changes');
     await press('Send and pay 140 credits');
     expect(await screen.findByText(/pictures could not be saved/i)).toBeTruthy();
