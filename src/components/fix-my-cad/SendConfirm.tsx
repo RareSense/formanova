@@ -127,8 +127,8 @@ export function SendConfirm({ assetId, draft, send, sent, sessionId, onSent, onC
             {' '}Nothing was sent and nothing was charged. {SAVED}
           </p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <Button type="button" className="h-11 flex-1 px-4" onClick={() => void checkCredits(send.workflow, 1)}>Get credits</Button>
-            <Button type="button" variant="outline" className="h-11 flex-1 px-4" onClick={onClose}>Not now</Button>
+            <Button type="button" className="h-11 w-full rounded-none px-4 sm:w-auto sm:flex-1" onClick={() => void checkCredits(send.workflow, 1)}>Get credits</Button>
+            <Button type="button" variant="outline" className="h-11 w-full rounded-none px-4 sm:w-auto sm:flex-1" onClick={onClose}>Not now</Button>
           </div>
         </>
       ) : (
@@ -141,10 +141,10 @@ export function SendConfirm({ assetId, draft, send, sent, sessionId, onSent, onC
           </p>
           {problem && <p role="alert" className="mt-3 border border-border p-3 text-sm">{problem}</p>}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <Button type="button" className="h-11 flex-1 px-4" disabled={busy} onClick={() => void start()}>
+            <Button type="button" className="h-11 w-full rounded-none px-4 sm:w-auto sm:flex-1" disabled={busy} onClick={() => void start()}>
               {busy ? 'Sending...' : `Send and pay ${price} credits`}
             </Button>
-            <Button type="button" variant="outline" className="h-11 flex-1 px-4" disabled={busy} onClick={onClose}>Not now</Button>
+            <Button type="button" variant="outline" className="h-11 w-full rounded-none px-4 sm:w-auto sm:flex-1" disabled={busy} onClick={onClose}>Not now</Button>
           </div>
         </>
       )}
