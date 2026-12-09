@@ -15,6 +15,7 @@ const controls = (over: Partial<FixScreenControls> = {}): FixScreenControls => (
   proposeChange: vi.fn(),
   openRequest: vi.fn(() => ({ words: 'a ring' })),
   openSend: vi.fn(),
+  openChanges: vi.fn(),
   rendered: vi.fn(async () => {}),
   ...over,
 });
@@ -73,6 +74,16 @@ describe('fix tools', () => {
     const again = await createFixTools(sent)('open_send_confirm', {});
     expect(again).toMatchObject({ ok: false, sent: true });
     expect(sent.openSend).not.toHaveBeenCalled();
+  });
+
+  it('opens My changes only to show them, and refuses it with none', async () => {
+    const empty = controls();
+    expect(await createFixTools(empty)('open_my_changes', {})).toMatchObject({ ok: false, changes_count: 0 });
+    expect(empty.openChanges).not.toHaveBeenCalled();
+    const one = controls({ read: () => ({ ...state, changes_count: 1 }) });
+    expect(await createFixTools(one)('open_my_changes', {})).toMatchObject({ ok: true, changes_count: 1, sent: false });
+    expect(one.openChanges).toHaveBeenCalledOnce();
+    expect(one.openSend).not.toHaveBeenCalled();
   });
 
   it('cannot reach the paid improve call or the saved draft from the call code', () => {

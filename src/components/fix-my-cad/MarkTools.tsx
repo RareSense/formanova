@@ -1,5 +1,5 @@
-/** Circle, Arrow, Point, Undo. Everything else stays behind "More". */
-import { ArrowUpRight, Circle, Eraser, MapPin, Minus, MoreHorizontal, Pencil, Type, Undo2 } from 'lucide-react';
+/** Circle, Arrow, Point, Undo and Close. Everything else stays behind "More". */
+import { ArrowUpRight, Circle, Eraser, MapPin, Minus, MoreHorizontal, Pencil, Type, Undo2, X } from 'lucide-react';
 import { MARK_COLOURS } from '@/lib/fix-my-cad/marks';
 import { cn } from '@/lib/utils';
 import type { SurfaceTool } from './MarkSurface';
@@ -16,6 +16,8 @@ export interface MarkToolsProps {
   canUndo: boolean;
   more: boolean;
   onMore: (more: boolean) => void;
+  /** Puts the tools away and turns back to the 3D piece. */
+  onClose: () => void;
 }
 
 const BASIC = [
@@ -29,11 +31,11 @@ const EXTRA = [
   { id: 'eraser', label: 'Eraser', Icon: Eraser },
 ] as const;
 
-export function MarkTools({ phone, tool, onTool, colour, onColour, thick, onThick, onUndo, canUndo, more, onMore }: MarkToolsProps) {
+export function MarkTools({ phone, tool, onTool, colour, onColour, thick, onThick, onUndo, canUndo, more, onMore, onClose }: MarkToolsProps) {
   const button = (active = false) => cn(
-    'flex h-14 min-w-11 flex-col items-center justify-center gap-1 border bg-card text-xs font-semibold text-foreground disabled:opacity-40',
+    'flex h-14 min-w-11 flex-col items-center justify-center gap-1 border-2 bg-card text-xs font-semibold text-foreground disabled:opacity-40',
     phone ? 'flex-1' : 'w-16',
-    active ? 'border-primary text-primary' : 'border-border',
+    active ? 'border-foreground bg-foreground text-background' : 'border-border',
   );
   const group = cn('flex gap-2', phone ? 'flex-row' : 'flex-col');
 
@@ -61,6 +63,10 @@ export function MarkTools({ phone, tool, onTool, colour, onColour, thick, onThic
         <button type="button" aria-expanded={more} onClick={() => onMore(!more)} className={button(more)}>
           <MoreHorizontal className="h-5 w-5" />
           More
+        </button>
+        <button type="button" onClick={onClose} aria-label="Close drawing tools" title="Close drawing tools" className={button()}>
+          <X className="h-5 w-5" />
+          Close
         </button>
       </div>
       {more && (

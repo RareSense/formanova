@@ -1,11 +1,15 @@
-/** "My changes" and the Send step. Send is not connected yet. */
+/** "My changes" and the Send step when sending is switched off. */
 import { Button } from '@/components/ui/button';
 import type { FixChange } from '@/lib/fix-my-cad/storage';
 import { FixSheet } from './FixSheet';
 
-export function ChangesSheet({ changes, onRemove, onClose }: {
+export function ChangesSheet({ changes, status, onRemove, onSend, onClose }: {
   changes: FixChange[];
+  /** Whether the list is saved yet. */
+  status?: string | null;
   onRemove: (id: string) => void;
+  /** Only for the typed guide; on the call Ruby opens the send step. */
+  onSend?: () => void;
   onClose: () => void;
 }) {
   return (
@@ -23,6 +27,8 @@ export function ChangesSheet({ changes, onRemove, onClose }: {
           </li>
         ))}
       </ol>
+      {status && <p className="mt-3 text-xs text-muted-foreground">{status}</p>}
+      {onSend && <Button type="button" className="mt-4 h-11 w-full rounded-none px-4" onClick={onSend}>Send my changes</Button>}
     </FixSheet>
   );
 }

@@ -35,6 +35,7 @@ export type GuideEffect =
   | { type: 'freezeView' }
   | { type: 'showLive' }
   | { type: 'openPictures' }
+  | { type: 'openChanges' }
   | { type: 'undo' }
   | { type: 'addChange'; text: string };
 
@@ -42,17 +43,18 @@ export const initialGuide: GuideState = { step: 'intro', drawing: false, marked:
 
 export interface GuideLine { say: string; choices: { id: GuideChoiceId; label: string }[] }
 
-export function guideLine(state: GuideState, pieceType: string | null | undefined): GuideLine {
+export function guideLine(state: GuideState, pieceType: string | null | undefined, changes = 0): GuideLine {
   const piece = pieceType && pieceType !== 'other' ? pieceType : 'your design';
   const named = piece === 'your design' ? piece : `your ${piece}`;
   const show = { id: 'show' as const, label: 'Yes, let me show you' };
+  const mine = { id: 'done' as const, label: 'My changes' };
   const back = { id: 'turn' as const, label: state.onPhoto ? 'Back to the 3D piece' : 'Turn the piece again' };
 
   switch (state.step) {
     case 'intro':
       return {
         say: `Hi. This is ${named}. Turn it to the part you would like to change. Want to show me?`,
-        choices: [show, { id: 'tell', label: 'No, I will just tell you' }],
+        choices: [show, { id: 'tell', label: 'No, I will just tell you' }, ...(changes ? [mine] : [])],
       };
     case 'tell':
       return {
@@ -86,8 +88,8 @@ export function guideLine(state: GuideState, pieceType: string | null | undefine
       return { say: 'Added. Is there anything else?', choices: [show, { id: 'done', label: 'No, that is all' }] };
     case 'done':
       return {
-        say: 'Check "My changes" at the top. When it looks right, press "Send my changes".',
-        choices: [{ id: 'show', label: 'Add one more' }],
+        say: 'Here are your changes. When they look right, press "Send my changes".',
+        choices: [{ id: 'show', label: 'Add one more' }, mine],
       };
   }
 }
@@ -131,7 +133,7 @@ export function guideReduce(state: GuideState, event: GuideEvent): Result {
     case 'no':
       return { state: { ...state, step: 'reword', pending: '' }, effects: [] };
     case 'done':
-      return { state: { ...live, step: 'done' }, effects: [] };
+      return { state: { ...live, step: 'done' }, effects: [{ type: 'openChanges' }] };
     case 'picture':
       return { state, effects: [{ type: 'openPictures' }] };
     case 'undo':

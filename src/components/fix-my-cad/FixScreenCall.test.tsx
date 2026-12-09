@@ -3,7 +3,7 @@
  * only show, a spoken or typed "yes" adds nothing, and without a call the
  * typed guide is there.
  */
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { forwardRef, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -85,7 +85,8 @@ const tool = async (name: string, args: Record<string, unknown> = {}) => {
   return result as Promise<Record<string, unknown>>;
 };
 const press = async (name: string) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name })); }); };
-const changes = () => screen.queryByRole('button', { name: /^my changes/i });
+/** How many changes are in the saved draft. */
+const changes = () => JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1') ?? '{"changes":[]}').changes.length;
 
 beforeEach(() => {
   localStorage.clear();
@@ -94,11 +95,41 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 describe('Improve My CAD on the call', () => {
-  it('opens straight on the call', async () => {
+  it('opens straight on the call with only the piece and the call bar', async () => {
     await open();
     expect(engine.start).toHaveBeenCalledOnce();
-    expect(screen.getByText('AI assistant. Talk or type.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'End call' })).toBeTruthy();
+    expect(screen.getByText(/^Ruby · AI · 00:0\d$/)).toBeTruthy();
+    for (const name of ['Mute', 'End call', 'Say it', 'Close Improve My CAD']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    for (const name of [/my request/i, /my changes/i, /send my changes/i, /let me show you/i]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(document.body.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
+  it('opens each panel only when Ruby opens it, and the user can close it', async () => {
+    await open();
+    expect(await tool('show_drawing_tools')).toMatchObject({ ok: true, tools_visible: ['circle', 'arrow', 'point', 'undo'] });
+    expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeTruthy();
+    await press('Close drawing tools');
+    expect(screen.queryByRole('toolbar')).toBeNull();
+    expect(engine.notes).toContain('[Screen] The user closed the drawing tools.');
+    expect(await tool('open_my_request')).toMatchObject({ ok: true, open_sheet: 'request' });
+    await press('Close');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await tool('show_image_upload')).toMatchObject({ ok: true, open_sheet: 'request', uploaded: false });
+    await press('Close');
+    expect(await tool('open_my_changes')).toMatchObject({ ok: false, changes_count: 0 });
+    await tool('propose_change', { text: 'thinner band' });
+    await press('Yes, add it');
+    await settle();
+    expect(await tool('open_my_changes')).toMatchObject({ ok: true, open_sheet: 'changes', changes_count: 1 });
+    const mine = screen.getByRole('dialog', { name: 'My changes' });
+    // On the call the send step is Ruby's to open, never a button of its own.
+    expect(within(mine).queryByRole('button', { name: 'Send my changes' })).toBeNull();
+    expect(await tool('open_send_confirm')).toMatchObject({ ok: true, open_sheet: 'send', sent: false });
+    expect(screen.getByRole('dialog', { name: 'Send my changes' })).toBeTruthy();
   });
 
   it('shows tools only when asked and reports the real screen', async () => {
@@ -122,10 +153,10 @@ describe('Improve My CAD on the call', () => {
     fireEvent.change(screen.getByLabelText('Type to the guide'), { target: { value: 'yes' } });
     await press('Say it');
     expect(engine.typed).toEqual(['yes']);
-    expect(changes()).toBeNull();
+    expect(changes()).toBe(0);
     await press('Yes, add it');
     await settle();
-    expect(changes()?.textContent).toBe('My changes (1)');
+    expect(changes()).toBe(1);
     expect(engine.notes).toContain('[Screen] The user tapped Yes. Change 1 was added.');
   });
 
@@ -150,7 +181,7 @@ describe('Improve My CAD on the call', () => {
     await open();
     await tool('propose_change', { text: 'thinner band' });
     await press('No');
-    expect(changes()).toBeNull();
+    expect(changes()).toBe(0);
     expect(engine.notes).toContain('[Screen] The user tapped No. Nothing was added.');
   });
 

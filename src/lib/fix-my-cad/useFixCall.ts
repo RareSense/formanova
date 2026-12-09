@@ -64,6 +64,8 @@ export function useFixCall(options: FixCallOptions) {
   const latest = useRef(options);
   latest.current = options;
   const call = useRef<WebRTCCall | null>(null);
+  /** Ruby's live loudness for the orb; zero when there is no call. */
+  const loudness = useRef<() => number>(() => 0);
   const quiet = useRef<{ watch: SilenceWatch | null; hanging: { rubyChars: number; fallback: ReturnType<typeof setTimeout> } | null }>({
     watch: null, hanging: null,
   });
@@ -202,7 +204,7 @@ export function useFixCall(options: FixCallOptions) {
       },
       onMuteChange: setMuted,
       onBusy: (busy) => { state.busy = busy; },
-      onRemoteStream: (stream) => { ruby = meter(stream); },
+      onRemoteStream: (stream) => { ruby = meter(stream); loudness.current = () => ruby.level(); },
       onError: (code) => {
         failed = true;
         setError(code);
@@ -213,6 +215,7 @@ export function useFixCall(options: FixCallOptions) {
         const done = connected ? snapshot(summary?.reason ?? 'user', summary?.turns) : null;
         if (done) latest.current.onRecord?.(done);
         ruby.close();
+        loudness.current = () => 0;
         call.current = null;
         setStatus(failed ? 'failed' : 'ended');
         if (connected) {
@@ -275,5 +278,9 @@ export function useFixCall(options: FixCallOptions) {
   /** The user drew, tapped or typed on the screen: the quiet count starts over. */
   const activity = useCallback(() => activeUser.current(), []);
 
-  return { status, error, caption, warning, muted, start, end, say, note, snapshot, toggleMute, activity, clearWarning: () => setWarning(null) };
+  const voiceLevel = useCallback(() => loudness.current(), []);
+  return {
+    status, error, caption, warning, muted, start, end, say, note, snapshot, toggleMute, activity, voiceLevel,
+    clearWarning: () => setWarning(null),
+  };
 }

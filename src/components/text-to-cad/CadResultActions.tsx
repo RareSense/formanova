@@ -12,7 +12,7 @@
  * loaded and nothing is generating.
  */
 
-import { PenLine, Sparkles } from 'lucide-react';
+import { Phone, Sparkles } from 'lucide-react';
 
 import {
   CadDownloadMenu,
@@ -106,7 +106,7 @@ export function CadResultActions({
 }: CadResultActionsProps) {
   const showImprove = Boolean(latestVersionLabel && onImproveFromVersion);
   const press = onFixMyCad ?? onImproveFromVersion;
-  const PressIcon = onFixMyCad ? PenLine : Sparkles;
+  const PressIcon = onFixMyCad ? Phone : Sparkles;
 
   if (layout === 'row') {
     const width = 'pointer-events-auto w-full min-w-0';
@@ -117,7 +117,7 @@ export function CadResultActions({
             type="button"
             onClick={press}
             disabled={improveDisabled || improveExhausted || improveRetired}
-            title={improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? 'Want something changed? Improve it.' : `Improve from ${latestVersionLabel}`}
+            title={improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? 'Improve My CAD' : `Improve from ${latestVersionLabel}`}
             className={cn(width, IMPROVE_BASE, CAD_RESULT_ACTION_ROW_SIZE)}
           >
             <PressIcon className="h-4 w-4 shrink-0" />
@@ -146,9 +146,6 @@ export function CadResultActions({
     // at bottom-4 and are 30px tall. px-4 keeps the bar off the viewport edges
     // once it wraps on a narrow panel.
     <div className="pointer-events-none absolute bottom-14 left-1/2 z-50 flex w-full -translate-x-1/2 flex-col items-center gap-3 px-4 sm:w-auto sm:flex-row sm:justify-center">
-      {showImprove && onFixMyCad && (
-        <p className="bg-zinc-950/80 px-3 py-1 text-center text-xs text-white sm:absolute sm:-top-8">Want something changed? Improve it.</p>
-      )}
       {showImprove && (
         <button
           type="button"

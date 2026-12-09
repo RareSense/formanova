@@ -58,7 +58,8 @@ const type = async (words: string) => {
   await settle();
   await settle();
 };
-const changes = () => screen.queryByRole('button', { name: /^my changes/i });
+/** How many changes are in the saved draft. */
+const changes = () => JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1') ?? '{"changes":[]}').changes.length;
 
 beforeEach(() => {
   localStorage.clear();
@@ -88,10 +89,10 @@ describe('typing to Ruby with no microphone', () => {
     expect(JSON.parse(text.mock.calls[1][0].tool_outputs![0].output)).toMatchObject({ added: false, awaiting_tap: true, changes_count: 0 });
     expect(text.mock.calls[1][0].previous_id).toBe('r1');
     await type('yes');
-    expect(changes()).toBeNull();
+    expect(changes()).toBe(0);
     await press('Yes, add it');
     await settle();
-    expect(changes()?.textContent).toBe('My changes (1)');
+    expect(changes()).toBe(1);
     expect(startImproveFromVersion).not.toHaveBeenCalled();
     await type('done');
     expect(text.mock.calls.at(-1)![0].screen_notes).toContain('The user tapped Yes. Change 1 was added.');
