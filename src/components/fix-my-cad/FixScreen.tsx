@@ -221,7 +221,12 @@ export function FixScreen(props: FixScreenProps) {
 
   // A portal: the screen covers the site header and any page transform.
   return createPortal(
-    <div data-fix-screen className="fixed inset-0 z-[100] flex h-[100dvh] flex-col overflow-hidden overscroll-none bg-background text-foreground">
+    <div
+      data-fix-screen
+      onPointerDownCapture={ruby.activity}
+      onPointerMoveCapture={marking ? ruby.activity : undefined}
+      onKeyDownCapture={ruby.activity}
+      className="fixed inset-0 z-[100] flex h-[100dvh] flex-col overflow-hidden overscroll-none bg-background text-foreground">
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-2">
         <Button type="button" variant="outline" disabled={!loaded} className="h-11 px-3 sm:px-4" onClick={() => setSheet('request')}>
           My request

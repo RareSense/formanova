@@ -307,6 +307,8 @@ export function useFixVoice(screen: VoiceScreen) {
 
   return {
     active, line, choose, say, subtitle, sessionId,
+    /** A tap, a key or a stroke on the screen: Ruby's quiet count starts over. */
+    activity: call.activity,
     title: active ? 'Ruby' : noCall ? 'Scripted guide' : undefined,
     warning: live ? call.warning : text.warning,
     waiting: queued ? 'Ruby will get that as soon as she answers.' : null,
