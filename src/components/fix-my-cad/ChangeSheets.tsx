@@ -33,7 +33,7 @@ export function ChangesSheet({ changes, onRemove, onClose }: {
  */
 export function SendSheet({ count, onClose }: { count: number; onClose: () => void }) {
   return (
-    <FixSheet title="Send my fix" onClose={onClose}>
+    <FixSheet title="Send my changes" onClose={onClose}>
       <p className="text-base font-semibold">Sending is not available yet.</p>
       <p className="mt-2 text-sm text-muted-foreground">
         Nothing was sent and nothing was charged. Your {count === 1 ? '1 change is' : `${count} changes are`} saved, not sent.

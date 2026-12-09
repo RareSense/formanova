@@ -92,7 +92,7 @@ export function GuidePanel({
         <button type="button" className={ICON} onClick={() => setHidden(!hidden)} aria-label={hidden ? 'Show guide' : 'Hide guide'} title={hidden ? 'Show' : 'Hide'}>
           {hidden ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
-        <button type="button" className={ICON} onClick={onClose} aria-label="Close Fix My CAD" title="Close">
+        <button type="button" className={ICON} onClick={onClose} aria-label="Close Improve My CAD" title="Close">
           <X className="h-4 w-4" />
         </button>
       </header>

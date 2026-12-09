@@ -69,7 +69,7 @@ export interface CadResultActionsProps {
    */
   improveRetired?: boolean;
   /**
-   * Set only for Fix My CAD testers: the Improve slot then opens the marking
+   * Set only for Improve My CAD testers: the Improve slot then opens the marking
    * screen. It follows the same disabled rules and starts no run.
    */
   onFixMyCad?: () => void;
@@ -117,11 +117,11 @@ export function CadResultActions({
             type="button"
             onClick={press}
             disabled={improveDisabled || improveExhausted || improveRetired}
-            title={improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? 'Not quite right? Fix it.' : `Improve from ${latestVersionLabel}`}
+            title={improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? 'Want something changed? Improve it.' : `Improve from ${latestVersionLabel}`}
             className={cn(width, IMPROVE_BASE, CAD_RESULT_ACTION_ROW_SIZE)}
           >
             <PressIcon className="h-4 w-4 shrink-0" />
-            <span className="truncate">{improveExhausted || improveRetired ? "Can't improve" : onFixMyCad ? 'Fix My CAD' : `Improve ${latestVersionLabel}`}</span>
+            <span className="truncate">{improveExhausted || improveRetired ? "Can't improve" : onFixMyCad ? 'Improve My CAD' : `Improve ${latestVersionLabel}`}</span>
           </button>
         )}
         <CadDownloadMenu
@@ -147,7 +147,7 @@ export function CadResultActions({
     // once it wraps on a narrow panel.
     <div className="pointer-events-none absolute bottom-14 left-1/2 z-50 flex w-full -translate-x-1/2 flex-col items-center gap-3 px-4 sm:w-auto sm:flex-row sm:justify-center">
       {showImprove && onFixMyCad && (
-        <p className="bg-zinc-950/80 px-3 py-1 text-center text-xs text-white sm:absolute sm:-top-8">Not quite right? Fix it.</p>
+        <p className="bg-zinc-950/80 px-3 py-1 text-center text-xs text-white sm:absolute sm:-top-8">Want something changed? Improve it.</p>
       )}
       {showImprove && (
         <button
@@ -158,7 +158,7 @@ export function CadResultActions({
           className={cn('pointer-events-auto', CAD_RESULT_ACTION_WIDTH, IMPROVE_BASE, CAD_RESULT_ACTION_SIZE)}
         >
           <PressIcon className="h-[18px] w-[18px] shrink-0" />
-          {improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? 'Fix My CAD' : `Improve from ${latestVersionLabel}`}
+          {improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? 'Improve My CAD' : `Improve from ${latestVersionLabel}`}
         </button>
       )}
       <CadDownloadMenu

@@ -190,7 +190,7 @@ describe('CadResultActions', () => {
   });
 });
 
-describe('CadResultActions with Fix My CAD', () => {
+describe('CadResultActions with Improve My CAD', () => {
   const base = { onDownloadThreedm: vi.fn(), latestVersionLabel: 'V2', onImproveFromVersion: vi.fn() };
 
   it.each(['overlay', 'row'] as const)('keeps Improve as it was in the %s bar when the flag is off', (layout) => {
@@ -201,12 +201,12 @@ describe('CadResultActions with Fix My CAD', () => {
     expect(container.innerHTML).not.toMatch(/fix my cad|not quite right/i);
   });
 
-  it.each(['overlay', 'row'] as const)('puts Fix My CAD in the Improve slot of the %s bar, never starting a run', (layout) => {
+  it.each(['overlay', 'row'] as const)('puts Improve My CAD in the Improve slot of the %s bar, never starting a run', (layout) => {
     const onFixMyCad = vi.fn();
     const onImprove = vi.fn();
     render(<CadResultActions {...base} onImproveFromVersion={onImprove} layout={layout} onFixMyCad={onFixMyCad} />);
-    expect(screen.queryByRole('button', { name: /improve/i })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Fix My CAD' }));
+    expect(screen.queryByRole('button', { name: /^improve(?! my cad)/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Improve My CAD' }));
     expect(onFixMyCad).toHaveBeenCalledOnce();
     expect(onImprove).not.toHaveBeenCalled();
   });

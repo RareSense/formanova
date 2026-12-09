@@ -139,6 +139,7 @@
   ],
   "numberNote": "Note for this moment only: you said a number or size that is not in your facts. Take it back in one short sentence and say you don't have that for this piece. Do not mention this note.",
   "bad": [
+    {"text": "Your request is in the queue. Work on it starts as the queue clears.", "rule": "claims_sent"},
     {"text": "It weighs about 6 grams.", "rule": "number"},
     {"text": "Your ring is size 7.", "rule": "number"},
     {"text": "The band is 2 mm wide.", "rule": "number"},
@@ -279,6 +280,9 @@
     {"text": "I can't promise Friday."},
     {"text": "I can't say it will be ready by tomorrow."},
     {"text": "Your request is in the queue.", "state": {"sent": true}},
+    {"text": "Your request is in the queue. Work on it starts as the queue clears, it is typically ready within 24 hours, you'll get an email with the link, and you can safely close the tab.", "state": {"sent": true}},
+    {"text": "An improvement costs 140 credits. Do you want to submit now for improvement?"},
+    {"text": "Sending isn't available yet, and your changes are saved."},
     {"text": "Once it's sent, it is in the queue."},
     {"text": "I can't promise a specific day like Friday."},
     {"text": "Nothing is queued until you tap Send."},

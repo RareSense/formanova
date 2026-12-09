@@ -1,5 +1,5 @@
 /**
- * The "Fix My CAD" press for the version on screen, or undefined when the user
+ * The "Improve My CAD" press for the version on screen, or undefined when the user
  * is not on the allow list, which leaves the Improve button exactly as it is.
  */
 import { useLocation, useNavigate } from 'react-router-dom';

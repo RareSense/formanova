@@ -156,7 +156,7 @@ describe('admin Ruby calls', () => {
   });
 });
 
-describe('Fix My CAD calls in Ruby Calls', () => {
+describe('Improve My CAD calls in Ruby Calls', () => {
   const fixInput = {
     purpose: 'cad_fix', cad_asset_id: 'ver-1', call_session_id: 'f1', mode: 'text', started_at: '2026-11-05T10:00:00Z',
     turns: [{ role: 'client', text: 'thinner band' }],
@@ -165,7 +165,7 @@ describe('Fix My CAD calls in Ruby Calls', () => {
 
   it('are tagged, with the CAD and the changes, and never read as a sales outcome', () => {
     const row = callRowFromDetail(detail({ input: fixInput }));
-    expect(row).toMatchObject({ purpose: 'cad_fix', outcome: 'CAD fix', cadAssetId: 'ver-1', changes: ['thinner band'] });
+    expect(row).toMatchObject({ purpose: 'cad_fix', outcome: 'CAD improve', cadAssetId: 'ver-1', changes: ['thinner band'] });
   });
 
   it('are listed beside sales calls, and their list failing never hides the sales ones', async () => {

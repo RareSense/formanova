@@ -1,5 +1,5 @@
 /**
- * Puts Ruby on the Fix My CAD screen, on a call or typed: what her tools may
+ * Puts Ruby on the Improve My CAD screen, on a call or typed: what her tools may
  * show, the Yes / No card, what the panel says, and saving the conversation.
  * Only a tap here adds a change. The scripted guide is the last fallback.
  */
@@ -256,7 +256,7 @@ export function useFixVoice(screen: VoiceScreen) {
     : {
       say: live
         ? call.caption || 'Ruby is on the line.'
-        : text.status === 'thinking' ? 'Ruby is typing...' : text.caption || 'Type to me: what is not right with this piece?',
+        : text.status === 'thinking' ? 'Ruby is typing...' : text.caption || 'Type to me: what would you like to change?',
       choices: screen.marking ? [{ id: 'turn', label: 'Back to the 3D piece' }] : [{ id: 'show', label: 'Let me show you' }],
     };
 

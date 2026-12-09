@@ -1,4 +1,4 @@
-/** The Fix My CAD route: gated, and fed only with what the version really has. */
+/** The Improve My CAD route: gated, and fed only with what the version really has. */
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';

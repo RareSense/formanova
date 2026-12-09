@@ -1,5 +1,5 @@
 /**
- * Runs the screen tools the Fix My CAD call asks for. The screen it drives can
+ * Runs the screen tools the Improve My CAD call asks for. The screen it drives can
  * only SHOW things: there is no way from here to add, edit, remove or send,
  * because only the user's own tap does that. Every result is the screen as it
  * really is after rendering.

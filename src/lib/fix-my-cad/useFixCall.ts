@@ -1,5 +1,5 @@
 /**
- * The live Ruby call on the Fix My CAD screen. Same call engine as sales
+ * The live Ruby call on the Improve My CAD screen. Same call engine as sales
  * (WebRTCCall + DelegationRunner), nothing else shared: its own session, tools,
  * claim guard and fix_cad_ events. The words are saved; the audio is not recorded.
  */

@@ -1,6 +1,6 @@
 /**
- * Fix My CAD. Starts with only the piece, "My request" and the guide; tools
- * appear when the user says yes to showing, "My changes" and "Send my fix"
+ * Improve My CAD. Starts with only the piece, "My request" and the guide; tools
+ * appear when the user says yes to showing, "My changes" and "Send my changes"
  * after the first change.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -222,10 +222,10 @@ export function FixScreen(props: FixScreenProps) {
             <Button type="button" className="ml-auto h-11 px-3 sm:px-4" onClick={() => {
               trackFixCadSendClicked({ changes: count, pictures: draft.pictures.length });
               setSheet('send');
-            }}>Send my fix</Button>
+            }}>Send my changes</Button>
           </>
         ) : (
-          <span className="ml-auto truncate pr-2 text-sm text-muted-foreground">Fix My CAD · {props.versionName}</span>
+          <span className="ml-auto truncate pr-2 text-sm text-muted-foreground">Improve My CAD · {props.versionName}</span>
         )}
       </div>
 

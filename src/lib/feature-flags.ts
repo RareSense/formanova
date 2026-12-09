@@ -42,7 +42,7 @@ export function isCadUploadEnabled(email: string | undefined | null): boolean {
 }
 
 /**
- * Fix My CAD (the marking screen that takes the Improve button's place).
+ * Improve My CAD (the marking screen that takes the Improve button's place).
  * Owner: the FormaNova founder. Reason: sending a fix is not built in the
  * backend yet, so only invited testers may see the screen. Remove when sending
  * works and the screen ships to everyone. Off when the variable is absent.

@@ -1,5 +1,5 @@
 /**
- * The facts the Fix My CAD call is given (the `fix_context` the Ruby service
+ * The facts the Improve My CAD call is given (the `fix_context` the Ruby service
  * renders). A value that was not stored is sent as unknown: nothing is
  * inferred, and no delivered size or dimension is ever sent.
  */

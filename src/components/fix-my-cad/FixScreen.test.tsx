@@ -1,6 +1,6 @@
 /**
- * The Fix My CAD screen: progressive reveal, nothing added without a yes, and
- * no paid run from "Send my fix". The 3D canvas is replaced (jsdom has no WebGL).
+ * The Improve My CAD screen: progressive reveal, nothing added without a yes, and
+ * no paid run from "Send my changes". The 3D canvas is replaced (jsdom has no WebGL).
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { forwardRef, useEffect } from 'react';
@@ -72,8 +72,8 @@ describe('FixScreen', () => {
     expect(screen.getByRole('button', { name: 'My request' })).toBeTruthy();
     expect(screen.getByText('Typed guide. Voice calls are not available yet.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Circle' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /my changes/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Send my fix' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^my changes/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send my changes' })).toBeNull();
   });
 
   it('reveals Circle, Arrow, Point and Undo only after yes, and extras only on More', async () => {
@@ -90,10 +90,10 @@ describe('FixScreen', () => {
     await press('Yes, let me show you');
     drag([30, 30], [200, 120]);
     await type('band is too thin');
-    expect(screen.queryByRole('button', { name: 'Send my fix' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send my changes' })).toBeNull();
     await press('Yes, add it');
     expect(screen.getByRole('button', { name: 'My changes (1)' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Send my fix' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send my changes' })).toBeTruthy();
     const stored = JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1')!);
     expect(stored.changes[0]).toMatchObject({ text: 'band is too thin', source: 'view', picture: 'data:image/jpeg;base64,marked' });
     expect(stored.changes[0].marks).toHaveLength(1);
@@ -108,14 +108,14 @@ describe('FixScreen', () => {
     await open();
     await press('My changes (1)');
     await press('Remove change 1');
-    expect(screen.queryByRole('button', { name: /my changes/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^my changes/i })).toBeNull();
   });
 
   it('does not send or charge: Send says it is not available yet', async () => {
     await open();
     await type('wider band');
     await press('Yes, add it');
-    await press('Send my fix');
+    await press('Send my changes');
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/not available yet/i)).toBeTruthy();
     expect(within(dialog).getByText(/nothing was sent and nothing was charged/i)).toBeTruthy();

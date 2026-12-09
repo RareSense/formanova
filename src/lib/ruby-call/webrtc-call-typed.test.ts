@@ -1,4 +1,4 @@
-/** Typing into a live call, and a call without silence nudges (used by Fix My CAD). */
+/** Typing into a live call, and a call without silence nudges (used by Improve My CAD). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WebRTCCall, type CallDeps, type StartOptions } from './webrtc-call';

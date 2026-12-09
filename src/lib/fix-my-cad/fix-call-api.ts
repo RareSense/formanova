@@ -1,5 +1,5 @@
 /**
- * Starts the Fix My CAD call: its own workflow (`fix_cad_voice_session`), never
+ * Starts the Improve My CAD call: its own workflow (`fix_cad_voice_session`), never
  * the sales one, and it sends only the language, the offer and this version's
  * facts. Dev mode (VITE_RUBY_DEV_URL) talks to a local Ruby service.
  */

@@ -1,5 +1,5 @@
 /**
- * /image-to-cad/fix/:assetId: Fix My CAD for one saved CAD version. Loads the
+ * /image-to-cad/fix/:assetId: Improve My CAD for one saved CAD version. Loads the
  * version and what it was made from; the screen itself is FixScreen.
  */
 import { useEffect, useState } from 'react';
