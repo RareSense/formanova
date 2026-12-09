@@ -43,6 +43,20 @@ export async function fileToPicture(file: File): Promise<string | null> {
   }
 }
 
+function drawNumber(ctx: CanvasRenderingContext2D, at: { x: number; y: number }, n: number, colour: string, unit: number) {
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  ctx.arc(at.x, at.y, unit * 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#000';
+  ctx.font = `bold ${unit * 2.4}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(n), at.x, at.y);
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+}
+
 /** The picture with its marks drawn on; null if the browser will not let it be read. */
 export async function composePicture(src: string, marks: Mark[]): Promise<string | null> {
   try {
@@ -50,7 +64,7 @@ export async function composePicture(src: string, marks: Mark[]): Promise<string
     const size = { w: canvas.width, h: canvas.height };
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    for (const mark of marks) {
+    marks.forEach((mark, index) => {
       const shape = markShape(mark, size);
       ctx.strokeStyle = ctx.fillStyle = mark.colour;
       ctx.lineWidth = shape.stroke;
@@ -59,7 +73,9 @@ export async function composePicture(src: string, marks: Mark[]): Promise<string
         ctx.font = `bold ${shape.label.size}px sans-serif`;
         ctx.fillText(shape.label.text, shape.label.x, shape.label.y);
       }
-    }
+      // Numbered like on screen, so "the second one" means the same thing to everyone.
+      if (marks.length > 1) drawNumber(ctx, shape.badge, index + 1, mark.colour, Math.max(size.w, size.h) / 100);
+    });
     return canvas.toDataURL('image/jpeg', QUALITY);
   } catch {
     return null;
