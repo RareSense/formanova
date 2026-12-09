@@ -1,6 +1,6 @@
 /**
- * The assistant panel. Today a typed guide (see lib/fix-my-cad/guide.ts); the
- * live Ruby call replaces what feeds it. Desktop: drag by the header, bigger,
+ * The assistant panel: the live Ruby call (see useFixVoice), or the typed guide
+ * (lib/fix-my-cad/guide.ts) when there is no call. Desktop: drag by the header, bigger,
  * hide. Phone: a bottom panel that never covers the piece.
  */
 import { useRef, useState } from 'react';
@@ -16,6 +16,11 @@ export interface GuidePanelProps {
   notice?: string | null;
   /** "Saved on this device", or why not. */
   status?: string | null;
+  /** Set by the call; without them this is the typed guide. */
+  title?: string;
+  subtitle?: string;
+  /** Call buttons (mute, end, call again). */
+  controls?: React.ReactNode;
   onChoose: (id: GuideChoiceId) => void;
   onType: (text: string) => void;
   onClose: () => void;
@@ -23,7 +28,10 @@ export interface GuidePanelProps {
 
 const ICON = 'flex h-11 w-11 shrink-0 items-center justify-center border border-border text-foreground';
 
-export function GuidePanel({ phone, line, notice, status, onChoose, onType, onClose }: GuidePanelProps) {
+export function GuidePanel({
+  phone, line, notice, status, title = 'Guide', subtitle = 'Typed guide. Voice calls are not available yet.', controls,
+  onChoose, onType, onClose,
+}: GuidePanelProps) {
   const [big, setBig] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [text, setText] = useState('');
@@ -58,7 +66,7 @@ export function GuidePanel({ phone, line, notice, status, onChoose, onType, onCl
   return (
     <section
       ref={panel}
-      aria-label="Guide"
+      aria-label={title}
       style={!phone && place ? { left: place.x, top: place.y, right: 'auto', bottom: 'auto' } : undefined}
       className={cn(
         'z-30 flex flex-col border-border bg-card text-card-foreground',
@@ -75,8 +83,8 @@ export function GuidePanel({ phone, line, notice, status, onChoose, onType, onCl
       >
         <MessageSquare className="ml-1 h-5 w-5 shrink-0 text-primary" />
         <div className="mr-auto min-w-0">
-          <h2 className="font-display text-xl uppercase leading-none tracking-[0.08em]">Guide</h2>
-          <p className="text-[11px] leading-tight text-muted-foreground">Typed guide. Voice calls are not available yet.</p>
+          <h2 className="font-display text-xl uppercase leading-none tracking-[0.08em]">{title}</h2>
+          <p className="text-[11px] leading-tight text-muted-foreground">{subtitle}</p>
         </div>
         <button type="button" className={ICON} onClick={resize} aria-label={big ? 'Smaller guide' : 'Bigger guide'} title={big ? 'Smaller' : 'Bigger'}>
           {big ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -121,6 +129,7 @@ export function GuidePanel({ phone, line, notice, status, onChoose, onType, onCl
             />
             <Button type="submit" variant="outline" className="h-11 px-4">Say it</Button>
           </form>
+          {controls && <div className="mt-2 grid grid-cols-2 gap-2">{controls}</div>}
           {status && <p className="mt-2 text-xs text-muted-foreground">{status}</p>}
         </div>
       )}
