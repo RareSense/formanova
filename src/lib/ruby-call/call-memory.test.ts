@@ -152,7 +152,7 @@ describe('call memory', () => {
   });
 });
 
-describe('Fix My CAD calls are not sales memory', () => {
+describe('Improve My CAD calls are not sales memory', () => {
   it('a record tagged cad_fix is never a past call', () => {
     expect(pastCallFromRecord('2026-11-05', { purpose: 'cad_fix', turns: [{ role: 'client', text: 'thinner band' }] })).toBeNull();
   });

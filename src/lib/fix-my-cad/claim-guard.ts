@@ -20,6 +20,12 @@ const UNITS = Object.values(rules.units).map((words) => `(${words})`).join('|');
 const NUMBER = new RegExp(`(?:\\b(${rules.sizeWords})\\s+)?(\\d+(?:[.,]\\d+)*)(?:\\s?(?:${UNITS})(?![a-z]))?`, 'gi');
 const matches = (pattern: string, text: string) => new RegExp(pattern, 'i').test(text);
 
+/** Honest spans are cut out first: "nothing has been charged, but I've sent it" is still a claim. */
+function claims(rule: { patterns: string[]; honest: string[] }, sentence: string): boolean {
+  const left = rule.honest.reduce((text, pattern) => text.replace(new RegExp(pattern, 'gi'), ' | '), sentence);
+  return rule.patterns.some((p) => matches(p, left));
+}
+
 /** [value, kind]: kind is a unit, "size", or "" for a bare number. */
 function quantities(text: string): [string, string][] {
   const cleaned = rules.ignore.reduce((left, pattern) => left.replace(new RegExp(pattern, 'gi'), ' '), text);
@@ -41,7 +47,7 @@ function inventedNumber(sentence: string, allowed: string): boolean {
 }
 
 export const splitSentences = (text: string): string[] =>
-  text.replace(/’/g, "'").trim().split(/(?<=[.!?])\s+/).filter(Boolean);
+  text.replace(/’/g, "'").replace(/\s+/g, ' ').trim().split(/(?<=[.!?]) /).filter(Boolean);
 
 /** Rule ids broken by `text`. `allowed` is the facts plus the customer's own words. */
 export function checkClaims(text: string, allowed: string, state: ClaimState = {}): ClaimRuleId[] {
@@ -54,7 +60,7 @@ export function checkClaims(text: string, allowed: string, state: ClaimState = {
     if (inventedNumber(sentence, allowed)) hits.add('number');
     for (const rule of rules.rules) {
       if (rule.needs && done[rule.needs]) continue;
-      if (rule.patterns.some((p) => matches(p, sentence)) && !rule.unless.some((p) => matches(p, sentence))) {
+      if (claims(rule, sentence)) {
         hits.add(rule.id as ClaimRuleId);
       }
     }

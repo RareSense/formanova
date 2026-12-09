@@ -57,7 +57,8 @@ describe('buildIoSummary: every picture, 3D file and stored file in and out of a
 
   it('CAD improve: reference in; GLB, 3DM, STL, casting, then STEP and the spec sheet out', () => {
     const s = buildIoSummary(buildRunView(cadImproveRun(), true));
-    expect(brief(s.inputs)).toEqual([['image', null, 'Reference images']]);
+    // The reference, then the pictures the customer sent in their improvement request.
+    expect(brief(s.inputs)).toEqual([['image', null, 'Reference images'], ['image', null, 'Marked picture'], ['image', null, 'Picture']]);
     expect(brief(s.outputs)).toEqual([
       ['model3d', 'glb', 'GLB'], ['model3d', '3dm', '3DM'], ['model3d', 'stl', 'STL'], ['model3d', 'stl', 'Casting body'],
       ['file', 'step', 'STEP'], ['file', 'pdf', 'Spec sheet'],

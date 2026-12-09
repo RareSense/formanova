@@ -87,7 +87,7 @@ export function useFixText(options: FixTextOptions) {
     const checked = (reply: string, question: string): string => {
       const screen = latest.current.controls.read();
       const hits = splitSentences(reply).flatMap((sentence) => checkClaims(sentence, known(), {
-        changes: screen.changes_count, awaitingTap: screen.awaiting_tap,
+        changes: screen.changes_count, awaitingTap: screen.awaiting_tap, sent: screen.sent,
       }).map((rule) => ({ rule, sentence })));
       for (const hit of hits) flag(hit.rule, `${hit.sentence} ${question}`);
       return hits.length ? REFUSAL : reply;

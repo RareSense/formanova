@@ -1,0 +1,60 @@
+/**
+ * The notes the user sends with an improve, built from the saved draft. Limits
+ * mirror the backend (src/cad_versions/fix_request.py): the screen says why a
+ * draft is too big instead of cutting the user's words.
+ */
+import type { FixRequestBody } from '@/lib/cad-versions-api';
+import type { FixDraft } from './storage';
+
+export const MAX_CHANGES = 20;
+export const MAX_ADDED_PICTURES = 5;
+const MAX_TEXT = 1000;
+const MAX_WORDS = 1500;
+
+/** Why the draft cannot be sent as it is; null when it can. */
+export function sendLimitReason(draft: FixDraft): string | null {
+  if (!draft.changes.length) return 'Add at least one change first.';
+  if (draft.changes.length > MAX_CHANGES) return `You can send up to ${MAX_CHANGES} changes. Remove some first.`;
+  if (draft.pictures.length > MAX_ADDED_PICTURES) return `You can send up to ${MAX_ADDED_PICTURES} added pictures. Remove some first.`;
+  const long = draft.changes.findIndex((c) => c.text.length > MAX_TEXT);
+  if (long >= 0) return `Change ${long + 1} is longer than ${MAX_TEXT} characters. Shorten it first.`;
+  const comment = draft.pictures.findIndex((p) => p.note.length > MAX_TEXT);
+  if (comment >= 0) return `The note on picture ${comment + 1} is longer than ${MAX_TEXT} characters. Shorten it first.`;
+  const { words, size, metal, weightAsked } = draft.edits;
+  if ((words?.length ?? 0) > MAX_WORDS || [size, metal, weightAsked].some((v) => (v?.length ?? 0) > MAX_TEXT)) {
+    return 'A field you edited in My request is too long. Shorten it first.';
+  }
+  return null;
+}
+
+export type UploadPicture = (dataUrl: string) => Promise<{ asset_id: string }>;
+
+/** Saves every picture to the account and builds the body. Throws if any picture fails: nothing is sent half-built. */
+export async function buildFixRequest(draft: FixDraft, upload: UploadPicture, callSessionId?: string): Promise<FixRequestBody> {
+  const changes: FixRequestBody['changes'] = [];
+  for (const change of draft.changes) {
+    changes.push({
+      text: change.text,
+      source: change.source,
+      ...(change.picture ? { marked_asset_id: (await upload(change.picture)).asset_id } : {}),
+    });
+  }
+  const images: NonNullable<FixRequestBody['images']> = [];
+  for (const added of draft.pictures) images.push({ asset_id: (await upload(added.src)).asset_id, comment: added.note });
+
+  const edit = (value: string | undefined) => value?.trim() || undefined;
+  const edited = {
+    words: edit(draft.edits.words),
+    size: edit(draft.edits.size),
+    metal: edit(draft.edits.metal),
+    weight: edit(draft.edits.weightAsked),
+  };
+  const edited_request = Object.fromEntries(Object.entries(edited).filter(([, v]) => v));
+  return {
+    schema: 1,
+    changes,
+    ...(images.length ? { images } : {}),
+    ...(Object.keys(edited_request).length ? { edited_request } : {}),
+    ...(callSessionId ? { call_session_id: callSessionId } : {}),
+  };
+}

@@ -854,7 +854,7 @@ export function trackRubyCallEnded(props: RubyCallEndedProps) {
   capture('ruby_call_ended', { ...props });
 }
 
-// ═══════ Fix My CAD (separate from Ruby sales events) ═══════════════
+// ═══════ Improve My CAD (separate from Ruby sales events) ═══════════════
 // Counts only: never the words, pictures or marks a customer made.
 
 export function trackFixCadOpened(props: { category: string }) {
@@ -881,7 +881,7 @@ export function trackFixCadClosed(props: { changes: number; seconds: number }) {
   capture('fix_cad_closed', { ...props });
 }
 
-// The Fix My CAD call. Never reuse the ruby_ events: those measure sales.
+// The Improve My CAD call. Never reuse the ruby_ events: those measure sales.
 export function trackFixCadCallStarted() {
   capture('fix_cad_call_started');
 }

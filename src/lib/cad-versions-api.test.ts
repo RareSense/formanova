@@ -190,6 +190,37 @@ describe('startImproveFromVersion', () => {
   });
 });
 
+describe('startImproveFromVersion with notes', () => {
+  const fix = { schema: 1 as const, changes: [{ text: 'thinner band', source: 'words' as const }] };
+
+  it('sends no body and no header without notes, exactly as before', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(202, { workflow_id: 'wf_2' }));
+    await startImproveFromVersion('a2');
+    const init = fetchMock.mock.calls.at(-1)![1];
+    expect(init).toEqual({ method: 'POST' });
+  });
+
+  it('sends the notes as JSON under fix_request', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(202, { workflow_id: 'wf_2' }));
+    await startImproveFromVersion('a2', fix);
+    const init = fetchMock.mock.calls.at(-1)![1];
+    expect(init.method).toBe('POST');
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json' });
+    expect(JSON.parse(String(init.body))).toEqual({ fix_request: fix });
+  });
+
+  it('names the refusal when the team cannot read notes for this run', async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse(409, { detail: { code: 'fix_notes_unavailable' } }));
+    await expect(startImproveFromVersion('a2', fix)).rejects.toMatchObject({ failure: 'notes_unavailable' });
+  });
+
+  it.each([[422, 'fix_request_invalid'], [422, 'fix_request_asset_not_found'], [413, 'fix_request_too_large']])(
+    'names a refused request (%s %s)', async (status, code) => {
+      fetchMock.mockResolvedValueOnce(jsonResponse(status, { detail: { code } }));
+      await expect(startImproveFromVersion('a2', fix)).rejects.toMatchObject({ failure: 'notes_invalid', reasonCode: code });
+    });
+});
+
 describe('fetchImproveOutcome', () => {
   it('reports the refunded press so the UI can say so plainly', async () => {
     fetchMock.mockResolvedValueOnce(

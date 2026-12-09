@@ -1,6 +1,6 @@
 /**
- * Fix My CAD. Starts with only the piece, "My request" and the guide; tools
- * appear when the user says yes to showing, "My changes" and "Send my fix"
+ * Improve My CAD. Starts with only the piece, "My request" and the guide; tools
+ * appear when the user says yes to showing, "My changes" and "Send my changes"
  * after the first change.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -19,6 +19,7 @@ import {
 } from '@/lib/posthog-events';
 import { CallButtons } from './CallButtons';
 import { ChangesSheet, SendSheet } from './ChangeSheets';
+import { SendConfirm, type FixSend } from './SendConfirm';
 import { FixStage, type FixStageHandle } from './FixStage';
 import { GuidePanel } from './GuidePanel';
 import { MarkSurface, type SurfaceTool } from './MarkSurface';
@@ -40,7 +41,14 @@ export interface FixScreenProps {
   onClose: () => void;
   /** The live Ruby call; without it the screen is the typed guide only. */
   voice?: FixVoice;
+  /** Sending, when its build flag is on. Without it "Send my changes" says it is not available. */
+  send?: FixSend;
 }
+
+export type { FixSend };
+
+/** What the typed guide says once the improve has started; the scripted lines never mention the queue before. */
+const SENT_LINE = { say: 'Your improvement request was sent to the team.', choices: [] as { id: never; label: string }[] };
 
 interface Marking { url: string; size?: Size; source: 'view' | 'photo' }
 
@@ -59,6 +67,8 @@ export function FixScreen(props: FixScreenProps) {
   const [sheet, setSheet] = useState<'request' | 'changes' | 'send' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  /** True only after the improve really started: nothing else may say "sent". */
+  const [sent, setSent] = useState(false);
   const stage = useRef<FixStageHandle>(null);
   const source = useRef<string | null>(null);
   const onReady = useRef(() => setReady(true)).current;
@@ -127,6 +137,8 @@ export function FixScreen(props: FixScreenProps) {
     markCount: marks.length,
     more,
     sheet,
+    sendAvailable: Boolean(props.send?.improvable),
+    sent,
     setSheet,
     setMore,
     setTool,
@@ -209,7 +221,12 @@ export function FixScreen(props: FixScreenProps) {
 
   // A portal: the screen covers the site header and any page transform.
   return createPortal(
-    <div data-fix-screen className="fixed inset-0 z-[100] flex h-[100dvh] flex-col overflow-hidden overscroll-none bg-background text-foreground">
+    <div
+      data-fix-screen
+      onPointerDownCapture={ruby.activity}
+      onPointerMoveCapture={marking ? ruby.activity : undefined}
+      onKeyDownCapture={ruby.activity}
+      className="fixed inset-0 z-[100] flex h-[100dvh] flex-col overflow-hidden overscroll-none bg-background text-foreground">
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-2">
         <Button type="button" variant="outline" disabled={!loaded} className="h-11 px-3 sm:px-4" onClick={() => setSheet('request')}>
           My request
@@ -222,10 +239,10 @@ export function FixScreen(props: FixScreenProps) {
             <Button type="button" className="ml-auto h-11 px-3 sm:px-4" onClick={() => {
               trackFixCadSendClicked({ changes: count, pictures: draft.pictures.length });
               setSheet('send');
-            }}>Send my fix</Button>
+            }}>Send my changes</Button>
           </>
         ) : (
-          <span className="ml-auto truncate pr-2 text-sm text-muted-foreground">Fix My CAD · {props.versionName}</span>
+          <span className="ml-auto truncate pr-2 text-sm text-muted-foreground">Improve My CAD · {props.versionName}</span>
         )}
       </div>
 
@@ -265,7 +282,7 @@ export function FixScreen(props: FixScreenProps) {
 
       <GuidePanel
         phone={phone}
-        line={ruby.active ? ruby.line : guideLine(guide, props.jewelryType)}
+        line={sent ? SENT_LINE : ruby.active ? ruby.line : guideLine(guide, props.jewelryType)}
         notice={ruby.active ? ruby.warning : ruby.waiting ?? notice}
         status={status}
         title={ruby.title}
@@ -312,7 +329,22 @@ export function FixScreen(props: FixScreenProps) {
           onClose={close}
         />
       )}
-      {sheet === 'send' && <SendSheet count={count} onClose={close} />}
+      {sheet === 'send' && (props.send ? (
+        <SendConfirm
+          assetId={props.assetId}
+          draft={draft}
+          send={props.send}
+          sent={sent}
+          sessionId={ruby.sessionId}
+          onSent={() => {
+            setSent(true);
+            // The request is with the team now: the saved draft is not a second, unsent copy.
+            update((d) => ({ ...d, changes: [], pictures: [], edits: {} }));
+          }}
+          onClose={close}
+          onFinish={() => { close(); props.onClose(); }}
+        />
+      ) : <SendSheet count={count} onClose={close} />)}
     </div>,
     document.body,
   );

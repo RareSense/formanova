@@ -1,5 +1,5 @@
 /**
- * The Ruby call on the Fix My CAD screen, with a fake call engine: her tools
+ * The Ruby call on the Improve My CAD screen, with a fake call engine: her tools
  * only show, a spoken or typed "yes" adds nothing, and without a call the
  * typed guide is there.
  */
@@ -85,7 +85,7 @@ const tool = async (name: string, args: Record<string, unknown> = {}) => {
   return result as Promise<Record<string, unknown>>;
 };
 const press = async (name: string) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name })); }); };
-const changes = () => screen.queryByRole('button', { name: /my changes/i });
+const changes = () => screen.queryByRole('button', { name: /^my changes/i });
 
 beforeEach(() => {
   localStorage.clear();
@@ -93,7 +93,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 
-describe('Fix My CAD on the call', () => {
+describe('Improve My CAD on the call', () => {
   it('opens straight on the call', async () => {
     await open();
     expect(engine.start).toHaveBeenCalledOnce();

@@ -41,7 +41,7 @@ const OUTCOME_STYLE: Record<RubyCallRow['outcome'], string> = {
   Quoted: 'bg-muted text-foreground',
   'No deal': 'text-muted-foreground',
   // Not a sales call at all, so it stands apart from the outcomes.
-  'CAD fix': 'border border-foreground font-semibold text-foreground',
+  'CAD improve': 'border border-foreground font-semibold text-foreground',
 };
 
 export default function AdminRubyCallsPage() {
@@ -377,11 +377,11 @@ function Brief({ lead }: { lead: Record<string, string> }) {
   );
 }
 
-/** A Fix My CAD call: which CAD, and the changes the customer added by tapping. Nothing was sent or charged. */
+/** A Improve My CAD call: which CAD, and the changes the customer added by tapping. Nothing was sent or charged. */
 function CadFix({ call }: { call: RubyCallRow }) {
   return (
-    <section aria-label="CAD fix" className={`${CARD} space-y-2 p-4 text-sm sm:p-5`}>
-      <h3 className="font-semibold">Fix My CAD call</h3>
+    <section aria-label="CAD improve" className={`${CARD} space-y-2 p-4 text-sm sm:p-5`}>
+      <h3 className="font-semibold">Improve My CAD call</h3>
       <p className="text-muted-foreground">
         CAD <span className="break-all font-mono text-foreground">{call.cadAssetId || '-'}</span>
       </p>

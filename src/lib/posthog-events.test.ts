@@ -1070,7 +1070,7 @@ describe('trackSignup', () => {
   })
 })
 
-describe('Fix My CAD events', () => {
+describe('Improve My CAD events', () => {
   beforeEach(() => vi.mocked(posthog.capture).mockClear())
 
   it('captures each step under its own fix_cad_ names, with no typed text', () => {
@@ -1091,7 +1091,7 @@ describe('Fix My CAD events', () => {
   })
 })
 
-describe('Fix My CAD call events', () => {
+describe('Improve My CAD call events', () => {
   beforeEach(() => vi.mocked(posthog.capture).mockClear())
 
   it('are fix_cad_ events with counts and fixed codes only, never ruby_ sales events', () => {
@@ -1110,7 +1110,7 @@ describe('Fix My CAD call events', () => {
   })
 })
 
-describe('Fix My CAD typed chat events', () => {
+describe('Improve My CAD typed chat events', () => {
   beforeEach(() => vi.mocked(posthog.capture).mockClear())
 
   it('count only', () => {

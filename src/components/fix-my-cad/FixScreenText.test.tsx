@@ -58,7 +58,7 @@ const type = async (words: string) => {
   await settle();
   await settle();
 };
-const changes = () => screen.queryByRole('button', { name: /my changes/i });
+const changes = () => screen.queryByRole('button', { name: /^my changes/i });
 
 beforeEach(() => {
   localStorage.clear();

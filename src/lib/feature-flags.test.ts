@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isCadUploadEnabled, isWeightStlEnabled } from './feature-flags';
+import { isCadUploadEnabled, isFixMyCadSendEnabled, isWeightStlEnabled } from './feature-flags';
 
 describe('CAD rollout allowlists', () => {
   afterEach(() => {
@@ -55,5 +55,22 @@ describe('bulk studio gate', () => {
     vi.resetModules();
     const on = await import('./feature-flags');
     expect(on.studioPathFor('rings')).toBe('/studio/bulk/rings');
+  });
+});
+
+describe('Improve My CAD send flag', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it('is off when absent, empty or anything but "true"', () => {
+    expect(isFixMyCadSendEnabled()).toBe(false);
+    for (const value of ['', 'false', '1', 'TRUE', 'yes']) {
+      vi.stubEnv('VITE_FIX_MY_CAD_SEND', value);
+      expect(isFixMyCadSendEnabled()).toBe(false);
+    }
+  });
+
+  it('is on only for "true"', () => {
+    vi.stubEnv('VITE_FIX_MY_CAD_SEND', 'true');
+    expect(isFixMyCadSendEnabled()).toBe(true);
   });
 });

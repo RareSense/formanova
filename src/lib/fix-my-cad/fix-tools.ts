@@ -1,5 +1,5 @@
 /**
- * Runs the screen tools the Fix My CAD call asks for. The screen it drives can
+ * Runs the screen tools the Improve My CAD call asks for. The screen it drives can
  * only SHOW things: there is no way from here to add, edit, remove or send,
  * because only the user's own tap does that. Every result is the screen as it
  * really is after rendering.
@@ -17,6 +17,8 @@ export interface ScreenState {
   open_sheet: 'request' | 'changes' | 'send' | null;
   /** A Yes / No card is waiting for the user's tap. */
   awaiting_tap: boolean;
+  /** The user's changes were really sent to the team (a started improve). */
+  sent: boolean;
 }
 
 /** What the call may do to the page. Show-only by design: keep it that way. */
@@ -32,6 +34,8 @@ export interface FixScreenControls {
   proposeChange(text: string): void;
   openRequest(): Record<string, string>;
   openSend(): void;
+  /** True only when this screen can really send now (build flag on, version improvable). Default false. */
+  sendingAvailable?(): boolean;
   /** Resolves once the page has drawn the last request. */
   rendered(): Promise<void>;
 }
@@ -79,9 +83,10 @@ export function createFixTools(screen: FixScreenControls): ToolRunner {
         return result(true, { request });
       }
       case 'open_send_confirm':
+        if (screen.read().sent) return refused('The changes were already sent.');
         if (!screen.read().changes_count) return refused('There are no changes yet.');
         screen.openSend();
-        return result(true, { sent: false, sending_available: false });
+        return result(true, { sending_available: Boolean(screen.sendingAvailable?.()) });
       default:
         return { ok: false, error: `Unknown tool ${name}` };
     }

@@ -182,6 +182,18 @@ export const cadImproveRun = (): AdminGenerationDetail => ({
       material: { alloy: '18k_yellow_gold' },
       llm_tier: 'gpt_6_astra_openai',
       analysis_tier: null,
+      // The customer's notes from Improve My CAD (backend resolves the asset ids to pictures).
+      fix_request: {
+        schema: 1,
+        changes: [
+          { text: 'thinner band', source: 'view', marked_asset_id: '44444444-4444-4444-8444-444444444444', marked_picture: art(67, 'image/jpeg', 20480) },
+          { text: 'bigger centre stone', source: 'words' },
+        ],
+        images: [{ asset_id: '55555555-5555-4555-8555-555555555555', comment: 'like this', picture: art(68, 'image/jpeg', 30720) }],
+        edited_request: { words: 'a ring with a thinner band', weight: '4 g' },
+        notes: 'please keep the stone setting',
+        call_session_id: 'fix-1',
+      },
     },
     cad_improve: {
       set_id: '11111111-1111-4111-8111-111111111111',

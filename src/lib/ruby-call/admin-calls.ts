@@ -1,14 +1,14 @@
 /**
  * Admin view of Ruby calls, built on what GraphFlow already stores: every saved call is a ruby_post_call
  * run whose input is the call record, and whose clean step adds the lead read from the transcript after
- * the call. Fix My CAD calls are fix_cad_post_call runs, tagged "CAD fix". Read with the admin's own token;
+ * the call. Improve My CAD calls are fix_cad_post_call runs, tagged "CAD fix". Read with the admin's own token;
  * nothing here writes anything.
  */
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { getAdminGenerationDetail, listAdminGenerations, type AdminGenerationDetail } from '@/lib/admin-generations-api';
 import { POST_CALL_WORKFLOW } from './sales-call-api';
 
-export type CallOutcome = 'Paid' | 'Deal' | 'Quoted' | 'No deal' | 'CAD fix';
+export type CallOutcome = 'Paid' | 'Deal' | 'Quoted' | 'No deal' | 'CAD improve';
 
 export interface AdminCallTurn {
   role: 'ruby' | 'client';
@@ -51,7 +51,7 @@ export interface RubyCallRow {
   quote: Record<string, unknown> | null;
   payment: Record<string, unknown> | null;
   turns: AdminCallTurn[];
-  /** Set only on Fix My CAD calls, with the CAD they are about and the changes added. */
+  /** Set only on Improve My CAD calls, with the CAD they are about and the changes added. */
   purpose?: 'cad_fix';
   cadAssetId?: string;
   changes?: string[];
@@ -153,7 +153,7 @@ export function callRowFromDetail(detail: AdminGenerationDetail): RubyCallRow {
     quote,
     payment,
     turns,
-    ...(fix ? { ...fix, outcome: 'CAD fix' as const } : {}),
+    ...(fix ? { ...fix, outcome: 'CAD improve' as const } : {}),
   };
 }
 

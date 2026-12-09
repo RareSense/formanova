@@ -1,5 +1,5 @@
 /**
- * The TYPED guide on the Fix My CAD screen.
+ * The TYPED guide on the Improve My CAD screen.
  *
  * SWAP POINT for the real Ruby call: the screen only calls `guideLine` (what to
  * say and which buttons to show) and `guideReduce` (what a button, a typed
@@ -51,7 +51,7 @@ export function guideLine(state: GuideState, pieceType: string | null | undefine
   switch (state.step) {
     case 'intro':
       return {
-        say: `Hi. This is ${named}. Turn it to the part that is not right. Want to show me?`,
+        say: `Hi. This is ${named}. Turn it to the part you would like to change. Want to show me?`,
         choices: [show, { id: 'tell', label: 'No, I will just tell you' }],
       };
     case 'tell':
@@ -86,7 +86,7 @@ export function guideLine(state: GuideState, pieceType: string | null | undefine
       return { say: 'Added. Is there anything else?', choices: [show, { id: 'done', label: 'No, that is all' }] };
     case 'done':
       return {
-        say: 'Check "My changes" at the top. When it looks right, press "Send my fix".',
+        say: 'Check "My changes" at the top. When it looks right, press "Send my changes".',
         choices: [{ id: 'show', label: 'Add one more' }],
       };
   }

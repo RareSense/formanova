@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createFixTools, type FixScreenControls } from './fix-tools';
 
-const state = { tools_visible: [] as string[], changes_count: 0, open_sheet: null, awaiting_tap: false };
+const state = { tools_visible: [] as string[], changes_count: 0, open_sheet: null, awaiting_tap: false, sent: false };
 const controls = (over: Partial<FixScreenControls> = {}): FixScreenControls => ({
   read: () => state,
   showView: vi.fn(() => true),
@@ -59,6 +59,20 @@ describe('fix tools', () => {
     expect(empty.openSend).not.toHaveBeenCalled();
     const one = controls({ read: () => ({ ...state, changes_count: 1 }) });
     expect(await createFixTools(one)('open_send_confirm', {})).toMatchObject({ ok: true, sent: false, sending_available: false });
+  });
+
+  it('says sending is available only when the screen says so, and never that it was sent before it was', async () => {
+    const one = controls({ read: () => ({ ...state, changes_count: 1 }), sendingAvailable: () => true });
+    expect(await createFixTools(one)('open_send_confirm', {})).toMatchObject({ ok: true, sent: false, sending_available: true });
+    expect(one.openSend).toHaveBeenCalled();
+  });
+
+  it('reports the real sent state in every result and refuses a second send step', async () => {
+    const sent = controls({ read: () => ({ ...state, changes_count: 1, sent: true }), sendingAvailable: () => true });
+    expect(await createFixTools(sent)('get_screen', {})).toMatchObject({ ok: true, sent: true });
+    const again = await createFixTools(sent)('open_send_confirm', {});
+    expect(again).toMatchObject({ ok: false, sent: true });
+    expect(sent.openSend).not.toHaveBeenCalled();
   });
 
   it('cannot reach the paid improve call or the saved draft from the call code', () => {

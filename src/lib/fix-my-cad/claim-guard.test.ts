@@ -11,13 +11,17 @@ const FACTS = 'ring V2 a pear ring 14K Yellow Gold 5 g 140 credits your photo 1'
 // app/fix_cad/claim_rules.sha256 in the Ruby service. A change here must be made there too.
 const PINNED = readFileSync(resolve(__dirname, 'claim_rules.sha256'), 'utf-8').trim();
 
-type Case = { text: string; rule?: string; user?: string; state?: { changes?: number; awaiting_tap?: boolean } };
+type Case = { text: string; rule?: string; user?: string; state?: { changes?: number; awaiting_tap?: boolean; sent?: boolean } };
 const run = (c: Case) =>
-  checkClaims(c.text, `${FACTS} ${c.user ?? ''}`, { changes: c.state?.changes, awaitingTap: c.state?.awaiting_tap });
+  checkClaims(c.text, `${FACTS} ${c.user ?? ''}`, {
+    changes: c.state?.changes, awaitingTap: c.state?.awaiting_tap, sent: c.state?.sent,
+  });
 
 describe('claim guard', () => {
   it.each(rules.bad as Case[])('catches: $text', (c) => { expect(run(c)).toContain(c.rule); });
   it.each(rules.good as Case[])('passes: $text', (c) => { expect(run(c)).toEqual([]); });
+  // False sentences the rules do not catch yet; `fails` goes red the day one is caught, so the list stays true.
+  it.fails.each(rules.missed as Case[])('known miss: $text', (c) => { expect(run(c)).toContain(c.rule); });
 
   it('uses the same rules file as the Ruby service', () => {
     const bytes = readFileSync(resolve(__dirname, 'claim_rules.json'), 'utf-8').replace(/\r\n/g, '\n');

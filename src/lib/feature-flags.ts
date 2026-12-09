@@ -42,13 +42,24 @@ export function isCadUploadEnabled(email: string | undefined | null): boolean {
 }
 
 /**
- * Fix My CAD (the marking screen that takes the Improve button's place).
+ * Improve My CAD (the marking screen that takes the Improve button's place).
  * Owner: the FormaNova founder. Reason: sending a fix is not built in the
  * backend yet, so only invited testers may see the screen. Remove when sending
  * works and the screen ships to everyone. Off when the variable is absent.
  */
 export function isFixMyCadEnabled(email: string | undefined | null): boolean {
   return isAllowlistedEmail(email, 'VITE_FIX_MY_CAD_ALLOWLIST_EMAILS');
+}
+
+/**
+ * Sending from Improve My CAD (price confirmation, credit hold, the notes in
+ * `fix_request`). Owner: the FormaNova founder. Reason: it spends real credits
+ * and needs the backend branch feat/improve-fix-notes live first, so it stays
+ * OFF until then. Remove when the backend has shipped and sending has been
+ * tested on staging. Off unless VITE_FIX_MY_CAD_SEND is exactly "true".
+ */
+export function isFixMyCadSendEnabled(): boolean {
+  return import.meta.env.VITE_FIX_MY_CAD_SEND === 'true';
 }
 
 /**
