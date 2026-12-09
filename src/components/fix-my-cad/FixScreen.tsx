@@ -111,8 +111,13 @@ export function FixScreen(props: FixScreenProps) {
     setGuide((g) => guideReduce(g, { type: 'photo' }).state);
   };
 
+  /** The words Ruby could not answer; the scripted guide takes them. */
+  const [unanswered, setUnanswered] = useState<string | null>(null);
   const ruby = useFixVoice({
     voice: props.voice,
+    userId: props.userId,
+    assetId: props.assetId,
+    scripted: setUnanswered,
     facts: props.facts,
     versionName: props.versionName,
     photos: props.inputs.photos,
@@ -155,14 +160,20 @@ export function FixScreen(props: FixScreenProps) {
     setGuide(state);
   };
 
+  useEffect(() => {
+    if (unanswered === null) return;
+    setUnanswered(null);
+    tell({ type: 'typed', text: unanswered });
+  });
+
   const addMark = (mark: Mark) => {
     setHistory((h) => [...h, [...h[h.length - 1], mark]]);
-    if (!ruby.live) tell({ type: 'marked' });
+    if (!ruby.active) tell({ type: 'marked' });
   };
   const eraseMark = (id: string) => {
     const left = marks.filter((m) => m.id !== id);
     setHistory((h) => [...h, left]);
-    if (!left.length && !ruby.live) tell({ type: 'unmarked' });
+    if (!left.length && !ruby.active) tell({ type: 'unmarked' });
   };
 
   const addFiles = async (files: File[]) => {
@@ -254,16 +265,17 @@ export function FixScreen(props: FixScreenProps) {
 
       <GuidePanel
         phone={phone}
-        line={ruby.live ? ruby.line : guideLine(guide, props.jewelryType)}
-        notice={ruby.live ? ruby.call.warning : notice}
+        line={ruby.active ? ruby.line : guideLine(guide, props.jewelryType)}
+        notice={ruby.active ? ruby.warning : ruby.waiting ?? notice}
         status={status}
-        title={ruby.live ? 'Ruby' : undefined}
-        subtitle={ruby.live ? 'AI assistant. Talk or type.' : ruby.fallback}
+        title={ruby.title}
+        subtitle={ruby.subtitle}
         controls={props.voice && <CallButtons call={ruby.call} />}
-        onChoose={(id) => (ruby.live ? ruby.choose(id) : tell({ type: 'choose', id }))}
+        onChoose={(id) => (ruby.active ? ruby.choose(id) : tell({ type: 'choose', id }))}
         onType={(text) => {
-          if (!ruby.live) tell({ type: 'typed', text });
-          else if (!ruby.call.say(text)) setNotice('That did not reach Ruby. Try again.');
+          const went = ruby.say(text);
+          if (went === 'scripted') tell({ type: 'typed', text });
+          else if (went === 'lost') setNotice('That did not reach Ruby. Try again.');
         }}
         onClose={() => {
           trackFixCadClosed({ changes: count, seconds: Math.round((Date.now() - openedAt.current) / 1000) });

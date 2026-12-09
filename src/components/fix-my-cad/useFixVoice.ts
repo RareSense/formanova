@@ -1,17 +1,21 @@
 /**
- * Puts the live Ruby call on the Fix My CAD screen: what her tools may show,
- * the Yes / No card, and what the panel says. Only a tap here adds a change.
- * When the call is not live the panel falls back to the typed guide.
+ * Puts Ruby on the Fix My CAD screen, on a call or typed: what her tools may
+ * show, the Yes / No card, what the panel says, and saving the conversation.
+ * Only a tap here adds a change. The scripted guide is the last fallback.
  */
 import { useEffect, useRef, useState } from 'react';
 
 import type { CadRingVersion } from '@/lib/cad-versions-api';
 import { addedLabel, buildCallContext, photoLabel } from '@/lib/fix-my-cad/call-context';
+import {
+  buildFixCallRecord, retryFixCalls, saveFixCall, saveFixCallOnPageHide, type FixSession,
+} from '@/lib/fix-my-cad/call-record';
 import type { RequestFacts } from '@/lib/fix-my-cad/facts';
 import { EXTRA_TOOLS, type FixScreenControls, type FixView } from '@/lib/fix-my-cad/fix-tools';
 import type { GuideChoiceId, GuideLine } from '@/lib/fix-my-cad/guide';
 import type { FixDraft } from '@/lib/fix-my-cad/storage';
 import { useFixCall, type FixCallOptions } from '@/lib/fix-my-cad/useFixCall';
+import { useFixText, type FixTextOptions } from '@/lib/fix-my-cad/useFixText';
 import { trackFixCadChangeDeclined } from '@/lib/posthog-events';
 import type { SurfaceTool } from './MarkSurface';
 
@@ -24,11 +28,16 @@ export interface FixVoice {
   creditsAvailable: number | null;
   createCall?: FixCallOptions['createCall'];
   createSession?: FixCallOptions['createSession'];
+  sendText?: FixTextOptions['send'];
 }
 
 /** What the screen lends to the call. Showing only, plus the tap handler `add`. */
 export interface VoiceScreen {
   voice?: FixVoice;
+  userId: string;
+  assetId: string;
+  /** Hands words to the scripted guide when Ruby cannot answer. */
+  scripted: (text: string) => void;
   facts: RequestFacts;
   versionName: string;
   photos: string[];
@@ -54,10 +63,11 @@ export interface VoiceScreen {
 const RENDER_WAIT_MS = 60;
 const BASIC_TOOLS = ['circle', 'arrow', 'point', 'undo'];
 
-const FAILED: Record<string, string> = {
-  mic_denied: 'Microphone not allowed. This is the typed guide.',
-  mic_missing: 'No microphone found. This is the typed guide.',
+const NO_CALL: Record<string, string> = {
+  mic_denied: 'Microphone not allowed. Type to Ruby.',
+  mic_missing: 'No microphone found. Type to Ruby.',
 };
+const SCRIPTED = 'Ruby cannot answer right now. This is a scripted guide, not Ruby.';
 
 export function useFixVoice(screen: VoiceScreen) {
   const [proposal, setProposal] = useState<string | null>(null);
@@ -134,13 +144,82 @@ export function useFixVoice(screen: VoiceScreen) {
     rendered: () => new Promise((resolve) => setTimeout(resolve, RENDER_WAIT_MS)),
   };
 
+  const recordOf = (session: FixSession) => buildFixCallRecord({
+    ...session, assetId: now.current.assetId, changes: now.current.draft.changes, endedAt: Date.now(),
+  });
+  const save = (session: FixSession) => { void saveFixCall(now.current.userId, recordOf(session)); };
+  const changeIds = () => now.current.draft.changes.map((c) => c.id);
+
   const call = useFixCall({
     language: screen.voice?.language ?? 'en',
     controls,
     getContext: context,
+    changeIds,
+    onRecord: save,
     createCall: screen.voice?.createCall,
     createSession: screen.voice?.createSession,
   });
+  const text = useFixText({
+    language: screen.voice?.language ?? 'en',
+    controls,
+    getContext: context,
+    changeIds,
+    send: screen.voice?.sendText,
+    onRecord: save,
+    onUnavailable: (words) => now.current.scripted(words),
+  });
+
+  const live = call.status === 'live';
+  const noCall = Boolean(screen.voice) && (call.status === 'failed' || call.status === 'ended');
+  const typing = noCall && text.status !== 'failed';
+  /** Ruby is answering, on the call or typed; otherwise it is the scripted guide. */
+  const active = live || typing;
+
+  // A tab closed mid-conversation still saves it; a failed save is sent again on the next visit.
+  const { snapshot: callSoFar } = call;
+  const { snapshot: chatSoFar } = text;
+  useEffect(() => { void retryFixCalls(now.current.userId); }, []);
+  useEffect(() => {
+    const onHide = () => {
+      for (const session of [callSoFar('page_closed'), chatSoFar('page_closed')]) {
+        if (session) saveFixCallOnPageHide(now.current.userId, recordOf(session));
+      }
+    };
+    window.addEventListener('pagehide', onHide);
+    return () => window.removeEventListener('pagehide', onHide);
+  }, [callSoFar, chatSoFar]);
+
+  // Typed while the call was still ringing: it waits for whoever answers.
+  const waiting = useRef<string[]>([]);
+  const [queued, setQueued] = useState(false);
+  const { say: sayOnCall, status: callStatus } = call;
+  const { say: sayTyped, finish: finishChat } = text;
+  useEffect(() => {
+    if (callStatus === 'idle' || callStatus === 'connecting' || !waiting.current.length) return;
+    const words = waiting.current.splice(0);
+    setQueued(false);
+    for (const line of words) {
+      if (callStatus === 'live') sayOnCall(line);
+      else sayTyped(line);
+    }
+  }, [callStatus, sayOnCall, sayTyped]);
+
+  /** A typed message. 'scripted' when no Ruby is there to take it. */
+  const say = (words: string): 'sent' | 'lost' | 'scripted' => {
+    if (live) return sayOnCall(words) ? 'sent' : 'lost';
+    if (!screen.voice || text.status === 'failed') return 'scripted';
+    if (noCall) sayTyped(words);
+    else {
+      waiting.current.push(words);
+      setQueued(true);
+    }
+    return 'sent';
+  };
+
+  const startCall = () => {
+    finishChat();
+    return call.start();
+  };
 
   // One way in (owner): the screen opens on the call, once its facts are there.
   const started = useRef(false);
@@ -159,28 +238,32 @@ export function useFixVoice(screen: VoiceScreen) {
   // What the user did, told to Ruby. She cannot see any of it.
   const counts = { changes: screen.draft.changes.length, pictures: screen.draft.pictures.length, marks: screen.markCount };
   const before = useRef(counts);
-  const live = call.status === 'live';
-  const { note } = call;
+  const { note: noteOnCall } = call;
+  const { note: noteTyped } = text;
+  const note = live ? noteOnCall : noteTyped;
   useEffect(() => {
     const was = before.current;
     before.current = { changes: counts.changes, pictures: counts.pictures, marks: counts.marks };
-    if (!live) return;
+    if (!active) return;
     if (counts.changes > was.changes) note(`The user tapped Yes. Change ${counts.changes} was added.`);
     if (counts.changes < was.changes) note(`The user removed a change. ${counts.changes} remain.`);
     if (counts.pictures > was.pictures) note(`The user added photo ${counts.pictures}. You cannot see it.`);
     if (counts.marks && !was.marks) note('The user drew a mark. You cannot see it; ask what is wrong there.');
-  }, [counts.changes, counts.pictures, counts.marks, live, note]);
+  }, [counts.changes, counts.pictures, counts.marks, active, note]);
 
   const line: GuideLine = proposal
     ? { say: `Add this change: "${proposal}"?`, choices: [{ id: 'yes', label: 'Yes, add it' }, { id: 'no', label: 'No' }] }
     : {
-      say: call.caption || 'Ruby is on the line.',
+      say: live
+        ? call.caption || 'Ruby is on the line.'
+        : text.status === 'thinking' ? 'Ruby is typing...' : text.caption || 'Type to me: what is not right with this piece?',
       choices: screen.marking ? [{ id: 'turn', label: 'Back to the 3D piece' }] : [{ id: 'show', label: 'Let me show you' }],
     };
 
   /** The panel's buttons during a call. These taps are the only thing that adds. */
   const choose = (id: GuideChoiceId) => {
     call.clearWarning();
+    text.clearWarning();
     if (id === 'yes' && proposal) {
       now.current.add(proposal);
       setProposal(null);
@@ -196,11 +279,19 @@ export function useFixVoice(screen: VoiceScreen) {
     }
   };
 
-  const fallback = call.status === 'connecting'
-    ? 'Calling Ruby. You can type here meanwhile.'
-    : call.status === 'failed'
-      ? FAILED[call.error ?? ''] ?? 'The call is not available. This is the typed guide.'
-      : call.status === 'ended' ? 'Call ended. This is the typed guide.' : undefined;
+  const subtitle = live
+    ? 'AI assistant. Talk or type.'
+    : call.status === 'connecting'
+      ? 'Calling Ruby. You can type here meanwhile.'
+      : typing
+        ? NO_CALL[call.error ?? ''] ?? (call.status === 'ended' ? 'Call ended. Type to Ruby.' : 'The call is not available. Type to Ruby.')
+        : noCall ? SCRIPTED : undefined;
 
-  return { live, call, line, choose, fallback };
+  return {
+    active, line, choose, say, subtitle,
+    title: active ? 'Ruby' : noCall ? 'Scripted guide' : undefined,
+    warning: live ? call.warning : text.warning,
+    waiting: queued ? 'Ruby will get that as soon as she answers.' : null,
+    call: { ...call, start: startCall },
+  };
 }

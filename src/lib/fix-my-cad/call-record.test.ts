@@ -1,0 +1,52 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { buildFixCallRecord, FIX_POST_CALL_WORKFLOW, retryFixCalls, saveFixCall } from './call-record';
+
+vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: vi.fn() }));
+const fetchMock = vi.mocked(authenticatedFetch);
+
+const record = () => buildFixCallRecord({
+  sessionId: 's1', assetId: 'ver-1', mode: 'voice', reason: 'user', startedAt: 1_000, endedAt: 61_000,
+  turns: [{ role: 'client', text: ' thinner ', start_ms: 5, end_ms: 9 }, { role: 'ruby', text: '', start_ms: null, end_ms: null }],
+  startIds: new Set(['old']),
+  changes: [
+    { id: 'old', text: 'a', source: 'words', marks: [], picture: null },
+    { id: 'new', text: 'b', source: 'view', marks: [{} as never], picture: 'data:image/jpeg;base64,x' },
+  ],
+});
+
+afterEach(() => { vi.resetAllMocks(); localStorage.clear(); });
+
+describe('saving a fix call', () => {
+  it('is tagged cad_fix, names the CAD and the changes, and carries no pictures', () => {
+    expect(record()).toMatchObject({
+      purpose: 'cad_fix', cad_asset_id: 'ver-1', call_session_id: 's1', mode: 'voice', reason: 'user',
+      started_at: '1970-01-01T00:00:01.000Z', ended_at: '1970-01-01T00:01:01.000Z',
+      turns: [{ role: 'client', text: 'thinner' }],
+      changes: [{ n: 1, text: 'a', marks: 0, added_in_this_call: false }, { n: 2, text: 'b', marks: 1, added_in_this_call: true }],
+    });
+    expect(JSON.stringify(record())).not.toContain('data:image');
+    expect(record()).not.toHaveProperty('lead');
+  });
+
+  it('goes to its own workflow, never the sales one', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ workflow_id: 'w' }) } as Response);
+    await expect(saveFixCall('u1', record())).resolves.toBe(true);
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual([`/api/run/state/${FIX_POST_CALL_WORKFLOW}`]);
+    expect(FIX_POST_CALL_WORKFLOW).toBe('fix_cad_post_call');
+  });
+
+  it('keeps a failed save apart from sales calls and retries it later', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 404, json: async () => ({}) } as Response);
+    vi.useFakeTimers();
+    const saving = saveFixCall('u1', record());
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+    await expect(saving).resolves.toBe(false);
+    expect(localStorage.getItem('ruby_unsaved_calls')).toBeNull(); // the sales retry must never see it
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ workflow_id: 'w' }) } as Response);
+    await expect(retryFixCalls('u1')).resolves.toBe(1);
+    expect(fetchMock.mock.calls.at(-1)![0]).toBe(`/api/run/state/${FIX_POST_CALL_WORKFLOW}`);
+  });
+});

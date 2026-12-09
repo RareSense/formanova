@@ -1,8 +1,6 @@
 /**
- * Where an unsent fix is kept. For now: this browser only.
- *
- * The one place that knows that. Account saving replaces these two functions
- * (they are async already), and nothing else changes.
+ * The unsent fix and its copy in this browser. The account copy is in
+ * draft-api.ts; this one is what keeps the work when that save fails.
  */
 import type { Mark } from './marks';
 import type { RequestFacts } from './facts';
@@ -29,6 +27,9 @@ export interface FixDraft {
   pictures: AddedPicture[];
   /** Only the request fields the user edited; the originals stay untouched. */
   edits: Partial<RequestFacts>;
+  /** Count and time of the last edit, to tell which of two copies is newer. */
+  rev?: number;
+  updatedAt?: number;
 }
 
 export const EMPTY_DRAFT: FixDraft = { v: 1, changes: [], pictures: [], edits: {} };

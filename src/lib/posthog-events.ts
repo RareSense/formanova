@@ -901,3 +901,16 @@ export function trackFixCadClaimFlagged(props: { rule: ClaimRuleId }) {
 export function trackFixCadCallEnded(props: { seconds: number; tool_calls: number; claim_flags: number; typed: number }) {
   capture('fix_cad_call_ended', { ...props });
 }
+
+// Typing to Ruby without a call. Counts only.
+export function trackFixCadTextStarted() {
+  capture('fix_cad_text_started');
+}
+
+export function trackFixCadTextFailed() {
+  capture('fix_cad_text_failed');
+}
+
+export function trackFixCadTextEnded(props: { messages: number; tool_calls: number; claim_flags: number }) {
+  capture('fix_cad_text_ended', { ...props });
+}

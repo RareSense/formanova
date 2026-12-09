@@ -205,6 +205,43 @@ export const cadImproveRun = (): AdminGenerationDetail => ({
   ],
 });
 
+const fixContext = {
+  piece_type: { status: 'known', value: 'ring', source: 'requested' },
+  changes: ['thinner band'],
+  can_send: false,
+};
+
+export const fixCadVoiceRun = (): AdminGenerationDetail => ({
+  ...base('fix_cad_voice_session', 0, 0),
+  input_payload: { payload: { language: 'en', sdp: 'v=0 offer', call_session_id: 'fix-1', fix_context: fixContext } },
+  steps: [step('fix_cad_voice_session', { result: { sdp: 'v=0 answer', greeting: 'Start now.', language: 'en' } })],
+});
+
+export const fixCadTextRun = (): AdminGenerationDetail => ({
+  ...base('fix_cad_text_turn', 0, 0),
+  input_payload: { payload: {
+    language: 'en', call_session_id: 'fix-1', fix_context: fixContext, previous_id: null, text: 'the band is thick',
+    screen_notes: ['The user drew a mark.'], said: [], awaiting_tap: false, tool_outputs: null,
+  } },
+  steps: [step('fix_cad_text_turn', { result: {
+    response_id: 'resp_1', reply: 'Show me where.', flags: [],
+    tool_calls: [{ call_id: 'c1', name: 'show_drawing_tools', arguments: '{}' }],
+  } })],
+});
+
+export const fixCadPostCallRun = (): AdminGenerationDetail => ({
+  ...base('fix_cad_post_call', 0, 0),
+  input_payload: { payload: {
+    purpose: 'cad_fix', cad_asset_id: '33333333-3333-4333-8333-333333333333', call_session_id: 'fix-1', mode: 'text', reason: 'user',
+    started_at: '2026-12-09T08:00:00Z', ended_at: '2026-12-09T08:03:00Z',
+    turns: [{ role: 'client', text: 'the band is thick' }, { role: 'ruby', text: 'Show me where.' }],
+    changes: [{ n: 1, text: 'thinner band', source: 'view', marks: 2, added_in_this_call: true }],
+  } },
+  steps: [step('fix_cad_save_call', { result: {
+    turns: [{ role: 'client', text: 'the band is thick' }], raw_count: 2, clean_count: 2, purpose: 'cad_fix',
+  } })],
+});
+
 export const unknownRun = (): AdminGenerationDetail => ({
   ...base('fix_model_shot_higher_tier', 10, 10),
   input_payload: { payload: { fix_instruction: 'remove the second ring', result_image_url: api(70), category: 'ring' } },
@@ -308,6 +345,9 @@ export const syntheticOddRun = (): AdminGenerationDetail => ({
  * synthetic unknowns. Every new workflow adds an entry here (AI_RULES.md section 13).
  */
 export const FIXTURES: Record<string, () => AdminGenerationDetail> = {
+  fix_cad_voice_session: fixCadVoiceRun,
+  fix_cad_text_turn: fixCadTextRun,
+  fix_cad_post_call: fixCadPostCallRun,
   Product_shot_pipeline: () => lowPhotoRun('Product_shot_pipeline', true),
   Product_shot_pipeline_higher_tier: productShotRun,
   Product_shot_pipeline_higher_tier_4k: () => renamed(productShotRun(), 'Product_shot_pipeline_higher_tier_4k'),

@@ -70,7 +70,7 @@ export function buildCallContext(input: CallContextInput): FixCallContext {
     can_send: false,
     cannot_send_reason: version.improvable === false
       ? 'This version cannot be revised.'
-      : 'Sending is not switched on yet. Changes are saved on this device.',
+      : 'Sending is not switched on yet. Changes are saved, not sent.',
     images: [
       ...input.photos.map((_, i) => ({ label: photoLabel(i), comment: '' })),
       ...input.pictures.map((p, i) => ({ label: addedLabel(i), comment: p.note.slice(0, 200) })),

@@ -76,6 +76,8 @@ export function pastCallFromRecord(
   extractedLead: Record<string, unknown> = {},
 ): PastCall | null {
   if (!input || typeof input !== 'object') return null;
+  // Fix My CAD calls are saved by another workflow; one is never sales memory.
+  if (input.purpose === 'cad_fix') return null;
   const transcript = transcriptFromTurns(input.turns);
   const saved = input.lead && typeof input.lead === 'object' ? (input.lead as Record<string, unknown>) : {};
   const lead = { ...extractedLead, ...saved };

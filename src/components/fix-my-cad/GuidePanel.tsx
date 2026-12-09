@@ -14,7 +14,7 @@ export interface GuidePanelProps {
   line: GuideLine;
   /** A short passing message, e.g. the piece is still loading. */
   notice?: string | null;
-  /** "Saved on this device", or why not. */
+  /** "Your marks are saved", or that they are not yet. */
   status?: string | null;
   /** Set by the call; without them this is the typed guide. */
   title?: string;

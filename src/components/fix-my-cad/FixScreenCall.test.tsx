@@ -23,6 +23,11 @@ vi.mock('@/lib/gpu-detect', () => ({ getRefractionSupport: () => ({ safe: false 
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/lib/cad-versions-api', () => ({ startImproveFromVersion: vi.fn() }));
 vi.mock('@/lib/fix-my-cad/pictures', () => ({ composePicture: vi.fn(async () => null), fileToPicture: vi.fn(async () => null) }));
+const saved = vi.hoisted(() => vi.fn(async (_owner: string, _record: Record<string, unknown>) => true));
+vi.mock('@/lib/fix-my-cad/call-record', async (original) => ({
+  ...(await original<typeof import('@/lib/fix-my-cad/call-record')>()),
+  saveFixCall: saved, saveFixCallOnPageHide: vi.fn(), retryFixCalls: vi.fn(async () => 0),
+}));
 
 let engine: ReturnType<typeof fakeEngine>;
 function fakeEngine(callbacks: CallCallbacks, fail = false) {
@@ -153,7 +158,8 @@ describe('Fix My CAD on the call', () => {
     await open();
     for (const name of ['open_my_request', 'show_image_upload', 'open_send_confirm', 'send', 'add_change']) await tool(name);
     expect(startImproveFromVersion).not.toHaveBeenCalled();
-    expect(authenticatedFetch).not.toHaveBeenCalled();
+    // Reading and saving the unsent draft is all the screen may ask the server.
+    for (const [url] of vi.mocked(authenticatedFetch).mock.calls) expect(url).toBe('/api/assets/a1');
   });
 
   it('corrects an invented weight and shows the truth on screen', async () => {
@@ -163,11 +169,28 @@ describe('Fix My CAD on the call', () => {
     expect(screen.getByText('Weight: not available for this piece')).toBeTruthy();
   });
 
-  it('falls back to the typed guide when the microphone is refused', async () => {
+  it('turns to typing with Ruby when the microphone is refused', async () => {
     await open(true);
-    expect(screen.getByText('Microphone not allowed. This is the typed guide.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Yes, let me show you' })).toBeTruthy();
+    expect(screen.getByText('Microphone not allowed. Type to Ruby.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Call Ruby' })).toBeTruthy();
+  });
+
+  it('saves the call with what was said and typed, tagged cad_fix', async () => {
+    await open();
+    await act(async () => { engine.says('ruby', 'What is not right?'); });
+    fireEvent.change(screen.getByLabelText('Type to the guide'), { target: { value: 'the band' } });
+    await press('Say it');
+    await tool('propose_change', { text: 'thinner band' });
+    await press('Yes, add it');
+    await settle();
+    await press('End call');
+    expect(saved).toHaveBeenCalledOnce();
+    expect(saved.mock.calls[0][0]).toBe('u1');
+    expect(saved.mock.calls[0][1]).toMatchObject({
+      purpose: 'cad_fix', cad_asset_id: 'a1', mode: 'voice',
+      turns: [{ role: 'ruby', text: 'What is not right?' }, { role: 'client', text: 'the band' }],
+      changes: [{ n: 1, text: 'thinner band', added_in_this_call: true }],
+    });
   });
 
   it('hangs up when the screen closes', async () => {

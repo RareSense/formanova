@@ -40,6 +40,8 @@ const OUTCOME_STYLE: Record<RubyCallRow['outcome'], string> = {
   Deal: 'bg-[hsl(var(--formanova-hero-accent)/0.15)] text-foreground',
   Quoted: 'bg-muted text-foreground',
   'No deal': 'text-muted-foreground',
+  // Not a sales call at all, so it stands apart from the outcomes.
+  'CAD fix': 'border border-foreground font-semibold text-foreground',
 };
 
 export default function AdminRubyCallsPage() {
@@ -198,8 +200,14 @@ function CallView({ call, onBack }: { call: RubyCallRow; onBack(): void }) {
 
         <div className="min-w-0 space-y-4">
           <Submissions call={call} />
-          <Brief lead={call.lead} />
-          <Deal call={call} />
+          {call.purpose === 'cad_fix' ? (
+            <CadFix call={call} />
+          ) : (
+            <>
+              <Brief lead={call.lead} />
+              <Deal call={call} />
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -365,6 +373,27 @@ function Brief({ lead }: { lead: Record<string, string> }) {
           </div>
         ))}
       </div>
+    </section>
+  );
+}
+
+/** A Fix My CAD call: which CAD, and the changes the customer added by tapping. Nothing was sent or charged. */
+function CadFix({ call }: { call: RubyCallRow }) {
+  return (
+    <section aria-label="CAD fix" className={`${CARD} space-y-2 p-4 text-sm sm:p-5`}>
+      <h3 className="font-semibold">Fix My CAD call</h3>
+      <p className="text-muted-foreground">
+        CAD <span className="break-all font-mono text-foreground">{call.cadAssetId || '-'}</span>
+      </p>
+      {call.changes?.length ? (
+        <ol className="list-decimal space-y-1 pl-5">
+          {call.changes.map((change, i) => (
+            <li key={i} className="break-words">{change}</li>
+          ))}
+        </ol>
+      ) : (
+        <p className="text-muted-foreground">No changes added.</p>
+      )}
     </section>
   );
 }

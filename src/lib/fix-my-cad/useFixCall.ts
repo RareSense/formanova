@@ -1,7 +1,7 @@
 /**
  * The live Ruby call on the Fix My CAD screen. Same call engine as sales
  * (WebRTCCall + DelegationRunner), nothing else shared: its own session, tools,
- * claim guard and fix_cad_ events. The call is not recorded or saved yet.
+ * claim guard and fix_cad_ events. The words are saved; the audio is not recorded.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -12,8 +12,11 @@ import { claimsOnScreen, falseScreenClaim, SCREEN_CLAIM_GRACE_MS, SCREEN_CLAIM_N
 import { WebRTCCall, type CallCallbacks, type CallErrorCode, type CallTurn } from '@/lib/ruby-call/webrtc-call';
 import { factsText, type FixCallContext } from './call-context';
 import { checkClaims, claimNote, splitSentences, type ClaimRuleId } from './claim-guard';
+import type { FixSession } from './call-record';
 import { startFixSession } from './fix-call-api';
 import { createFixTools, type FixScreenControls } from './fix-tools';
+import { guardTools, truthLine } from './guard';
+import { newId } from './id';
 
 export type FixCallStatus = 'idle' | 'connecting' | 'live' | 'ended' | 'failed';
 
@@ -21,20 +24,12 @@ export interface FixCallOptions {
   language: string;
   controls: FixScreenControls;
   getContext: () => FixCallContext;
+  changeIds?: () => string[];
+  /** A connected call that ended, to be saved. */
+  onRecord?: (session: FixSession) => void;
   /** Test seams. */
   createCall?: (callbacks: CallCallbacks) => WebRTCCall;
   createSession?: typeof startFixSession;
-}
-
-/** The line shown on screen when Ruby says a number she was not given. */
-function truthLine(sentence: string, context: FixCallContext): string {
-  if (/weigh|gram/i.test(sentence)) {
-    const weight = context.calculated_weight.value;
-    return weight ? `Estimated weight: ${weight}` : 'Weight: not available for this piece';
-  }
-  if (/credit|cost|price|dollar/i.test(sentence)) return `Price: ${context.price_credits.value ?? '140'} credits`;
-  if (/size|\bmm\b|millimet|wide|thick|dimension/i.test(sentence)) return 'Size: not available for this piece';
-  return 'That number is not in the details of this piece.';
 }
 
 /** How loud Ruby is (0..1), so the engine knows she is already speaking. */
@@ -67,6 +62,7 @@ export function useFixCall(options: FixCallOptions) {
   const call = useRef<WebRTCCall | null>(null);
 
   const book = useRef({
+    sessionId: '', startIds: new Set<string>(), typedAt: [] as { after: number; text: string }[],
     turns: [] as CallTurn[], typed: [] as string[], checked: new Map<number, number>(), flagged: new Set<string>(),
     toolCalls: 0, claimFlags: 0, startedAt: 0, lastClientAt: 0, lastShownAt: 0, busy: false,
   });
@@ -110,12 +106,24 @@ export function useFixCall(options: FixCallOptions) {
     });
   }, [knownText]);
 
+  /** The call so far, with the typed messages where they were typed. */
+  const snapshot = useCallback((reason: FixSession['reason'], heard?: CallTurn[]): FixSession | null => {
+    const state = book.current;
+    const turns = [...(heard?.length ? heard : state.turns)];
+    [...state.typedAt].reverse().forEach(({ after, text }) => {
+      turns.splice(after, 0, { role: 'client', text, start_ms: null, end_ms: null });
+    });
+    if (!call.current || !turns.length) return null;
+    return { sessionId: state.sessionId, mode: 'voice', turns, startedAt: state.startedAt, reason, startIds: state.startIds };
+  }, []);
+
   const start = useCallback(async () => {
     if (call.current) return;
     const state = book.current;
     Object.assign(state, {
       turns: [], typed: [], checked: new Map(), flagged: new Set(), toolCalls: 0, claimFlags: 0, startedAt: Date.now(),
       lastClientAt: 0, lastShownAt: 0, busy: false,
+      sessionId: newId(), typedAt: [], startIds: new Set(latest.current.changeIds?.() ?? []),
     });
     setStatus('connecting');
     setError(null);
@@ -148,7 +156,9 @@ export function useFixCall(options: FixCallOptions) {
         setError(code);
         trackFixCadCallFailed({ code });
       },
-      onEnded: () => {
+      onEnded: (summary) => {
+        const done = connected ? snapshot(summary?.reason ?? 'user', summary?.turns) : null;
+        if (done) latest.current.onRecord?.(done);
         ruby.close();
         call.current = null;
         setStatus(failed ? 'failed' : 'ended');
@@ -167,26 +177,25 @@ export function useFixCall(options: FixCallOptions) {
     const run = createFixTools(new Proxy({} as FixScreenControls, {
       get: (_, key: keyof FixScreenControls) => latest.current.controls[key],
     }));
+    const guarded = guardTools(run, () => knownText(state.turns), () => {
+      state.claimFlags += 1;
+      trackFixCadClaimFlagged({ rule: 'number' });
+    });
     await next.start({
       language: latest.current.language,
       silenceCues: false,
       rubyLevel: () => ruby.level(),
-      createSession: ({ sdp, language }) =>
-        (latest.current.createSession ?? startFixSession)({ sdp, language, context: latest.current.getContext() }),
+      createSession: ({ sdp, language }) => (latest.current.createSession ?? startFixSession)({
+        sdp, language, context: latest.current.getContext(), callSessionId: state.sessionId,
+      }),
       runTool: async (name, args) => {
         state.toolCalls += 1;
-        // The card's words are the model's: a number nobody gave must not reach the saved change.
-        if (name === 'propose_change' && checkClaims(String(args.text ?? ''), knownText(state.turns)).includes('number')) {
-          state.claimFlags += 1;
-          trackFixCadClaimFlagged({ rule: 'number' });
-          return { ok: false, error: 'That has a number the customer did not give. Use only their words.' };
-        }
-        const output = await run(name, args);
+        const output = await guarded(name, args);
         if (output.ok) state.lastShownAt = Date.now();
         return output;
       },
     });
-  }, [guard, knownText]);
+  }, [guard, knownText, snapshot]);
 
   const end = useCallback(() => { void call.current?.end(); }, []);
   useEffect(() => end, [end]);
@@ -194,7 +203,10 @@ export function useFixCall(options: FixCallOptions) {
   /** A typed message. False when there is no live call to take it. */
   const say = useCallback((text: string): boolean => {
     const sent = call.current?.sendUserText(text) ?? false;
-    if (sent) book.current.typed.push(text.trim());
+    if (sent) {
+      book.current.typed.push(text.trim());
+      book.current.typedAt.push({ after: book.current.turns.length, text: text.trim() });
+    }
     return sent;
   }, []);
 
@@ -206,5 +218,5 @@ export function useFixCall(options: FixCallOptions) {
 
   const toggleMute = useCallback(() => call.current?.toggleMute(), []);
 
-  return { status, error, caption, warning, muted, start, end, say, note, toggleMute, clearWarning: () => setWarning(null) };
+  return { status, error, caption, warning, muted, start, end, say, note, snapshot, toggleMute, clearWarning: () => setWarning(null) };
 }
