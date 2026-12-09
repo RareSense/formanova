@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { useCadBreakpoint, useCadCanHover } from '@/hooks/use-cad-breakpoint';
 import type { RequestFacts } from '@/lib/fix-my-cad/facts';
+import { newId } from '@/lib/fix-my-cad/id';
 import { guideLine, guideReduce, initialGuide, type GuideEvent } from '@/lib/fix-my-cad/guide';
 import { MARK_COLOURS, type Mark, type Size } from '@/lib/fix-my-cad/marks';
 import { composePicture, fileToPicture } from '@/lib/fix-my-cad/pictures';
@@ -72,7 +73,7 @@ export function FixScreen(props: FixScreenProps) {
     update((d) => ({
       ...d,
       changes: [...d.changes, {
-        id: crypto.randomUUID(), text, picture, marks: drawn?.marks ?? [], source: drawn?.kind ?? 'words',
+        id: newId(), text, picture, marks: drawn?.marks ?? [], source: drawn?.kind ?? 'words',
       }],
     }));
   };
@@ -124,7 +125,7 @@ export function FixScreen(props: FixScreenProps) {
     }
     if (files.length && added.length < files.length) setNotice('That file is not a picture we can open.');
     if (!added.length) return;
-    update((d) => ({ ...d, pictures: [...d.pictures, ...added.map((src) => ({ id: crypto.randomUUID(), src, note: '' }))] }));
+    update((d) => ({ ...d, pictures: [...d.pictures, ...added.map((src) => ({ id: newId(), src, note: '' }))] }));
     setSheet('request');
   };
 

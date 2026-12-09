@@ -4,6 +4,7 @@
  */
 import { useRef, useState } from 'react';
 import { useAuthenticatedImageState } from '@/hooks/useAuthenticatedImage';
+import { newId } from '@/lib/fix-my-cad/id';
 import { isRealMark, markHit, markShape, toPicturePoint, type Mark, type MarkTool, type Size } from '@/lib/fix-my-cad/marks';
 
 export type SurfaceTool = MarkTool | 'eraser';
@@ -33,7 +34,7 @@ export function MarkSurface({ url, size: known, marks, tool, colour, thick, onAd
 
   const at = (e: React.PointerEvent) => toPicturePoint(e.clientX, e.clientY, box.current!.getBoundingClientRect(), size);
   const fresh = (point: { x: number; y: number }, markTool: MarkTool): Mark =>
-    ({ id: crypto.randomUUID(), tool: markTool, colour, thick, points: [point] });
+    ({ id: newId(), tool: markTool, colour, thick, points: [point] });
 
   const down = (e: React.PointerEvent) => {
     const point = at(e);
@@ -73,8 +74,8 @@ export function MarkSurface({ url, size: known, marks, tool, colour, thick, onAd
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-black">
-      {/* Fills the margins when the panel's height changes the box, so they do not turn black. */}
-      {src && <img src={src} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 object-cover blur-2xl" />}
+      {/* A 3D still only: fills the margins left when the panel's height changes. A photo keeps clear edges. */}
+      {src && known && <img src={src} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 object-cover blur-2xl" />}
       <div
         ref={box}
         data-testid="mark-surface"

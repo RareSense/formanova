@@ -161,6 +161,17 @@ describe('FixScreen', () => {
     expect(screen.queryByTestId('mark-surface')).toBeNull();
   });
 
+  it('still draws and adds on a plain http address, where randomUUID does not exist', async () => {
+    vi.stubGlobal('crypto', {});
+    await open();
+    await press('Yes, let me show you');
+    drag([30, 30], [200, 120]);
+    await type('thicker');
+    await press('Yes, add it');
+    expect(screen.getByRole('button', { name: 'My changes (1)' })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
   it('says the originals could not be loaded rather than showing none', async () => {
     await open({ inputs: { status: 'failed', photos: [] } });
     await press('My request');
