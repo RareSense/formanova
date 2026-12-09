@@ -13,6 +13,10 @@ export type ExtraTool = (typeof EXTRA_TOOLS)[number];
 
 export interface ScreenState {
   tools_visible: string[];
+  /** False while the piece turns or loads: the tools are on screen but greyed. */
+  tools_enabled: boolean;
+  /** The user is drawing on a held 3D view (it does not turn until the marks are added or cleared). */
+  view_held: boolean;
   changes_count: number;
   open_sheet: 'request' | 'changes' | 'send' | null;
   /** A Yes / No card is waiting for the user's tap. */
@@ -28,6 +32,8 @@ export interface FixScreenControls {
   showView(view: FixView): boolean;
   /** False when the piece is still loading. */
   showDrawingTools(): boolean;
+  /** Holds the view as it is now, ready for the user to draw on. Never takes unsaved marks away. */
+  holdView(): 'held' | 'loading' | 'unsaved_marks';
   showExtraTool(tool: ExtraTool): boolean;
   showReference(label: string): boolean;
   showImageUpload(): void;
@@ -62,6 +68,15 @@ export function createFixTools(screen: FixScreenControls): ToolRunner {
       }
       case 'show_drawing_tools':
         return screen.showDrawingTools() ? result(true) : refused('The piece is still loading.');
+      case 'hold_this_view': {
+        const held = screen.holdView();
+        if (held === 'unsaved_marks') return refused('They have marks that are not added yet. Ask them to add or close them first.');
+        if (held === 'loading') return refused('The piece is still loading.');
+        return result(true, {
+          you_can_see_it: false,
+          say: 'You cannot see this view. Tell them you caught it and to circle the spot; ask what is wrong there.',
+        });
+      }
       case 'show_extra_tool': {
         const tool = EXTRA_TOOLS.find((t) => t === args.tool);
         if (!tool) return refused('That tool does not exist.');

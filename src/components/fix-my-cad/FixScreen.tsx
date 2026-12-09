@@ -1,8 +1,10 @@
 /**
- * Improve My CAD, as a call with Ruby: at first only the piece and the call bar.
- * The drawing tools, "My request", pictures, "My changes" and the send step open
- * only when Ruby opens them (or the typed guide, when Ruby cannot answer), and
- * the user can close each one.
+ * Improve My CAD, as a call with Ruby: the piece, the drawing tools and the call
+ * bar. The tools are greyed while the piece turns; when it stops the screen holds
+ * that view by itself and the user just draws on it (no button for that). While
+ * there are unsaved marks the piece does not turn. "My request", pictures,
+ * "My changes" and the send step open only when Ruby opens them (or the typed
+ * guide, when Ruby cannot answer), and the user can close each one.
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -21,7 +23,7 @@ import {
 } from '@/lib/posthog-events';
 import { ChangesSheet, SendSheet } from './ChangeSheets';
 import { SendConfirm, type FixSend } from './SendConfirm';
-import { FixStage, type FixStageHandle } from './FixStage';
+import { FixStage, type FixStageHandle, type Still } from './FixStage';
 import { FixCallBar } from './FixCallBar';
 import { MarkSurface, type SurfaceTool } from './MarkSurface';
 import { MarkTools } from './MarkTools';
@@ -71,6 +73,8 @@ export function FixScreen(props: FixScreenProps) {
   const [sheet, setSheet] = useState<'request' | 'changes' | 'send' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  /** The view the screen holds once the piece has stopped turning; null while it turns. */
+  const [still, setStill] = useState<Still | null>(null);
   /** True only after the improve really started: nothing else may say "sent". */
   const [sent, setSent] = useState(false);
   const stage = useRef<FixStageHandle>(null);
@@ -114,11 +118,18 @@ export function FixScreen(props: FixScreenProps) {
     if (!history[history.length - 2].length) setGuide((g) => guideReduce(g, { type: 'unmarked' }).state);
   };
 
-  const freezeView = () => {
-    const still = ready ? stage.current?.snapshot() : null;
-    if (!still) { setNotice('Your piece is still loading. Try again in a moment.'); return false; }
-    startMarking({ url: still.src, size: still.size, source: 'view' });
+  /** Draws on the view the screen holds (Ruby can ask for it while it turns). False with unsaved marks or while loading. */
+  const holdView = () => {
+    if (marking && marks.length) return false;
+    const shot = ready ? still ?? stage.current?.snapshot() : null;
+    if (!shot) return false;
+    startMarking({ url: shot.src, size: shot.size, source: 'view' });
     return true;
+  };
+  /** A tap on a tool: draws with it on the held view. Greyed (never called) while the piece turns. */
+  const pickTool = (next: SurfaceTool) => {
+    setTool(next);
+    if (!marking) holdView();
   };
   const openPicture = (url: string) => {
     startMarking({ url, source: 'photo' });
@@ -147,7 +158,9 @@ export function FixScreen(props: FixScreenProps) {
     setMore,
     setTool,
     setThick,
-    freezeView,
+    pieceReady: ready,
+    still: Boolean(still),
+    holdView,
     showLive: () => { startMarking(null); setGuide(initialGuide); },
     openPicture,
     turnView: (view) => stage.current?.showView(view) ?? false,
@@ -160,9 +173,7 @@ export function FixScreen(props: FixScreenProps) {
     if (event.type === 'choose' && event.id === 'no') trackFixCadChangeDeclined();
     const { state, effects } = guideReduce(guide, event);
     for (const effect of effects) {
-      if (effect.type === 'freezeView') {
-        if (!freezeView()) return;
-      } else if (effect.type === 'showLive') {
+      if (effect.type === 'showLive') {
         startMarking(null);
       } else if (effect.type === 'openPictures') {
         setSheet('request');
@@ -240,12 +251,13 @@ export function FixScreen(props: FixScreenProps) {
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div className="relative min-h-0 flex-1 bg-black">
-          <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} />
+          <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} onMotion={setStill} />
           {marking && (
             <MarkSurface
               key={marking.url}
               url={marking.url}
               size={marking.size}
+              fit={marking.source === 'view' ? 'cover' : 'contain'}
               marks={marks}
               tool={tool}
               colour={colour}
@@ -269,25 +281,26 @@ export function FixScreen(props: FixScreenProps) {
           </Button>
         </div>
 
-        {marking && (
-          <MarkTools
-            phone={phone}
-            tool={tool}
-            onTool={setTool}
-            colour={colour}
-            onColour={setColour}
-            thick={thick}
-            onThick={setThick}
-            onUndo={undo}
-            canUndo={history.length > 1}
-            more={more}
-            onMore={setMore}
-            onClose={() => {
-              if (ruby.active) ruby.closeTools();
-              else tell({ type: 'choose', id: 'turn' });
-            }}
-          />
-        )}
+        <MarkTools
+          phone={phone}
+          enabled={Boolean(marking || still)}
+          hint={ready ? 'Stop turning to draw' : 'Loading your piece'}
+          drawing={Boolean(marking)}
+          tool={tool}
+          onTool={pickTool}
+          colour={colour}
+          onColour={setColour}
+          thick={thick}
+          onThick={setThick}
+          onUndo={undo}
+          canUndo={history.length > 1}
+          more={more}
+          onMore={setMore}
+          onClose={() => {
+            if (ruby.active) ruby.closeTools();
+            else tell({ type: 'choose', id: 'turn' });
+          }}
+        />
 
       {sheet === 'request' && (
         <RequestSheet

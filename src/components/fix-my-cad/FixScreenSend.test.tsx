@@ -10,6 +10,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { startImproveFromVersion } from '@/lib/cad-versions-api';
+import { STILL_MS } from './FixStage';
 import { FixScreen, type FixScreenProps, type FixSend } from './FixScreen';
 
 vi.mock('@/components/text-to-cad/CADCanvas', () => ({
@@ -181,7 +182,9 @@ describe('Send my changes, send switched on', () => {
     upload.mockRejectedValueOnce(new Error('picture_not_saved'));
     // A drawn change carries a marked picture, which is uploaded at send time.
     await open(props());
-    await press('Yes, let me show you');
+    // The piece stops; the user just picks Circle and draws.
+    await act(async () => { await new Promise((r) => setTimeout(r, STILL_MS + 60)); });
+    await press('Circle');
     const surface = screen.getByTestId('mark-surface');
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
       { left: 0, top: 0, width: 300, height: 150, right: 300, bottom: 150, x: 0, y: 0, toJSON: () => ({}) } as DOMRect,

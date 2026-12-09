@@ -4,11 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createFixTools, type FixScreenControls } from './fix-tools';
 
-const state = { tools_visible: [] as string[], changes_count: 0, open_sheet: null, awaiting_tap: false, sent: false };
+const state = {
+  tools_visible: [] as string[], tools_enabled: true, view_held: false, changes_count: 0, open_sheet: null, awaiting_tap: false, sent: false,
+};
 const controls = (over: Partial<FixScreenControls> = {}): FixScreenControls => ({
   read: () => state,
   showView: vi.fn(() => true),
   showDrawingTools: vi.fn(() => true),
+  holdView: vi.fn(() => 'held' as const),
   showExtraTool: vi.fn(() => true),
   showReference: vi.fn(() => true),
   showImageUpload: vi.fn(),
@@ -45,6 +48,16 @@ describe('fix tools', () => {
     });
     expect((await createFixTools(screen)('show_drawing_tools', {})).ok).toBe(false);
     expect(order).toEqual(['rendered', 'read']);
+  });
+
+  it('holds the view for drawing, never claims to see it, and never takes unsaved marks away', async () => {
+    const held = await createFixTools(controls())('hold_this_view', {});
+    expect(held).toMatchObject({ ok: true, you_can_see_it: false, changes_count: 0 });
+    expect(String(held.say)).toMatch(/cannot see/i);
+    const marked = controls({ holdView: vi.fn(() => 'unsaved_marks' as const) });
+    expect(await createFixTools(marked)('hold_this_view', {})).toMatchObject({ ok: false, error: expect.stringMatching(/not added yet/) });
+    const loading = controls({ holdView: vi.fn(() => 'loading' as const) });
+    expect(await createFixTools(loading)('hold_this_view', {})).toMatchObject({ ok: false, error: 'The piece is still loading.' });
   });
 
   it('proposes without adding', async () => {

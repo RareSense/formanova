@@ -8,13 +8,13 @@
  * It is a script. It cannot see pictures, so it never describes one and never
  * words a change itself: it repeats the user's own words and asks yes or no.
  */
-export type GuideStep = 'intro' | 'tell' | 'draw' | 'explain' | 'confirm' | 'reword' | 'added' | 'done';
+export type GuideStep = 'intro' | 'draw' | 'explain' | 'confirm' | 'reword' | 'added' | 'done';
 
 export interface GuideState {
   step: GuideStep;
-  /** A picture is frozen for drawing. */
+  /** A picture (the held 3D view or a photo) is being drawn on. */
   drawing: boolean;
-  /** There is at least one mark on the frozen picture. */
+  /** There is at least one mark on that picture. */
   marked: boolean;
   /** The user's words waiting for a yes. */
   pending: string;
@@ -22,7 +22,8 @@ export interface GuideState {
   onPhoto: boolean;
 }
 
-export type GuideChoiceId = 'show' | 'tell' | 'turn' | 'yes' | 'no' | 'done' | 'picture' | 'undo';
+/** No choice holds or freezes the view: the screen holds it itself when the piece stops turning. */
+export type GuideChoiceId = 'turn' | 'yes' | 'no' | 'done' | 'picture' | 'undo';
 
 export type GuideEvent =
   | { type: 'choose'; id: GuideChoiceId }
@@ -32,7 +33,6 @@ export type GuideEvent =
   | { type: 'photo' };
 
 export type GuideEffect =
-  | { type: 'freezeView' }
   | { type: 'showLive' }
   | { type: 'openPictures' }
   | { type: 'openChanges' }
@@ -46,20 +46,16 @@ export interface GuideLine { say: string; choices: { id: GuideChoiceId; label: s
 export function guideLine(state: GuideState, pieceType: string | null | undefined, changes = 0): GuideLine {
   const piece = pieceType && pieceType !== 'other' ? pieceType : 'your design';
   const named = piece === 'your design' ? piece : `your ${piece}`;
-  const show = { id: 'show' as const, label: 'Yes, let me show you' };
+  const picture = { id: 'picture' as const, label: 'Add a picture' };
   const mine = { id: 'done' as const, label: 'My changes' };
   const back = { id: 'turn' as const, label: state.onPhoto ? 'Back to the 3D piece' : 'Turn the piece again' };
 
   switch (state.step) {
     case 'intro':
       return {
-        say: `Hi. This is ${named}. Turn it to the part you would like to change. Want to show me?`,
-        choices: [show, { id: 'tell', label: 'No, I will just tell you' }, ...(changes ? [mine] : [])],
-      };
-    case 'tell':
-      return {
-        say: 'Type below, in your own words, what is wrong and how it should look.',
-        choices: [{ id: 'show', label: 'Show you instead' }, { id: 'picture', label: 'Add a picture' }],
+        say: `Hi. This is ${named}. Turn it to the part you would like to change and stop: then circle it, `
+          + 'draw an arrow or tap the spot. Or just type below what is wrong.',
+        choices: [picture, ...(changes ? [mine] : [])],
       };
     case 'draw':
       return {
@@ -73,23 +69,22 @@ export function guideLine(state: GuideState, pieceType: string | null | undefine
     case 'confirm':
       return {
         say: `Add this change: "${state.pending}"?`,
-        choices: [
-          { id: 'yes', label: 'Yes, add it' },
-          { id: 'no', label: 'No' },
-          ...(state.drawing ? [] : [{ id: 'show' as const, label: 'Show where first' }]),
-        ],
+        choices: [{ id: 'yes', label: 'Yes, add it' }, { id: 'no', label: 'No' }],
       };
     case 'reword':
       return {
         say: 'Not added. Type it again the way you mean it.',
-        choices: state.drawing ? [{ id: 'undo', label: 'Undo my mark' }, back] : [{ id: 'show', label: 'Show you instead' }],
+        choices: state.drawing ? [{ id: 'undo', label: 'Undo my mark' }, back] : [picture],
       };
     case 'added':
-      return { say: 'Added. Is there anything else?', choices: [show, { id: 'done', label: 'No, that is all' }] };
+      return {
+        say: 'Added. Is there anything else? Turn the piece and draw on it, or type it.',
+        choices: [{ id: 'done', label: 'No, that is all' }],
+      };
     case 'done':
       return {
-        say: 'Here are your changes. When they look right, press "Send my changes".',
-        choices: [{ id: 'show', label: 'Add one more' }, mine],
+        say: 'Here are your changes. When they look right, press "Send my changes". To add one more, draw or type it.',
+        choices: [mine],
       };
   }
 }
@@ -104,8 +99,9 @@ export function guideReduce(state: GuideState, event: GuideEvent): Result {
     return { state: { ...live, step: 'draw', drawing: true, onPhoto: true, pending: state.pending }, effects: [] };
   }
   if (event.type === 'marked') {
-    const step = state.pending ? 'confirm' : state.step === 'draw' ? 'explain' : state.step;
-    return { state: { ...state, marked: true, step }, effects: [] };
+    // The first mark starts the drawing: there is no step before it.
+    const step = state.pending ? 'confirm' : 'explain';
+    return { state: { ...state, drawing: true, marked: true, step }, effects: [] };
   }
   if (event.type === 'unmarked') {
     const step = state.step === 'explain' || state.step === 'confirm' ? 'draw' : state.step;
@@ -117,13 +113,6 @@ export function guideReduce(state: GuideState, event: GuideEvent): Result {
   }
 
   switch (event.id) {
-    case 'show':
-      return {
-        state: { ...live, step: 'draw', drawing: true, pending: state.pending },
-        effects: [{ type: 'freezeView' }],
-      };
-    case 'tell':
-      return { state: { ...live, step: 'tell' }, effects: [] };
     case 'turn':
       return { state: live, effects: [{ type: 'showLive' }] };
     case 'yes':
