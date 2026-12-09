@@ -121,7 +121,9 @@ describe('FixScreen', () => {
     expect(within(dialog).getByText(/nothing was sent and nothing was charged/i)).toBeTruthy();
     expect(startImproveFromVersion).not.toHaveBeenCalled();
     // Reading and saving the unsent draft is all the screen may ask the server.
-    for (const [url] of vi.mocked(authenticatedFetch).mock.calls) expect(url).toBe('/api/assets/a1');
+    for (const [url, init] of vi.mocked(authenticatedFetch).mock.calls) {
+      expect([url, init?.method ?? 'GET']).toEqual(['/api/assets/a1', expect.stringMatching(/^(GET|PATCH)$/)]);
+    }
   });
 
   it('shows real values, Not given for the rest, and keeps the original beside an edit', async () => {

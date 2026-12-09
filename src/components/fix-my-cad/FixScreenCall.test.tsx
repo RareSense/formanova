@@ -159,7 +159,9 @@ describe('Fix My CAD on the call', () => {
     for (const name of ['open_my_request', 'show_image_upload', 'open_send_confirm', 'send', 'add_change']) await tool(name);
     expect(startImproveFromVersion).not.toHaveBeenCalled();
     // Reading and saving the unsent draft is all the screen may ask the server.
-    for (const [url] of vi.mocked(authenticatedFetch).mock.calls) expect(url).toBe('/api/assets/a1');
+    for (const [url, init] of vi.mocked(authenticatedFetch).mock.calls) {
+      expect([url, init?.method ?? 'GET']).toEqual(['/api/assets/a1', expect.stringMatching(/^(GET|PATCH)$/)]);
+    }
   });
 
   it('corrects an invented weight and shows the truth on screen', async () => {
