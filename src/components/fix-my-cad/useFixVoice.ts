@@ -48,6 +48,10 @@ export interface VoiceScreen {
   markCount: number;
   more: boolean;
   sheet: 'request' | 'changes' | 'send' | null;
+  /** This screen can really send (build flag on and the version can be improved). */
+  sendAvailable: boolean;
+  /** The changes were really sent: a started improve, not a tap on a button. */
+  sent: boolean;
   setSheet: (sheet: 'request' | 'send' | null) => void;
   setMore: (more: boolean) => void;
   setTool: (tool: SurfaceTool) => void;
@@ -82,6 +86,7 @@ export function useFixVoice(screen: VoiceScreen) {
       facts: s.facts, edits: s.draft.edits, version: s.voice?.version ?? {}, versionName: s.versionName,
       photos: s.photos, pictures: s.draft.pictures, changes: s.draft.changes,
       priceCredits: s.voice?.priceCredits ?? null, creditsAvailable: s.voice?.creditsAvailable ?? null,
+      send: { available: s.sendAvailable, sent: s.sent },
     });
   };
 
@@ -96,6 +101,7 @@ export function useFixVoice(screen: VoiceScreen) {
         changes_count: s.draft.changes.length,
         open_sheet: s.sheet,
         awaiting_tap: pending.current !== null,
+        sent: s.sent,
       };
     },
     showView: (view) => {
@@ -141,6 +147,7 @@ export function useFixVoice(screen: VoiceScreen) {
       };
     },
     openSend: () => now.current.setSheet('send'),
+    sendingAvailable: () => now.current.sendAvailable && !now.current.sent,
     rendered: () => new Promise((resolve) => setTimeout(resolve, RENDER_WAIT_MS)),
   };
 
@@ -244,12 +251,20 @@ export function useFixVoice(screen: VoiceScreen) {
   useEffect(() => {
     const was = before.current;
     before.current = { changes: counts.changes, pictures: counts.pictures, marks: counts.marks };
-    if (!active) return;
+    // After a send the draft is cleared on purpose: that is not the user removing changes.
+    if (!active || now.current.sent) return;
     if (counts.changes > was.changes) note(`The user tapped Yes. Change ${counts.changes} was added.`);
     if (counts.changes < was.changes) note(`The user removed a change. ${counts.changes} remain.`);
     if (counts.pictures > was.pictures) note(`The user added photo ${counts.pictures}. You cannot see it.`);
     if (counts.marks && !was.marks) note('The user drew a mark. You cannot see it; ask what is wrong there.');
   }, [counts.changes, counts.pictures, counts.marks, active, note]);
+
+  // The one thing Ruby may say about the queue is told to her only after a real send.
+  const wasSent = useRef(screen.sent);
+  useEffect(() => {
+    if (screen.sent && !wasSent.current && active) note('The changes were sent to the team and the price was charged. The user tapped Send.');
+    wasSent.current = screen.sent;
+  }, [screen.sent, active, note]);
 
   const line: GuideLine = proposal
     ? { say: `Add this change: "${proposal}"?`, choices: [{ id: 'yes', label: 'Yes, add it' }, { id: 'no', label: 'No' }] }
@@ -287,8 +302,11 @@ export function useFixVoice(screen: VoiceScreen) {
         ? NO_CALL[call.error ?? ''] ?? (call.status === 'ended' ? 'Call ended. Type to Ruby.' : 'The call is not available. Type to Ruby.')
         : noCall ? SCRIPTED : undefined;
 
+  /** The id of the conversation so far (call or typed), for the team's request. */
+  const sessionId = () => callSoFar('page_closed')?.sessionId || chatSoFar('page_closed')?.sessionId || undefined;
+
   return {
-    active, line, choose, say, subtitle,
+    active, line, choose, say, subtitle, sessionId,
     title: active ? 'Ruby' : noCall ? 'Scripted guide' : undefined,
     warning: live ? call.warning : text.warning,
     waiting: queued ? 'Ruby will get that as soon as she answers.' : null,

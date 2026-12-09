@@ -24,7 +24,7 @@ const address = (assetId: string) => `/api/assets/${encodeURIComponent(assetId)}
 /** Pictures already in the account, so one is never uploaded twice. */
 const known = new Map<string, ImageRef>();
 
-async function reference(dataUrl: string): Promise<ImageRef> {
+export async function reference(dataUrl: string): Promise<ImageRef> {
   const have = known.get(dataUrl);
   if (have) return have;
   const type = /^data:([^;,]+)/.exec(dataUrl)?.[1] ?? 'image/jpeg';

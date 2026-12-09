@@ -23,6 +23,21 @@ describe('call context', () => {
     expect(buildCallContext({ ...input, version: { improvable: false } }).cannot_send_reason).toBe('This version cannot be revised.');
   });
 
+  it('says sending is available only when the screen can send, with a tap', () => {
+    const open = buildCallContext({ ...input, send: { available: true, sent: false } });
+    expect(open.can_send).toBe(true);
+    expect(open.cannot_send_reason).toBe('');
+    const closed = buildCallContext({ ...input, version: { improvable: false }, send: { available: false, sent: false } });
+    expect(closed.can_send).toBe(false);
+    expect(closed.cannot_send_reason).toBe('This version cannot be revised.');
+  });
+
+  it('after a real send says it was sent, and that nothing more can be sent', () => {
+    const done = buildCallContext({ ...input, send: { available: true, sent: true } });
+    expect(done.can_send).toBe(false);
+    expect(done.cannot_send_reason).toMatch(/already sent/i);
+  });
+
   it('labels pictures, keeps comments and never sends the picture itself', () => {
     const context = buildCallContext({
       ...input, photos: ['https://x/secret.jpg'], pictures: [{ id: 'p', src: 'data:image/jpeg;base64,AAAA', note: 'like this' }],

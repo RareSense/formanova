@@ -19,6 +19,7 @@ import {
 } from '@/lib/posthog-events';
 import { CallButtons } from './CallButtons';
 import { ChangesSheet, SendSheet } from './ChangeSheets';
+import { SendConfirm, type FixSend } from './SendConfirm';
 import { FixStage, type FixStageHandle } from './FixStage';
 import { GuidePanel } from './GuidePanel';
 import { MarkSurface, type SurfaceTool } from './MarkSurface';
@@ -40,7 +41,14 @@ export interface FixScreenProps {
   onClose: () => void;
   /** The live Ruby call; without it the screen is the typed guide only. */
   voice?: FixVoice;
+  /** Sending, when its build flag is on. Without it "Send my changes" says it is not available. */
+  send?: FixSend;
 }
+
+export type { FixSend };
+
+/** What the typed guide says once the improve has started; the scripted lines never mention the queue before. */
+const SENT_LINE = { say: 'Your improvement request was sent to the team.', choices: [] as { id: never; label: string }[] };
 
 interface Marking { url: string; size?: Size; source: 'view' | 'photo' }
 
@@ -59,6 +67,8 @@ export function FixScreen(props: FixScreenProps) {
   const [sheet, setSheet] = useState<'request' | 'changes' | 'send' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  /** True only after the improve really started: nothing else may say "sent". */
+  const [sent, setSent] = useState(false);
   const stage = useRef<FixStageHandle>(null);
   const source = useRef<string | null>(null);
   const onReady = useRef(() => setReady(true)).current;
@@ -127,6 +137,8 @@ export function FixScreen(props: FixScreenProps) {
     markCount: marks.length,
     more,
     sheet,
+    sendAvailable: Boolean(props.send?.improvable),
+    sent,
     setSheet,
     setMore,
     setTool,
@@ -265,7 +277,7 @@ export function FixScreen(props: FixScreenProps) {
 
       <GuidePanel
         phone={phone}
-        line={ruby.active ? ruby.line : guideLine(guide, props.jewelryType)}
+        line={sent ? SENT_LINE : ruby.active ? ruby.line : guideLine(guide, props.jewelryType)}
         notice={ruby.active ? ruby.warning : ruby.waiting ?? notice}
         status={status}
         title={ruby.title}
@@ -312,7 +324,22 @@ export function FixScreen(props: FixScreenProps) {
           onClose={close}
         />
       )}
-      {sheet === 'send' && <SendSheet count={count} onClose={close} />}
+      {sheet === 'send' && (props.send ? (
+        <SendConfirm
+          assetId={props.assetId}
+          draft={draft}
+          send={props.send}
+          sent={sent}
+          sessionId={ruby.sessionId}
+          onSent={() => {
+            setSent(true);
+            // The request is with the team now: the saved draft is not a second, unsent copy.
+            update((d) => ({ ...d, changes: [], pictures: [], edits: {} }));
+          }}
+          onClose={close}
+          onFinish={() => { close(); props.onClose(); }}
+        />
+      ) : <SendSheet count={count} onClose={close} />)}
     </div>,
     document.body,
   );

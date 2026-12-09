@@ -52,6 +52,17 @@ export function isFixMyCadEnabled(email: string | undefined | null): boolean {
 }
 
 /**
+ * Sending from Improve My CAD (price confirmation, credit hold, the notes in
+ * `fix_request`). Owner: the FormaNova founder. Reason: it spends real credits
+ * and needs the backend branch feat/improve-fix-notes live first, so it stays
+ * OFF until then. Remove when the backend has shipped and sending has been
+ * tested on staging. Off unless VITE_FIX_MY_CAD_SEND is exactly "true".
+ */
+export function isFixMyCadSendEnabled(): boolean {
+  return import.meta.env.VITE_FIX_MY_CAD_SEND === 'true';
+}
+
+/**
  * Image to 3D shipped publicly — the flag was removed per its own removal
  * condition and the history section renders for everyone.
  * VITE_IMAGE_TO_CAD_ALLOWLIST_EMAILS is no longer read and can be dropped

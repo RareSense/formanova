@@ -85,7 +85,7 @@ export function useFixCall(options: FixCallOptions) {
         const context = latest.current.getContext();
         const screen = latest.current.controls.read();
         const hits: ClaimRuleId[] = checkClaims(sentences[i], knownText(turns), {
-          changes: screen.changes_count, awaitingTap: screen.awaiting_tap,
+          changes: screen.changes_count, awaitingTap: screen.awaiting_tap, sent: screen.sent,
         });
         for (const rule of hits) {
           const key = `${index}:${rule}`;

@@ -40,6 +40,8 @@ export interface CallContextInput {
   changes: FixChange[];
   priceCredits: number | null;
   creditsAvailable: number | null;
+  /** Whether this screen can really send, and whether it already did. Absent = cannot send. */
+  send?: { available: boolean; sent: boolean };
 }
 
 const fact = (value: unknown, source: FactSource): Fact => {
@@ -66,11 +68,13 @@ export function buildCallContext(input: CallContextInput): FixCallContext {
     credits_available: fact(input.creditsAvailable, 'from_3d_file'),
     spec_sheet: downloads ? downloads.includes('spec_sheet') : null,
     files_available: downloads,
-    // Sending is not connected yet (see SendSheet). Ruby must not promise it.
-    can_send: false,
-    cannot_send_reason: version.improvable === false
-      ? 'This version cannot be revised.'
-      : 'Sending is not switched on yet. Changes are saved, not sent.',
+    // Ruby may offer sending only when the screen can really do it and has not already.
+    can_send: Boolean(input.send?.available) && !input.send?.sent && version.improvable !== false,
+    cannot_send_reason: input.send?.sent
+      ? 'The changes were already sent.'
+      : version.improvable === false
+        ? 'This version cannot be revised.'
+        : input.send?.available ? '' : 'Sending is not switched on yet. Changes are saved, not sent.',
     images: [
       ...input.photos.map((_, i) => ({ label: photoLabel(i), comment: '' })),
       ...input.pictures.map((p, i) => ({ label: addedLabel(i), comment: p.note.slice(0, 200) })),
