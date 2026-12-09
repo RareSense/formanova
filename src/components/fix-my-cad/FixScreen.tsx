@@ -12,6 +12,11 @@ import { newId } from '@/lib/fix-my-cad/id';
 import { guideLine, guideReduce, initialGuide, type GuideEvent } from '@/lib/fix-my-cad/guide';
 import { MARK_COLOURS, type Mark, type Size } from '@/lib/fix-my-cad/marks';
 import { composePicture, fileToPicture } from '@/lib/fix-my-cad/pictures';
+import { TO_SINGULAR } from '@/lib/jewelry-utils';
+import {
+  trackFixCadChangeAdded, trackFixCadChangeDeclined, trackFixCadClosed,
+  trackFixCadOpened, trackFixCadPictureAdded, trackFixCadSendClicked,
+} from '@/lib/posthog-events';
 import { ChangesSheet, SendSheet } from './ChangeSheets';
 import { FixStage, type FixStageHandle } from './FixStage';
 import { GuidePanel } from './GuidePanel';
@@ -54,6 +59,10 @@ export function FixScreen(props: FixScreenProps) {
   const onReady = useRef(() => setReady(true)).current;
   const marks = history[history.length - 1];
 
+  const openedAt = useRef(Date.now());
+  const category = useRef(TO_SINGULAR[props.jewelryType ?? ''] ?? props.jewelryType ?? 'unknown');
+  useEffect(() => { trackFixCadOpened({ category: category.current }); }, []);
+
   // The page behind must not scroll while someone is drawing with a finger.
   useEffect(() => {
     const before = document.body.style.overflow;
@@ -70,6 +79,7 @@ export function FixScreen(props: FixScreenProps) {
   const addChange = async (text: string) => {
     const drawn = marking && marks.length ? { marks, from: source.current, kind: marking.source } : null;
     const picture = drawn?.from ? await composePicture(drawn.from, drawn.marks) : null;
+    trackFixCadChangeAdded({ source: drawn?.kind ?? 'words', marks: drawn?.marks.length ?? 0 });
     update((d) => ({
       ...d,
       changes: [...d.changes, {
@@ -87,6 +97,7 @@ export function FixScreen(props: FixScreenProps) {
   /** Applies the guide's answer to a button, a typed message or a new mark. */
   const tell = (event: GuideEvent) => {
     setNotice(null);
+    if (event.type === 'choose' && event.id === 'no') trackFixCadChangeDeclined();
     const { state, effects } = guideReduce(guide, event);
     for (const effect of effects) {
       if (effect.type === 'freezeView') {
@@ -125,6 +136,7 @@ export function FixScreen(props: FixScreenProps) {
     }
     if (files.length && added.length < files.length) setNotice('That file is not a picture we can open.');
     if (!added.length) return;
+    trackFixCadPictureAdded({ count: added.length });
     update((d) => ({ ...d, pictures: [...d.pictures, ...added.map((src) => ({ id: newId(), src, note: '' }))] }));
     setSheet('request');
   };
@@ -159,7 +171,10 @@ export function FixScreen(props: FixScreenProps) {
             <Button type="button" variant="outline" className="h-11 px-3 sm:px-4" onClick={() => setSheet('changes')}>
               My changes ({count})
             </Button>
-            <Button type="button" className="ml-auto h-11 px-3 sm:px-4" onClick={() => setSheet('send')}>Send my fix</Button>
+            <Button type="button" className="ml-auto h-11 px-3 sm:px-4" onClick={() => {
+              trackFixCadSendClicked({ changes: count, pictures: draft.pictures.length });
+              setSheet('send');
+            }}>Send my fix</Button>
           </>
         ) : (
           <span className="ml-auto truncate pr-2 text-sm text-muted-foreground">Fix My CAD · {props.versionName}</span>
@@ -205,7 +220,10 @@ export function FixScreen(props: FixScreenProps) {
         status={status}
         onChoose={(id) => tell({ type: 'choose', id })}
         onType={(text) => tell({ type: 'typed', text })}
-        onClose={props.onClose}
+        onClose={() => {
+          trackFixCadClosed({ changes: count, seconds: Math.round((Date.now() - openedAt.current) / 1000) });
+          props.onClose();
+        }}
       />
 
       {sheet === 'request' && (

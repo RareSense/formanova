@@ -851,3 +851,30 @@ export interface RubyCallEndedProps {
 export function trackRubyCallEnded(props: RubyCallEndedProps) {
   capture('ruby_call_ended', { ...props });
 }
+
+// ═══════ Fix My CAD (separate from Ruby sales events) ═══════════════
+// Counts only: never the words, pictures or marks a customer made.
+
+export function trackFixCadOpened(props: { category: string }) {
+  capture('fix_cad_opened', { ...props });
+}
+
+export function trackFixCadChangeAdded(props: { source: 'view' | 'photo' | 'words'; marks: number }) {
+  capture('fix_cad_change_added', { ...props });
+}
+
+export function trackFixCadChangeDeclined() {
+  capture('fix_cad_change_declined');
+}
+
+export function trackFixCadPictureAdded(props: { count: number }) {
+  capture('fix_cad_picture_added', { ...props });
+}
+
+export function trackFixCadSendClicked(props: { changes: number; pictures: number }) {
+  capture('fix_cad_send_clicked', { ...props });
+}
+
+export function trackFixCadClosed(props: { changes: number; seconds: number }) {
+  capture('fix_cad_closed', { ...props });
+}

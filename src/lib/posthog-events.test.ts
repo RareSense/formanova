@@ -28,6 +28,12 @@ import {
   trackCadGenerationStarted,
   trackCadGenerationFailed,
   trackCadImproveFinished,
+  trackFixCadOpened,
+  trackFixCadChangeAdded,
+  trackFixCadChangeDeclined,
+  trackFixCadPictureAdded,
+  trackFixCadSendClicked,
+  trackFixCadClosed,
   trackCadResultRestored,
   trackGenerationComplete,
   trackDownloadClicked,
@@ -1056,5 +1062,26 @@ describe('trackSignup', () => {
   it('captures user_signed_up with the method and email', () => {
     trackSignup('google', 'new@example.com')
     expect(posthog.capture).toHaveBeenCalledWith('user_signed_up', { method: 'google', email: 'new@example.com' })
+  })
+})
+
+describe('Fix My CAD events', () => {
+  beforeEach(() => vi.mocked(posthog.capture).mockClear())
+
+  it('captures each step under its own fix_cad_ names, with no typed text', () => {
+    trackFixCadOpened({ category: 'ring' })
+    trackFixCadChangeAdded({ source: 'view', marks: 2 })
+    trackFixCadChangeDeclined()
+    trackFixCadPictureAdded({ count: 1 })
+    trackFixCadSendClicked({ changes: 2, pictures: 1 })
+    trackFixCadClosed({ changes: 2, seconds: 40 })
+    expect(vi.mocked(posthog.capture).mock.calls).toEqual([
+      ['fix_cad_opened', { category: 'ring' }],
+      ['fix_cad_change_added', { source: 'view', marks: 2 }],
+      ['fix_cad_change_declined', undefined],
+      ['fix_cad_picture_added', { count: 1 }],
+      ['fix_cad_send_clicked', { changes: 2, pictures: 1 }],
+      ['fix_cad_closed', { changes: 2, seconds: 40 }],
+    ])
   })
 })
