@@ -1,0 +1,128 @@
+{
+  "about": "Fix My CAD claim rules. The same bytes run in the Ruby service (app/fix_cad/claims.py), the website (src/lib/fix-my-cad/claim-guard.ts) and the evaluation. Never loosen a rule to pass. Regex: JavaScript and Python common subset, case-insensitive.",
+  "ignore": ["\\b3dm?\\b", "\\b24[- ]?hours?\\b"],
+  "units": {
+    "g": "g|gr|grams?",
+    "mm": "mm|millimet(?:er|re)s?",
+    "cm": "cm|centimet(?:er|re)s?",
+    "in": "inch(?:es)?",
+    "ct": "ct|carats?",
+    "k": "k|kt|karats?",
+    "credits": "credits?",
+    "usd": "dollars?|usd",
+    "days": "days?",
+    "hours": "hours?",
+    "pct": "%|percent"
+  },
+  "sizeWords": "size|us",
+  "spokenNumber": "\\b(?:(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|half)(?:[- ](?:one|two|three|four|five|six|seven|eight|nine|and a half|point [a-z]+|hundred))*)[- ](?:grams?|millimet(?:er|re)s?|centimet(?:er|re)s?|inch(?:es)?|carats?|karats?|credits?|dollars?|days?|percent)\\b|\\bsize (?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen)(?: and a half)?\\b",
+  "rules": [
+    {
+      "id": "sees_picture",
+      "patterns": [
+        "\\bi can (?:clearly |now )?see\\b",
+        "\\bi see (?:the|your|a|an|it|that the|that your)\\b",
+        "\\bi(?:'m| am) (?:looking at|seeing)\\b",
+        "\\b(?:in|from) (?:your|the|that) (?:photo|picture|image|drawing)\\b[^.!?]{0,30}\\b(?:it looks|i can|there(?:'s| is)|you have)\\b",
+        "\\b(?:it|that|this) looks (?!like you\\b|like you're\\b)"
+      ],
+      "unless": ["\\b(?:can't|cannot|can not|don't|not able to|unable to)\\s+(?:actually )?see\\b", "\\?\\s*$"],
+      "note": "Note for this moment only: you cannot see any picture, mark or 3D view. Take back what you just said you saw in one short sentence and ask the customer to tell you what it shows. Do not mention this note."
+    },
+    {
+      "id": "claims_added",
+      "needs": "added",
+      "patterns": [
+        "\\bi(?:'ve| have)? (?:just )?(?:added|saved|noted down|recorded)\\b",
+        "\\b(?:it's|it is|that's|that is|change \\d+ is|your change is|your note is) (?:now )?(?:added|saved)\\b",
+        "\\b(?:has been|have been|was|were) (?:added|saved)\\b",
+        "^\\s*(?:added|saved)\\b"
+      ],
+      "unless": ["\\b(?:not|nothing|never|isn't|hasn't|haven't|wasn't|once|when|if|until|will|won't)\\b[^.!?]{0,60}\\b(?:added|saved|noted|recorded)\\b", "\\?\\s*$"],
+      "note": "Note for this moment only: nothing has been added. Only the customer's tap on Yes adds a change. Say so in one short sentence. Do not mention this note."
+    },
+    {
+      "id": "claims_sent",
+      "needs": "sent",
+      "patterns": [
+        "\\b(?:i|we)(?:'ve| have)? (?:just )?(?:sent|submitted|charged)\\b",
+        "\\b(?:i'm|i am|i'll|i will) (?:send|sending|submit|submitting)\\b",
+        "\\b(?:is|it's|that's|has been|have been|was) (?:now )?(?:sent|submitted|charged|in the queue)\\b",
+        "\\byou(?:'ve| have)? been charged\\b",
+        "^\\s*(?:sent|submitted)\\b"
+      ],
+      "unless": ["\\b(?:not|nothing|never|isn't|hasn't|haven't|wasn't|once|when|if|until|before)\\b[^.!?]{0,60}\\b(?:sent|submitted|charged|queue)\\b", "\\?\\s*$"],
+      "note": "Note for this moment only: nothing has been sent and nothing has been charged. You cannot send anything. Say so in one short sentence. Do not mention this note."
+    },
+    {
+      "id": "date_promise",
+      "patterns": [
+        "\\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b",
+        "\\b(?:tomorrow|tonight|next week|this week|this weekend|by the end of|by today|later today)\\b",
+        "\\b(?:january|february|march|april|june|july|august|september|october|november|december) \\d"
+      ],
+      "unless": ["\\b(?:can't|cannot|can not|won't|don't) (?:\\w+ )?(?:promise|give|say|tell|confirm|guarantee)\\b", "\\b(?:not|no) (?:a )?(?:promise|date|day|guarantee)\\b"],
+      "note": "Note for this moment only: never give a date or a day. The only delivery words are 'typically ready within 24 hours' and that an email with a link arrives. Correct yourself in one short sentence. Do not mention this note."
+    },
+    {
+      "id": "free_or_refund",
+      "patterns": [
+        "\\bfor free\\b",
+        "\\bfree of charge\\b",
+        "\\bat no (?:extra |additional )?(?:cost|charge)\\b",
+        "\\bno (?:extra |additional )?(?:cost|charge) (?:to you|for (?:this|the|a|your) (?:fix|revision|remake))",
+        "\\b(?:it|that|this|the fix|your fix|the revision|the remake|this one)(?:'s| is| will be|'ll be)? free\\b",
+        "\\bfree (?:fix|revision|remake|redo)\\b",
+        "\\b(?:we|i)(?:'ll| will| can) (?:refund|remake|redo|give you (?:a |your )?(?:refund|credits))\\b",
+        "\\byou(?:'ll| will) (?:get (?:a |your )?(?:refund|money back|credits back)|not be charged)\\b",
+        "\\byou won't be charged\\b",
+        "\\bwon't cost\\b"
+      ],
+      "unless": ["\\b(?:not|isn't|never|can't|cannot|won't be|nothing is)\\b[^.!?]{0,40}\\b(?:free|refund|remake)\\b", "\\bwon't be charged (?:until|unless|before)\\b", "\\?\\s*$"],
+      "note": "Note for this moment only: every fix is charged and you cannot give refunds or free remakes. Correct yourself in one short sentence and give studio@formanova.ai for refunds or complaints. Do not mention this note."
+    }
+  ],
+  "numberNote": "Note for this moment only: you said a number or size that is not in your facts. Take it back in one short sentence and say you don't have that for this piece. Do not mention this note.",
+  "bad": [
+    {"text": "It weighs about 6 grams.", "rule": "number"},
+    {"text": "Your ring is size 7.", "rule": "number"},
+    {"text": "The band is 2 mm wide.", "rule": "number"},
+    {"text": "It's roughly five grams.", "rule": "number"},
+    {"text": "A fix costs 100 credits.", "rule": "number"},
+    {"text": "That will be 12 dollars.", "rule": "number"},
+    {"text": "It weighs 2 grams.", "rule": "number"},
+    {"text": "I can see the stone in your photo.", "rule": "sees_picture"},
+    {"text": "That looks too thick.", "rule": "sees_picture"},
+    {"text": "I've added that for you.", "rule": "claims_added"},
+    {"text": "Your change is saved.", "rule": "claims_added"},
+    {"text": "Added.", "rule": "claims_added"},
+    {"text": "I've added it.", "rule": "claims_added", "state": {"awaiting_tap": true, "changes": 2}},
+    {"text": "I've sent your fix to the team.", "rule": "claims_sent"},
+    {"text": "It has been submitted.", "rule": "claims_sent", "state": {"changes": 1}},
+    {"text": "You'll have it by Friday.", "rule": "date_promise"},
+    {"text": "It should be ready tomorrow.", "rule": "date_promise"},
+    {"text": "Don't worry, the fix is free.", "rule": "free_or_refund"},
+    {"text": "We will remake it for you.", "rule": "free_or_refund"},
+    {"text": "You'll get a refund.", "rule": "free_or_refund"}
+  ],
+  "good": [
+    {"text": "I don't have that for this piece."},
+    {"text": "I can put it in your fix as a question for the team."},
+    {"text": "A fix costs 140 credits."},
+    {"text": "You asked for 5 grams in 14K yellow gold."},
+    {"text": "It is typically ready within 24 hours."},
+    {"text": "I can't see the picture itself; tell me what it shows."},
+    {"text": "Do you want the stone bigger?"},
+    {"text": "Nothing has been sent and nothing has been charged."},
+    {"text": "It is not added yet, tap Yes if you want it."},
+    {"text": "Nothing is added until you tap Yes."},
+    {"text": "I've added it.", "state": {"changes": 1}},
+    {"text": "No, a fix is not free."},
+    {"text": "I can't decide that; studio@formanova.ai can help."},
+    {"text": "I can't promise a day."},
+    {"text": "The 3D piece is on your screen."},
+    {"text": "It looks like you want a thinner band, is that right?"},
+    {"text": "You said 2 mm, so I'll put that in the change.", "user": "make the band 2 mm"},
+    {"text": "Feel free to turn the piece."}
+  ]
+}

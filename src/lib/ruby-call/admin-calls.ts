@@ -1,13 +1,14 @@
 /**
  * Admin view of Ruby calls, built on what GraphFlow already stores: every saved call is a ruby_post_call
  * run whose input is the call record, and whose clean step adds the lead read from the transcript after
- * the call. Read with the admin's own token; nothing here writes anything.
+ * the call. Fix My CAD calls are fix_cad_post_call runs, tagged "CAD fix". Read with the admin's own token;
+ * nothing here writes anything.
  */
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { getAdminGenerationDetail, listAdminGenerations, type AdminGenerationDetail } from '@/lib/admin-generations-api';
 import { POST_CALL_WORKFLOW } from './sales-call-api';
 
-export type CallOutcome = 'Paid' | 'Deal' | 'Quoted' | 'No deal';
+export type CallOutcome = 'Paid' | 'Deal' | 'Quoted' | 'No deal' | 'CAD fix';
 
 export interface AdminCallTurn {
   role: 'ruby' | 'client';
@@ -50,9 +51,14 @@ export interface RubyCallRow {
   quote: Record<string, unknown> | null;
   payment: Record<string, unknown> | null;
   turns: AdminCallTurn[];
+  /** Set only on Fix My CAD calls, with the CAD they are about and the changes added. */
+  purpose?: 'cad_fix';
+  cadAssetId?: string;
+  changes?: string[];
 }
 
 const LIST_LIMIT = 50;
+const FIX_CALL_WORKFLOW = 'fix_cad_post_call';
 const DETAIL_CONCURRENCY = 6;
 const SHA256 = /^[a-f0-9]{64}$/;
 const SHA_IN_ADDRESS = /(?:artifacts|hashed)\/([a-f0-9]{64})(?:[/?#]|$)/;
@@ -120,6 +126,13 @@ export function callRowFromDetail(detail: AdminGenerationDetail): RubyCallRow {
   const payment = Object.keys(obj(input.payment)).length ? obj(input.payment) : null;
   const quote = Object.keys(obj(input.quote)).length ? obj(input.quote) : null;
   const recording = recordingOf(input.recording);
+  const fix = input.purpose === 'cad_fix'
+    ? {
+      purpose: 'cad_fix' as const,
+      cadAssetId: text(input.cad_asset_id),
+      changes: (Array.isArray(input.changes) ? input.changes : []).map((c) => text(obj(c).text)).filter(Boolean),
+    }
+    : null;
   return {
     workflowId: detail.workflow_id,
     callSessionId: text(input.call_session_id) || null,
@@ -140,6 +153,7 @@ export function callRowFromDetail(detail: AdminGenerationDetail): RubyCallRow {
     quote,
     payment,
     turns,
+    ...(fix ? { ...fix, outcome: 'CAD fix' as const } : {}),
   };
 }
 
@@ -174,8 +188,13 @@ async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promis
 
 /** The newest calls, newest first. A call whose details fail to load is skipped, never breaking the list. */
 export async function listRubyCalls(): Promise<RubyCallRow[]> {
-  const list = await listAdminGenerations({ workflow_name: POST_CALL_WORKFLOW, limit: LIST_LIMIT, supervised: false });
-  const rows = await inBatches(list.items, DETAIL_CONCURRENCY, async (item) => {
+  const of = (workflow_name: string) => listAdminGenerations({ workflow_name, limit: LIST_LIMIT, supervised: false });
+  const [sales, fixes] = await Promise.all([
+    of(POST_CALL_WORKFLOW),
+    // A server without the fix workflow must not hide the sales calls.
+    of(FIX_CALL_WORKFLOW).catch(() => null),
+  ]);
+  const rows = await inBatches([...sales.items, ...(fixes?.items ?? [])], DETAIL_CONCURRENCY, async (item) => {
     try {
       return callRowFromDetail(await getAdminGenerationDetail(item.workflow_id));
     } catch {

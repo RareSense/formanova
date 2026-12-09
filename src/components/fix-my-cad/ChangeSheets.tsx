@@ -36,7 +36,7 @@ export function SendSheet({ count, onClose }: { count: number; onClose: () => vo
     <FixSheet title="Send my fix" onClose={onClose}>
       <p className="text-base font-semibold">Sending is not available yet.</p>
       <p className="mt-2 text-sm text-muted-foreground">
-        Nothing was sent and nothing was charged. Your {count === 1 ? '1 change is' : `${count} changes are`} saved on this device.
+        Nothing was sent and nothing was charged. Your {count === 1 ? '1 change is' : `${count} changes are`} saved, not sent.
         When sending is switched on, you will see the price here before anything is sent.
       </p>
       <Button type="button" className="mt-4 h-11 w-full px-4" onClick={onClose}>OK</Button>

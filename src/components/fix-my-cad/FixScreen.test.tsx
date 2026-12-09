@@ -97,7 +97,7 @@ describe('FixScreen', () => {
     const stored = JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1')!);
     expect(stored.changes[0]).toMatchObject({ text: 'band is too thin', source: 'view', picture: 'data:image/jpeg;base64,marked' });
     expect(stored.changes[0].marks).toHaveLength(1);
-    expect(screen.getByText('Saved on this device')).toBeTruthy();
+    expect(screen.getByText('Saving...')).toBeTruthy();
   });
 
   it('keeps the changes when reopened and lets the user remove one', async () => {
@@ -120,7 +120,10 @@ describe('FixScreen', () => {
     expect(within(dialog).getByText(/not available yet/i)).toBeTruthy();
     expect(within(dialog).getByText(/nothing was sent and nothing was charged/i)).toBeTruthy();
     expect(startImproveFromVersion).not.toHaveBeenCalled();
-    expect(authenticatedFetch).not.toHaveBeenCalled();
+    // Reading and saving the unsent draft is all the screen may ask the server.
+    for (const [url, init] of vi.mocked(authenticatedFetch).mock.calls) {
+      expect([url, init?.method ?? 'GET']).toEqual(['/api/assets/a1', expect.stringMatching(/^(GET|PATCH)$/)]);
+    }
   });
 
   it('shows real values, Not given for the rest, and keeps the original beside an edit', async () => {

@@ -147,3 +147,15 @@ describe('Admin Ruby calls page', () => {
     expect(screen.getByText('Nothing was uploaded or shared on this call.')).toBeInTheDocument();
   });
 });
+
+describe('a Fix My CAD call', () => {
+  it('is tagged in the list and shows the CAD and its changes', async () => {
+    const fix = row({ purpose: 'cad_fix', outcome: 'CAD fix', cadAssetId: 'ver-1', changes: ['thinner band'], lead: {}, name: '' });
+    calls.listRubyCalls.mockResolvedValue([fix]);
+    renderPage();
+    expect(await screen.findByText('CAD fix')).toBeInTheDocument();
+    renderPage('/admin/ruby-calls?call=wf1');
+    expect(await screen.findByText('ver-1')).toBeInTheDocument();
+    expect(screen.getByText('thinner band')).toBeInTheDocument();
+  });
+});

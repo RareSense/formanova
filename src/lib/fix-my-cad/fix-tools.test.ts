@@ -1,0 +1,70 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+
+import { createFixTools, type FixScreenControls } from './fix-tools';
+
+const state = { tools_visible: [] as string[], changes_count: 0, open_sheet: null, awaiting_tap: false };
+const controls = (over: Partial<FixScreenControls> = {}): FixScreenControls => ({
+  read: () => state,
+  showView: vi.fn(() => true),
+  showDrawingTools: vi.fn(() => true),
+  showExtraTool: vi.fn(() => true),
+  showReference: vi.fn(() => true),
+  showImageUpload: vi.fn(),
+  proposeChange: vi.fn(),
+  openRequest: vi.fn(() => ({ words: 'a ring' })),
+  openSend: vi.fn(),
+  rendered: vi.fn(async () => {}),
+  ...over,
+});
+
+describe('fix tools', () => {
+  it.each(['add_change', 'send', 'send_fix', 'edit_request', 'remove_change', 'send_payment_link', 'end_call'])(
+    'has no %s', async (name) => {
+      expect(await createFixTools(controls())(name, {})).toEqual({ ok: false, error: `Unknown tool ${name}` });
+    });
+
+  it('shows only tools and views from the fixed lists', async () => {
+    const screen = controls();
+    const run = createFixTools(screen);
+    expect((await run('show_extra_tool', { tool: 'measure' })).ok).toBe(false);
+    expect((await run('show_view', { view: 'inside' })).ok).toBe(false);
+    expect(screen.showExtraTool).not.toHaveBeenCalled();
+    expect(screen.showView).not.toHaveBeenCalled();
+    expect((await run('show_extra_tool', { tool: 'eraser' })).ok).toBe(true);
+  });
+
+  it('reads the screen after it rendered, and says so when something did not happen', async () => {
+    const order: string[] = [];
+    const screen = controls({
+      rendered: async () => { order.push('rendered'); },
+      read: () => { order.push('read'); return state; },
+      showDrawingTools: () => false,
+    });
+    expect((await createFixTools(screen)('show_drawing_tools', {})).ok).toBe(false);
+    expect(order).toEqual(['rendered', 'read']);
+  });
+
+  it('proposes without adding', async () => {
+    const screen = controls();
+    const out = await createFixTools(screen)('propose_change', { text: ' thinner band ' });
+    expect(screen.proposeChange).toHaveBeenCalledWith('thinner band');
+    expect(out).toMatchObject({ ok: true, added: false, changes_count: 0 });
+  });
+
+  it('never claims a send, and refuses the send step with no changes', async () => {
+    const empty = controls();
+    expect((await createFixTools(empty)('open_send_confirm', {})).ok).toBe(false);
+    expect(empty.openSend).not.toHaveBeenCalled();
+    const one = controls({ read: () => ({ ...state, changes_count: 1 }) });
+    expect(await createFixTools(one)('open_send_confirm', {})).toMatchObject({ ok: true, sent: false, sending_available: false });
+  });
+
+  it('cannot reach the paid improve call or the saved draft from the call code', () => {
+    for (const file of ['fix-tools.ts', 'useFixCall.ts', 'fix-call-api.ts']) {
+      const source = readFileSync(resolve(__dirname, file), 'utf-8');
+      expect(source, file).not.toMatch(/startImproveFromVersion|cad-versions-api'|saveDraft|useFixDraft|addChange/);
+    }
+  });
+});

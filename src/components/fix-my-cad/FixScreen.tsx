@@ -17,6 +17,7 @@ import {
   trackFixCadChangeAdded, trackFixCadChangeDeclined, trackFixCadClosed,
   trackFixCadOpened, trackFixCadPictureAdded, trackFixCadSendClicked,
 } from '@/lib/posthog-events';
+import { CallButtons } from './CallButtons';
 import { ChangesSheet, SendSheet } from './ChangeSheets';
 import { FixStage, type FixStageHandle } from './FixStage';
 import { GuidePanel } from './GuidePanel';
@@ -24,6 +25,7 @@ import { MarkSurface, type SurfaceTool } from './MarkSurface';
 import { MarkTools } from './MarkTools';
 import { RequestSheet, type FixInputs } from './RequestSheet';
 import { useFixDraft } from './useFixDraft';
+import { useFixVoice, type FixVoice } from './useFixVoice';
 
 export interface FixScreenProps {
   userId: string;
@@ -36,6 +38,8 @@ export interface FixScreenProps {
   inputs: FixInputs;
   onSpecSheet?: () => void;
   onClose: () => void;
+  /** The live Ruby call; without it the screen is the typed guide only. */
+  voice?: FixVoice;
 }
 
 interface Marking { url: string; size?: Size; source: 'view' | 'photo' }
@@ -51,6 +55,7 @@ export function FixScreen(props: FixScreenProps) {
   const [tool, setTool] = useState<SurfaceTool>('circle');
   const [colour, setColour] = useState<string>(MARK_COLOURS[0].value);
   const [thick, setThick] = useState(false);
+  const [more, setMore] = useState(false);
   const [sheet, setSheet] = useState<'request' | 'changes' | 'send' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -72,6 +77,7 @@ export function FixScreen(props: FixScreenProps) {
 
   const startMarking = (next: Marking | null) => {
     setMarking(next);
+    if (!next) setMore(false);
     setHistory([[]]);
     source.current = next?.source === 'view' ? next.url : null;
   };
@@ -94,6 +100,44 @@ export function FixScreen(props: FixScreenProps) {
     if (!history[history.length - 2].length) setGuide((g) => guideReduce(g, { type: 'unmarked' }).state);
   };
 
+  const freezeView = () => {
+    const still = ready ? stage.current?.snapshot() : null;
+    if (!still) { setNotice('Your piece is still loading. Try again in a moment.'); return false; }
+    startMarking({ url: still.src, size: still.size, source: 'view' });
+    return true;
+  };
+  const openPicture = (url: string) => {
+    startMarking({ url, source: 'photo' });
+    setGuide((g) => guideReduce(g, { type: 'photo' }).state);
+  };
+
+  /** The words Ruby could not answer; the scripted guide takes them. */
+  const [unanswered, setUnanswered] = useState<string | null>(null);
+  const ruby = useFixVoice({
+    voice: props.voice,
+    userId: props.userId,
+    assetId: props.assetId,
+    scripted: setUnanswered,
+    facts: props.facts,
+    versionName: props.versionName,
+    photos: props.inputs.photos,
+    loaded: loaded && props.inputs.status !== 'loading',
+    draft,
+    marking: Boolean(marking),
+    markCount: marks.length,
+    more,
+    sheet,
+    setSheet,
+    setMore,
+    setTool,
+    setThick,
+    freezeView,
+    showLive: () => { startMarking(null); setGuide(initialGuide); },
+    openPicture,
+    turnView: (view) => stage.current?.showView(view) ?? false,
+    add: (text) => { void addChange(text); },
+  });
+
   /** Applies the guide's answer to a button, a typed message or a new mark. */
   const tell = (event: GuideEvent) => {
     setNotice(null);
@@ -101,9 +145,7 @@ export function FixScreen(props: FixScreenProps) {
     const { state, effects } = guideReduce(guide, event);
     for (const effect of effects) {
       if (effect.type === 'freezeView') {
-        const still = ready ? stage.current?.snapshot() : null;
-        if (!still) { setNotice('Your piece is still loading. Try again in a moment.'); return; }
-        startMarking({ url: still.src, size: still.size, source: 'view' });
+        if (!freezeView()) return;
       } else if (effect.type === 'showLive') {
         startMarking(null);
       } else if (effect.type === 'openPictures') {
@@ -118,14 +160,20 @@ export function FixScreen(props: FixScreenProps) {
     setGuide(state);
   };
 
+  useEffect(() => {
+    if (unanswered === null) return;
+    setUnanswered(null);
+    tell({ type: 'typed', text: unanswered });
+  });
+
   const addMark = (mark: Mark) => {
     setHistory((h) => [...h, [...h[h.length - 1], mark]]);
-    tell({ type: 'marked' });
+    if (!ruby.active) tell({ type: 'marked' });
   };
   const eraseMark = (id: string) => {
     const left = marks.filter((m) => m.id !== id);
     setHistory((h) => [...h, left]);
-    if (!left.length) tell({ type: 'unmarked' });
+    if (!left.length && !ruby.active) tell({ type: 'unmarked' });
   };
 
   const addFiles = async (files: File[]) => {
@@ -210,16 +258,25 @@ export function FixScreen(props: FixScreenProps) {
           onThick={setThick}
           onUndo={undo}
           canUndo={history.length > 1}
+          more={more}
+          onMore={setMore}
         />
       )}
 
       <GuidePanel
         phone={phone}
-        line={guideLine(guide, props.jewelryType)}
-        notice={notice}
+        line={ruby.active ? ruby.line : guideLine(guide, props.jewelryType)}
+        notice={ruby.active ? ruby.warning : ruby.waiting ?? notice}
         status={status}
-        onChoose={(id) => tell({ type: 'choose', id })}
-        onType={(text) => tell({ type: 'typed', text })}
+        title={ruby.title}
+        subtitle={ruby.subtitle}
+        controls={props.voice && <CallButtons call={ruby.call} />}
+        onChoose={(id) => (ruby.active ? ruby.choose(id) : tell({ type: 'choose', id }))}
+        onType={(text) => {
+          const went = ruby.say(text);
+          if (went === 'scripted') tell({ type: 'typed', text });
+          else if (went === 'lost') setNotice('That did not reach Ruby. Try again.');
+        }}
         onClose={() => {
           trackFixCadClosed({ changes: count, seconds: Math.round((Date.now() - openedAt.current) / 1000) });
           props.onClose();
@@ -238,8 +295,7 @@ export function FixScreen(props: FixScreenProps) {
           onNote={(id, note) => update((d) => ({ ...d, pictures: d.pictures.map((p) => (p.id === id ? { ...p, note } : p)) }))}
           onRemove={(id) => update((d) => ({ ...d, pictures: d.pictures.filter((p) => p.id !== id) }))}
           onMark={(url) => {
-            startMarking({ url, source: 'photo' });
-            setGuide((g) => guideReduce(g, { type: 'photo' }).state);
+            openPicture(url);
             close();
           }}
           onSpecSheet={props.onSpecSheet}

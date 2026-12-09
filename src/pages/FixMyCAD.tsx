@@ -8,9 +8,12 @@ import { Button } from '@/components/ui/button';
 import { FixScreen } from '@/components/fix-my-cad/FixScreen';
 import type { FixInputs } from '@/components/fix-my-cad/RequestSheet';
 import { useAuth } from '@/contexts/AuthContext';
-import { fetchCadRings, fetchVersionDownloadLink, versionLabel, type CadRing } from '@/lib/cad-versions-api';
+import { useCredits } from '@/contexts/CreditsContext';
+import { useEstimatedCost } from '@/hooks/use-estimated-cost';
+import { fetchCadRings, fetchVersionDownloadLink, improveWorkflowFor, versionLabel, type CadRing } from '@/lib/cad-versions-api';
 import { isFixMyCadEnabled } from '@/lib/feature-flags';
 import { buildRequestFacts } from '@/lib/fix-my-cad/facts';
+import { callLanguage } from '@/lib/fix-my-cad/call-language';
 import { listMyWorkflows } from '@/lib/generation-history-api';
 
 const PAGES_SEARCHED = 4;
@@ -55,6 +58,9 @@ function FixMyCADVersion({ assetId, userId }: { assetId: string; userId: string 
   }, [ring, rootRun]);
 
   const version = ring?.versions.find((v) => v.asset_id === assetId);
+  // The price Ruby says is the one the site would charge for this ring.
+  const price = useEstimatedCost({ workflowName: improveWorkflowFor(ring) });
+  const { available } = useCredits();
   const close = () => navigate(version?.source_workflow_id
     ? `${from}?workflow_id=${encodeURIComponent(version.source_workflow_id)}`
     : from);
@@ -96,6 +102,13 @@ function FixMyCADVersion({ assetId, userId }: { assetId: string; userId: string 
       inputs={{ status: inputs.status, photos: inputs.photos }}
       onSpecSheet={specSheet}
       onClose={close}
+      voice={{
+        ready: !price.loading,
+        language: callLanguage(navigator.language),
+        version,
+        priceCredits: price.cost,
+        creditsAvailable: available,
+      }}
     />
   );
 }

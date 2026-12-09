@@ -1,0 +1,89 @@
+/**
+ * Runs the screen tools the Fix My CAD call asks for. The screen it drives can
+ * only SHOW things: there is no way from here to add, edit, remove or send,
+ * because only the user's own tap does that. Every result is the screen as it
+ * really is after rendering.
+ */
+import type { ToolOutput, ToolRunner } from '@/lib/ruby-call/delegation';
+
+export const VIEWS = ['front', 'side', 'top', 'back'] as const;
+export type FixView = (typeof VIEWS)[number];
+export const EXTRA_TOOLS = ['colour', 'pen', 'text', 'thick', 'eraser'] as const;
+export type ExtraTool = (typeof EXTRA_TOOLS)[number];
+
+export interface ScreenState {
+  tools_visible: string[];
+  changes_count: number;
+  open_sheet: 'request' | 'changes' | 'send' | null;
+  /** A Yes / No card is waiting for the user's tap. */
+  awaiting_tap: boolean;
+}
+
+/** What the call may do to the page. Show-only by design: keep it that way. */
+export interface FixScreenControls {
+  read(): ScreenState;
+  /** False when the 3D view cannot be turned yet. */
+  showView(view: FixView): boolean;
+  /** False when the piece is still loading. */
+  showDrawingTools(): boolean;
+  showExtraTool(tool: ExtraTool): boolean;
+  showReference(label: string): boolean;
+  showImageUpload(): void;
+  proposeChange(text: string): void;
+  openRequest(): Record<string, string>;
+  openSend(): void;
+  /** Resolves once the page has drawn the last request. */
+  rendered(): Promise<void>;
+}
+
+export function createFixTools(screen: FixScreenControls): ToolRunner {
+  const result = async (ok: boolean, extra: ToolOutput = {}): Promise<ToolOutput> => {
+    await screen.rendered();
+    return { ok, ...screen.read(), ...extra };
+  };
+  const refused = (error: string) => result(false, { error });
+
+  return async (name, args) => {
+    switch (name) {
+      case 'get_screen':
+        return result(true);
+      case 'show_view': {
+        const view = VIEWS.find((v) => v === args.view);
+        if (!view) return refused('Only front, side, top or back.');
+        return screen.showView(view)
+          ? result(true, { turned_to: view, say: 'You cannot see it; ask them if this is the side they meant.' })
+          : refused('The view could not be turned.');
+      }
+      case 'show_drawing_tools':
+        return screen.showDrawingTools() ? result(true) : refused('The piece is still loading.');
+      case 'show_extra_tool': {
+        const tool = EXTRA_TOOLS.find((t) => t === args.tool);
+        if (!tool) return refused('That tool does not exist.');
+        return screen.showExtraTool(tool) ? result(true) : refused('The piece is still loading.');
+      }
+      case 'show_reference':
+        return screen.showReference(String(args.label ?? ''))
+          ? result(true, { you_can_see_it: false })
+          : refused('There is no picture with that name.');
+      case 'show_image_upload':
+        screen.showImageUpload();
+        return result(true, { uploaded: false });
+      case 'propose_change': {
+        const text = String(args.text ?? '').trim().slice(0, 500);
+        if (!text) return refused('There is no change to show.');
+        screen.proposeChange(text);
+        return result(true, { added: false, say: 'Ask them to tap Yes or No.' });
+      }
+      case 'open_my_request': {
+        const request = screen.openRequest();
+        return result(true, { request });
+      }
+      case 'open_send_confirm':
+        if (!screen.read().changes_count) return refused('There are no changes yet.');
+        screen.openSend();
+        return result(true, { sent: false, sending_available: false });
+      default:
+        return { ok: false, error: `Unknown tool ${name}` };
+    }
+  };
+}

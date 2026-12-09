@@ -96,6 +96,8 @@ export interface StartOptions {
   rubyLevel?: () => number;
   /** Used when Ruby checks the caller is still there. */
   clientName?: string | null;
+  /** False for a call where silence is normal (the user is drawing). Default true. */
+  silenceCues?: boolean;
 }
 
 const ICE_WAIT_MS = 4000;
@@ -174,6 +176,9 @@ export class WebRTCCall {
   private runner: DelegationRunner;
   private rubyLevel: () => number = () => 0;
   private clientName: string | null = null;
+  private silenceCues = true;
+  /** Typed messages waiting for the backend to finish its tool round. */
+  private typed: string[] = [];
   private lastHeard = 0;
   private lastRubyOut = 0;
   /** Ruby's voice was heard (audio level), which can come seconds before her first transcript. */
@@ -243,6 +248,23 @@ export class WebRTCCall {
     return this.send({ type: 'session.instructions.append', delegation_id: null, content });
   }
 
+  /** A typed message from the user, for the backend (live delegation guide). False if the call cannot take it. */
+  sendUserText(text: string): boolean {
+    const words = text.trim();
+    if (!words || this.state !== 'live' || this.finishing) return false;
+    this.typed.push(words);
+    this.flushTyped();
+    return true;
+  }
+
+  private flushTyped() {
+    if (!this.typed.length || this.runner.isBusy()) return;
+    for (const text of this.typed.splice(0)) {
+      this.send({ type: 'response.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] } });
+    }
+    this.send({ type: 'response.create' });
+  }
+
   private fail(code: CallErrorCode, reason: CallEndReason = 'error') {
     if (this.finishing || this.state === 'ended') return;
     this.cb.onError?.(code);
@@ -254,6 +276,7 @@ export class WebRTCCall {
     if (opts.runTool) this.runner = this.makeRunner(opts.runTool);
     if (opts.rubyLevel) this.rubyLevel = opts.rubyLevel;
     this.clientName = opts.clientName ?? null;
+    this.silenceCues = opts.silenceCues ?? true;
     this.setState('connecting');
     try {
       if (!this.deps.isSupported()) {
@@ -442,6 +465,7 @@ export class WebRTCCall {
   private watch() {
     if (this.rubyLevel() > SPEAKING_LEVEL) this.rubyHeard = true;
     this.runner.tick();
+    if (this.state === 'live' && !this.finishing) this.flushTyped();
     if (this.state !== 'live' || this.finishing || this.ending || this.muted) {
       this.heard();
       return;
@@ -472,6 +496,7 @@ export class WebRTCCall {
       this.heard();
       return;
     }
+    if (!this.silenceCues) return;
     const quiet = this.deps.now() - this.lastHeard;
     // When the caller spoke last, Ruby owes an answer: never ask if they are still there.
     const callerSpokeLast = this.turns[this.turns.length - 1]?.role === 'client';

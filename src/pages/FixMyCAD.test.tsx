@@ -16,7 +16,10 @@ vi.mock('@/lib/cad-versions-api', () => ({
   fetchCadRings: vi.fn(),
   fetchVersionDownloadLink: vi.fn(),
   versionLabel: (v: { position: number }) => `V${v.position + 1}`,
+  improveWorkflowFor: () => 'ring_cad_improve',
 }));
+vi.mock('@/contexts/CreditsContext', () => ({ useCredits: () => ({ available: 300 }) }));
+vi.mock('@/hooks/use-estimated-cost', () => ({ useEstimatedCost: () => ({ cost: 140, loading: false }) }));
 vi.mock('@/lib/generation-history-api', () => ({ listMyWorkflows: vi.fn() }));
 
 const ring = {
