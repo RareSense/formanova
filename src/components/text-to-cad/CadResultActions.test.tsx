@@ -211,6 +211,15 @@ describe('CadResultActions with Improve My CAD', () => {
     expect(onImprove).not.toHaveBeenCalled();
   });
 
+  it.each(['overlay', 'row'] as const)('shows Improve My CAD with the call icon and no caption in the %s bar', (layout) => {
+    const { container } = render(<CadResultActions {...base} layout={layout} onFixMyCad={vi.fn()} />);
+    const button = screen.getByRole('button', { name: 'Improve My CAD' });
+    expect(button.querySelector('svg.lucide-phone')).toBeTruthy();
+    expect(button.querySelector('svg.lucide-pen-line')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/want something changed/i);
+    expect(container.querySelectorAll('p')).toHaveLength(0);
+  });
+
   it('keeps the Improve rules for a version that cannot be improved', () => {
     render(<CadResultActions {...base} onFixMyCad={vi.fn()} improveExhausted />);
     expect((screen.getByRole('button', { name: /can't be improved/i }) as HTMLButtonElement).disabled).toBe(true);
