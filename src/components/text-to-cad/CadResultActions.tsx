@@ -12,7 +12,7 @@
  * loaded and nothing is generating.
  */
 
-import { Sparkles } from 'lucide-react';
+import { PenLine, Sparkles } from 'lucide-react';
 
 import {
   CadDownloadMenu,
@@ -68,6 +68,11 @@ export interface CadResultActionsProps {
    * no tooltip on touch screens).
    */
   improveRetired?: boolean;
+  /**
+   * Set only for Fix My CAD testers: the Improve slot then opens the marking
+   * screen. It follows the same disabled rules and starts no run.
+   */
+  onFixMyCad?: () => void;
 }
 
 // Improve is where the eye should land, so it carries the filled treatment and
@@ -97,8 +102,11 @@ export function CadResultActions({
   improveExhausted = false,
   layout = 'overlay',
   improveRetired = false,
+  onFixMyCad,
 }: CadResultActionsProps) {
   const showImprove = Boolean(latestVersionLabel && onImproveFromVersion);
+  const press = onFixMyCad ?? onImproveFromVersion;
+  const PressIcon = onFixMyCad ? PenLine : Sparkles;
 
   if (layout === 'row') {
     const width = 'pointer-events-auto w-full min-w-0';
@@ -107,13 +115,13 @@ export function CadResultActions({
         {showImprove && (
           <button
             type="button"
-            onClick={onImproveFromVersion}
+            onClick={press}
             disabled={improveDisabled || improveExhausted || improveRetired}
-            title={improveExhausted || improveRetired ? "Can't be improved" : `Improve from ${latestVersionLabel}`}
+            title={improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? 'Not quite right? Fix it.' : `Improve from ${latestVersionLabel}`}
             className={cn(width, IMPROVE_BASE, CAD_RESULT_ACTION_ROW_SIZE)}
           >
-            <Sparkles className="h-4 w-4 shrink-0" />
-            <span className="truncate">{improveExhausted || improveRetired ? "Can't improve" : `Improve ${latestVersionLabel}`}</span>
+            <PressIcon className="h-4 w-4 shrink-0" />
+            <span className="truncate">{improveExhausted || improveRetired ? "Can't improve" : onFixMyCad ? 'Fix My CAD' : `Improve ${latestVersionLabel}`}</span>
           </button>
         )}
         <CadDownloadMenu
@@ -138,16 +146,19 @@ export function CadResultActions({
     // at bottom-4 and are 30px tall. px-4 keeps the bar off the viewport edges
     // once it wraps on a narrow panel.
     <div className="pointer-events-none absolute bottom-14 left-1/2 z-50 flex w-full -translate-x-1/2 flex-col items-center gap-3 px-4 sm:w-auto sm:flex-row sm:justify-center">
+      {showImprove && onFixMyCad && (
+        <p className="bg-zinc-950/80 px-3 py-1 text-center text-xs text-white sm:absolute sm:-top-8">Not quite right? Fix it.</p>
+      )}
       {showImprove && (
         <button
           type="button"
-          onClick={onImproveFromVersion}
+          onClick={press}
           disabled={improveDisabled || improveExhausted || improveRetired}
           title={improveDisabled && !improveExhausted && !improveRetired ? 'This version cannot be improved' : undefined}
           className={cn('pointer-events-auto', CAD_RESULT_ACTION_WIDTH, IMPROVE_BASE, CAD_RESULT_ACTION_SIZE)}
         >
-          <Sparkles className="h-[18px] w-[18px] shrink-0" />
-          {improveExhausted || improveRetired ? "Can't be improved" : `Improve from ${latestVersionLabel}`}
+          <PressIcon className="h-[18px] w-[18px] shrink-0" />
+          {improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? 'Fix My CAD' : `Improve from ${latestVersionLabel}`}
         </button>
       )}
       <CadDownloadMenu

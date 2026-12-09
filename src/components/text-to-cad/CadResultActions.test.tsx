@@ -189,3 +189,30 @@ describe('CadResultActions', () => {
     expect(screen.queryByText(/older ring workflow/i)).toBeNull();
   });
 });
+
+describe('CadResultActions with Fix My CAD', () => {
+  const base = { onDownloadThreedm: vi.fn(), latestVersionLabel: 'V2', onImproveFromVersion: vi.fn() };
+
+  it.each(['overlay', 'row'] as const)('keeps Improve as it was in the %s bar when the flag is off', (layout) => {
+    const onImprove = vi.fn();
+    const { container } = render(<CadResultActions {...base} onImproveFromVersion={onImprove} layout={layout} />);
+    fireEvent.click(screen.getByRole('button', { name: /improve/i }));
+    expect(onImprove).toHaveBeenCalledOnce();
+    expect(container.innerHTML).not.toMatch(/fix my cad|not quite right/i);
+  });
+
+  it.each(['overlay', 'row'] as const)('puts Fix My CAD in the Improve slot of the %s bar, never starting a run', (layout) => {
+    const onFixMyCad = vi.fn();
+    const onImprove = vi.fn();
+    render(<CadResultActions {...base} onImproveFromVersion={onImprove} layout={layout} onFixMyCad={onFixMyCad} />);
+    expect(screen.queryByRole('button', { name: /improve/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Fix My CAD' }));
+    expect(onFixMyCad).toHaveBeenCalledOnce();
+    expect(onImprove).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Improve rules for a version that cannot be improved', () => {
+    render(<CadResultActions {...base} onFixMyCad={vi.fn()} improveExhausted />);
+    expect((screen.getByRole('button', { name: /can't be improved/i }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

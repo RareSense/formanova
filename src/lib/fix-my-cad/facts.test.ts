@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { buildRequestFacts } from './facts';
+
+describe('fix-my-cad request facts', () => {
+  it('leaves every missing value empty rather than guessing', () => {
+    expect(buildRequestFacts({ jewelryType: null, prompt: null, version: { asset_id: 'a', position: 0 } })).toEqual({
+      words: '', pieceType: '', size: '', metal: '', weightAsked: '', weightMade: '',
+    });
+  });
+
+  it('reads the words, type, asked metal and weight from the version', () => {
+    const facts = buildRequestFacts({
+      jewelryType: 'ring',
+      prompt: 'a pear ring',
+      version: {
+        asset_id: 'a', position: 0,
+        weight_target: { grams: 6, tolerance_pct: 10, alloy_id: 'au14y' },
+        metal_volume_mm3: 400,
+      },
+    });
+    expect(facts.words).toBe('a pear ring');
+    expect(facts.pieceType).toBe('Ring');
+    expect(facts.metal).toMatch(/14K/i);
+    expect(facts.weightAsked).toBe('6 g (+/- 10%)');
+    expect(facts.weightMade).toMatch(/g/);
+    expect(facts.size).toBe('');
+  });
+
+  it('gives no delivered weight when the metal is not known', () => {
+    const facts = buildRequestFacts({ jewelryType: 'ring', prompt: null, version: { asset_id: 'a', position: 0, metal_volume_mm3: 400 } });
+    expect(facts.weightMade).toBe('');
+  });
+});

@@ -15,6 +15,7 @@ import { useNotificationEmail } from "@/hooks/useNotificationEmail";
 import { useCadArtifactDownloads } from "@/hooks/useCadArtifactDownloads";
 import { useCadAutoRotate } from "@/hooks/useCadAutoRotate";
 import CadResultActions from "@/components/text-to-cad/CadResultActions";
+import { useFixMyCadEntry } from "@/hooks/useFixMyCadEntry";
 import CadVersionNote from "@/components/text-to-cad/CadVersionNote";
 import OnePhotoConfirm from "@/components/text-to-cad/OnePhotoConfirm";
 import CadStatusDialog from '@/components/text-to-cad/CadStatusDialog';
@@ -238,6 +239,8 @@ export default function ImageToCAD() {
    *  so an unedited model never offers an export identical to the plain GLB. */
   const hasEdits = editor.undoStack.length > 0;
 
+  const onFixMyCad = useFixMyCadEntry(user?.email, workflow.selectedVersionId);
+
   // Same visibility rule the download carried in the toolbar before the move:
   // hidden mid-regeneration, not just mid-initial-generation.
   const resultActions = workflow.hasModel && !workflow.isGenerating && !workflow.isModelLoading && (
@@ -257,6 +260,7 @@ export default function ImageToCAD() {
       improveDisabled={!workflow.canImproveLatestVersion}
       improveExhausted={workflow.improveExhausted}
       improveRetired={workflow.improveRetired}
+      onFixMyCad={onFixMyCad}
     />
   );
 

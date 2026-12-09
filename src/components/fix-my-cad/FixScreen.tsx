@@ -1,0 +1,244 @@
+/**
+ * Fix My CAD. Starts with only the piece, "My request" and the guide; tools
+ * appear when the user says yes to showing, "My changes" and "Send my fix"
+ * after the first change.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Button } from '@/components/ui/button';
+import { useCadBreakpoint, useCadCanHover } from '@/hooks/use-cad-breakpoint';
+import type { RequestFacts } from '@/lib/fix-my-cad/facts';
+import { guideLine, guideReduce, initialGuide, type GuideEvent } from '@/lib/fix-my-cad/guide';
+import { MARK_COLOURS, type Mark, type Size } from '@/lib/fix-my-cad/marks';
+import { composePicture, fileToPicture } from '@/lib/fix-my-cad/pictures';
+import { ChangesSheet, SendSheet } from './ChangeSheets';
+import { FixStage, type FixStageHandle } from './FixStage';
+import { GuidePanel } from './GuidePanel';
+import { MarkSurface, type SurfaceTool } from './MarkSurface';
+import { MarkTools } from './MarkTools';
+import { RequestSheet, type FixInputs } from './RequestSheet';
+import { useFixDraft } from './useFixDraft';
+
+export interface FixScreenProps {
+  userId: string;
+  assetId: string;
+  glbUrl: string;
+  /** e.g. "V2" */
+  versionName: string;
+  jewelryType: string | null | undefined;
+  facts: RequestFacts;
+  inputs: FixInputs;
+  onSpecSheet?: () => void;
+  onClose: () => void;
+}
+
+interface Marking { url: string; size?: Size; source: 'view' | 'photo' }
+
+export function FixScreen(props: FixScreenProps) {
+  const phone = useCadBreakpoint() === 'phone';
+  const touch = !useCadCanHover() || phone;
+  const { draft, loaded, status, update } = useFixDraft(props.userId, props.assetId);
+  const [guide, setGuide] = useState(initialGuide);
+  const [marking, setMarking] = useState<Marking | null>(null);
+  /** Every state the marks have been in, so Undo also brings back an erased one. */
+  const [history, setHistory] = useState<Mark[][]>([[]]);
+  const [tool, setTool] = useState<SurfaceTool>('circle');
+  const [colour, setColour] = useState<string>(MARK_COLOURS[0].value);
+  const [thick, setThick] = useState(false);
+  const [sheet, setSheet] = useState<'request' | 'changes' | 'send' | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const stage = useRef<FixStageHandle>(null);
+  const source = useRef<string | null>(null);
+  const onReady = useRef(() => setReady(true)).current;
+  const marks = history[history.length - 1];
+
+  // The page behind must not scroll while someone is drawing with a finger.
+  useEffect(() => {
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = before; };
+  }, []);
+
+  const startMarking = (next: Marking | null) => {
+    setMarking(next);
+    setHistory([[]]);
+    source.current = next?.source === 'view' ? next.url : null;
+  };
+
+  const addChange = async (text: string) => {
+    const drawn = marking && marks.length ? { marks, from: source.current, kind: marking.source } : null;
+    const picture = drawn?.from ? await composePicture(drawn.from, drawn.marks) : null;
+    update((d) => ({
+      ...d,
+      changes: [...d.changes, {
+        id: crypto.randomUUID(), text, picture, marks: drawn?.marks ?? [], source: drawn?.kind ?? 'words',
+      }],
+    }));
+  };
+
+  const undo = () => {
+    if (history.length < 2) return;
+    setHistory(history.slice(0, -1));
+    if (!history[history.length - 2].length) setGuide((g) => guideReduce(g, { type: 'unmarked' }).state);
+  };
+
+  /** Applies the guide's answer to a button, a typed message or a new mark. */
+  const tell = (event: GuideEvent) => {
+    setNotice(null);
+    const { state, effects } = guideReduce(guide, event);
+    for (const effect of effects) {
+      if (effect.type === 'freezeView') {
+        const still = ready ? stage.current?.snapshot() : null;
+        if (!still) { setNotice('Your piece is still loading. Try again in a moment.'); return; }
+        startMarking({ url: still.src, size: still.size, source: 'view' });
+      } else if (effect.type === 'showLive') {
+        startMarking(null);
+      } else if (effect.type === 'openPictures') {
+        setSheet('request');
+      } else if (effect.type === 'undo') {
+        undo();
+        return;
+      } else {
+        void addChange(effect.text);
+      }
+    }
+    setGuide(state);
+  };
+
+  const addMark = (mark: Mark) => {
+    setHistory((h) => [...h, [...h[h.length - 1], mark]]);
+    tell({ type: 'marked' });
+  };
+  const eraseMark = (id: string) => {
+    const left = marks.filter((m) => m.id !== id);
+    setHistory((h) => [...h, left]);
+    if (!left.length) tell({ type: 'unmarked' });
+  };
+
+  const addFiles = async (files: File[]) => {
+    const added: string[] = [];
+    for (const file of files) {
+      const src = await fileToPicture(file);
+      if (src) added.push(src);
+    }
+    if (files.length && added.length < files.length) setNotice('That file is not a picture we can open.');
+    if (!added.length) return;
+    update((d) => ({ ...d, pictures: [...d.pictures, ...added.map((src) => ({ id: crypto.randomUUID(), src, note: '' }))] }));
+    setSheet('request');
+  };
+
+  const paste = useRef(addFiles);
+  paste.current = addFiles;
+  useEffect(() => {
+    // Not before the stored draft is in, or the paste would replace it.
+    if (!loaded) return;
+    const onPaste = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.files ?? []);
+      if (!files.length) return;
+      e.preventDefault();
+      void paste.current(files);
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, [loaded]);
+
+  const count = draft.changes.length;
+  const close = () => setSheet(null);
+
+  // A portal: the screen covers the site header and any page transform.
+  return createPortal(
+    <div data-fix-screen className="fixed inset-0 z-[100] flex h-[100dvh] flex-col overflow-hidden overscroll-none bg-background text-foreground">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-2">
+        <Button type="button" variant="outline" disabled={!loaded} className="h-11 px-3 sm:px-4" onClick={() => setSheet('request')}>
+          My request
+        </Button>
+        {count > 0 ? (
+          <>
+            <Button type="button" variant="outline" className="h-11 px-3 sm:px-4" onClick={() => setSheet('changes')}>
+              My changes ({count})
+            </Button>
+            <Button type="button" className="ml-auto h-11 px-3 sm:px-4" onClick={() => setSheet('send')}>Send my fix</Button>
+          </>
+        ) : (
+          <span className="ml-auto truncate pr-2 text-sm text-muted-foreground">Fix My CAD · {props.versionName}</span>
+        )}
+      </div>
+
+      <div className="relative min-h-0 flex-1 bg-black">
+        <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} />
+        {marking && (
+          <MarkSurface
+            key={marking.url}
+            url={marking.url}
+            size={marking.size}
+            marks={marks}
+            tool={tool}
+            colour={colour}
+            thick={thick}
+            onAdd={addMark}
+            onErase={eraseMark}
+            onSource={(src) => { source.current = src; }}
+          />
+        )}
+      </div>
+
+      {marking && (
+        <MarkTools
+          phone={phone}
+          tool={tool}
+          onTool={setTool}
+          colour={colour}
+          onColour={setColour}
+          thick={thick}
+          onThick={setThick}
+          onUndo={undo}
+          canUndo={history.length > 1}
+        />
+      )}
+
+      <GuidePanel
+        phone={phone}
+        line={guideLine(guide, props.jewelryType)}
+        notice={notice}
+        status={status}
+        onChoose={(id) => tell({ type: 'choose', id })}
+        onType={(text) => tell({ type: 'typed', text })}
+        onClose={props.onClose}
+      />
+
+      {sheet === 'request' && (
+        <RequestSheet
+          facts={props.facts}
+          edits={draft.edits}
+          inputs={props.inputs}
+          pictures={draft.pictures}
+          touch={touch}
+          onEdit={(field, value) => update((d) => ({ ...d, edits: { ...d.edits, [field]: value } }))}
+          onAddFiles={(files) => void addFiles(files)}
+          onNote={(id, note) => update((d) => ({ ...d, pictures: d.pictures.map((p) => (p.id === id ? { ...p, note } : p)) }))}
+          onRemove={(id) => update((d) => ({ ...d, pictures: d.pictures.filter((p) => p.id !== id) }))}
+          onMark={(url) => {
+            startMarking({ url, source: 'photo' });
+            setGuide((g) => guideReduce(g, { type: 'photo' }).state);
+            close();
+          }}
+          onSpecSheet={props.onSpecSheet}
+          onClose={close}
+        />
+      )}
+      {sheet === 'changes' && (
+        <ChangesSheet
+          changes={draft.changes}
+          onRemove={(id) => {
+            update((d) => ({ ...d, changes: d.changes.filter((c) => c.id !== id) }));
+            if (count === 1) close();
+          }}
+          onClose={close}
+        />
+      )}
+      {sheet === 'send' && <SendSheet count={count} onClose={close} />}
+    </div>,
+    document.body,
+  );
+}

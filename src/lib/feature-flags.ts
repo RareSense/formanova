@@ -42,6 +42,16 @@ export function isCadUploadEnabled(email: string | undefined | null): boolean {
 }
 
 /**
+ * Fix My CAD (the marking screen that takes the Improve button's place).
+ * Owner: the FormaNova founder. Reason: sending a fix is not built in the
+ * backend yet, so only invited testers may see the screen. Remove when sending
+ * works and the screen ships to everyone. Off when the variable is absent.
+ */
+export function isFixMyCadEnabled(email: string | undefined | null): boolean {
+  return isAllowlistedEmail(email, 'VITE_FIX_MY_CAD_ALLOWLIST_EMAILS');
+}
+
+/**
  * Image to 3D shipped publicly — the flag was removed per its own removal
  * condition and the history section renders for everyone.
  * VITE_IMAGE_TO_CAD_ALLOWLIST_EMAILS is no longer read and can be dropped
