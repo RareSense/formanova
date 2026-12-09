@@ -3,7 +3,7 @@
  * view with its marks drawn in.
  */
 import { isLikelyImageFile, normalizeImageFile } from '@/lib/image-normalize';
-import { markShape, type Mark } from './marks';
+import { markShape, type Mark, type Size } from './marks';
 
 const MAX_SIDE = 1000;
 const QUALITY = 0.75;
@@ -17,11 +17,17 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
+/** The size a picture is kept at: the same shape, at most MAX_SIDE on its long side. */
+export function composedSize(picture: Size): Size {
+  const scale = Math.min(1, MAX_SIDE / Math.max(picture.w, picture.h));
+  return { w: Math.max(1, Math.round(picture.w * scale)), h: Math.max(1, Math.round(picture.h * scale)) };
+}
+
 function drawScaled(image: HTMLImageElement) {
-  const scale = Math.min(1, MAX_SIDE / Math.max(image.naturalWidth, image.naturalHeight));
+  const size = composedSize({ w: image.naturalWidth, h: image.naturalHeight });
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  canvas.width = size.w;
+  canvas.height = size.h;
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
