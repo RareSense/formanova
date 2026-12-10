@@ -66,10 +66,10 @@ export function SendConfirm({ assetId, draft, originalWords = '', send, sent, se
   if (sent) {
     return (
       <FixSheet title="Submit my changes" onClose={onFinish}>
-        <p className="text-base font-semibold">Your changes were submitted to improve your CAD.</p>
+        <p className="text-base font-semibold">Submitted. Your improved CAD is in the queue.</p>
         <p className="mt-2 text-sm text-muted-foreground">
           {price !== null ? `${price} credits were charged for this improvement. ` : ''}
-          You can follow it from your CAD page.
+          Close to see its progress on your CAD page.
         </p>
         <Button type="button" className="mt-4 h-11 w-full px-4" onClick={onFinish}>Close</Button>
       </FixSheet>

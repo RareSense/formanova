@@ -89,6 +89,31 @@ describe('the chat with Ruby', () => {
     expect(screen.getByText('On this call we will look at your ring together.')).toBeTruthy();
   });
 
+  // Owner 2026-12-10: no lone chat bubble under "Connecting..."; once live, Chat sits in the call row beside Mute / Captions / End.
+  it('shows no Chat button while connecting, and puts it in the call row once live, same size as Mute', () => {
+    const connecting = { status: 'connecting' as const, muted: false, toggleMute: vi.fn(), end: vi.fn(), start: vi.fn() };
+    const view = render(<FixChat {...base({ call: connecting, intro: true })} />);
+    expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
+    view.unmount();
+    const live = { ...connecting, status: 'live' as const };
+    render(<FixChat {...base({ call: live, intro: true, captions: { on: true, toggle: vi.fn() } })} />);
+    const chat = screen.getByRole('button', { name: 'Chat' });
+    const mute = screen.getByRole('button', { name: 'Mute' });
+    expect(chat.parentElement).toBe(mute.parentElement);
+    const row = Array.from(mute.parentElement!.children).map((b) => b.getAttribute('aria-label'));
+    expect(row).toEqual(['Mute', 'Captions', 'Chat', 'End call']);
+    const size = (el: Element) => el.className.split(' ').filter((c) => /^(h|w)-/.test(c)).sort().join(' ');
+    expect(size(chat)).toBe(size(mute));
+  });
+
+  it('still opens typing when the mic is refused: thread and type box, no Chat button needed', () => {
+    const call = { status: 'failed' as const, muted: false, toggleMute: vi.fn(), end: vi.fn(), start: vi.fn() };
+    render(<FixChat {...base({ call, intro: true })} />);
+    expect(screen.getByLabelText('Type to the guide')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Call Ruby' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
+  });
+
   it('uses the given End handler and shows a Yes button to open the 3D view only when offered', () => {
     const call = { status: 'live' as const, muted: false, toggleMute: vi.fn(), end: vi.fn(), start: vi.fn() };
     const onEnd = vi.fn();

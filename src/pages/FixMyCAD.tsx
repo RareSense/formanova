@@ -2,9 +2,10 @@
  * /image-to-cad/fix/:assetId: Improve My CAD for one saved CAD version. The call
  * card shows at once (owner 2026-12-10: no "opening" or "checking" screen first);
  * the version, its price and what it was made from load behind it. The screen
- * itself is FixScreen. Closing goes back to the CAD page address it came from.
+ * itself is FixScreen. Closing goes back to the CAD page address it came from;
+ * after a submit, that page opens on the new improve run, so its progress shows.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { FixScreen } from '@/components/fix-my-cad/FixScreen';
@@ -21,7 +22,7 @@ import { isFixMyCadEnabled, isFixMyCadSendEnabled } from '@/lib/feature-flags';
 import { buildRequestFacts } from '@/lib/fix-my-cad/facts';
 import type { RequestFacts } from '@/lib/fix-my-cad/facts';
 import { findRunInputs, type RunInputs } from '@/lib/fix-my-cad/run-inputs';
-import { returnAddress } from '@/lib/fix-my-cad/return-address';
+import { returnAddress, submittedRunAddress } from '@/lib/fix-my-cad/return-address';
 
 const PAGES_SEARCHED = 4;
 const EMPTY_FACTS: RequestFacts = { words: '', pieceType: '', dimensions: '', metal: '', weightAsked: '', weightMade: '' };
@@ -83,7 +84,12 @@ function FixMyCADVersion({ assetId, userId }: { assetId: string; userId: string 
   const { available, refreshCredits } = useCredits();
   const { trackCadGeneration } = useGenerations();
   const sendOn = isFixMyCadSendEnabled();
-  const close = () => navigate(returnAddress(from, version?.source_workflow_id));
+  // The improve run a submit started. Every way out (Close, the call ending, Back) then opens it.
+  const submitted = useRef<string | null>(null);
+  const cadRoute = from.startsWith('/text-to-cad') ? '/text-to-cad' : '/image-to-cad';
+  const close = () => navigate(submitted.current
+    ? submittedRunAddress(from, submitted.current)
+    : returnAddress(from, version?.source_workflow_id));
 
   if (ring === null || (ring && !version?.glb_url)) {
     return (
@@ -139,9 +145,10 @@ function FixMyCADVersion({ assetId, userId }: { assetId: string; userId: string 
           trackCadGeneration({
             workflowId: started.workflow_id,
             label: `Improve ${versionLabel(version)}`,
-            cadRoute: '/image-to-cad',
+            cadRoute,
             ...(started.supervised === true ? { supervised: true } : {}),
           });
+          submitted.current = started.workflow_id;
           void refreshCredits();
         },
       } : undefined}

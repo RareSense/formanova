@@ -3,7 +3,7 @@
  * (owner 2026-12-10: Improve opens "that same panel"): the card frame, the
  * live caption, the language picker and the mute / captions / end buttons.
  */
-import { Captions, Mic, MicOff, PhoneOff } from 'lucide-react';
+import { Captions, MessageSquare, Mic, MicOff, PhoneOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { currentCaption } from '@/lib/ruby-call/call-view';
@@ -73,10 +73,12 @@ export interface RubyCallButtonsProps {
   onEnd: () => void;
   /** The captions button; left out where the words are always on screen. */
   captions?: { on: boolean; toggle: () => void };
+  /** The chat (type) button, in the same row; left out where the thread is always on screen. */
+  chat?: { on: boolean; toggle: () => void };
 }
 
 /** Eva's controls: square icon buttons, the end button a little wider. */
-export function RubyCallButtons({ staged, live, muted, onMute, onEnd, captions }: RubyCallButtonsProps) {
+export function RubyCallButtons({ staged, live, muted, onMute, onEnd, captions, chat }: RubyCallButtonsProps) {
   const roundBtn = staged ? 'h-11 w-11 lg:h-12 lg:w-12' : 'h-[60px] w-[60px]';
   const endBtn = staged ? 'h-11 w-14 lg:h-12' : 'h-[60px] w-[72px]';
   return (
@@ -103,6 +105,18 @@ export function RubyCallButtons({ staged, live, muted, onMute, onEnd, captions }
           onClick={captions.toggle}
         >
           <Captions className="h-6 w-6" />
+        </Button>
+      )}
+      {chat && (
+        <Button
+          variant="outline"
+          title="Chat"
+          aria-label="Chat"
+          className={`${roundBtn} shrink-0 rounded-none p-0`}
+          aria-pressed={chat.on}
+          onClick={chat.toggle}
+        >
+          <MessageSquare className="h-6 w-6" />
         </Button>
       )}
       <Button

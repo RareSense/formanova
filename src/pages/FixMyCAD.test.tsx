@@ -1,12 +1,13 @@
 /** The Improve My CAD route: gated, and fed only with what the version really has. */
 import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { act } from 'react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchCadRings } from '@/lib/cad-versions-api';
 import { listMyWorkflows } from '@/lib/generation-history-api';
 import FixMyCAD from './FixMyCAD';
-import { returnAddress } from '@/lib/fix-my-cad/return-address';
+import { returnAddress, submittedRunAddress } from '@/lib/fix-my-cad/return-address';
 
 const seen = vi.fn();
 vi.mock('@/components/fix-my-cad/FixScreen', () => ({
@@ -38,11 +39,17 @@ const ring = {
   ],
 };
 
-const open = () => render(
-  <MemoryRouter initialEntries={['/image-to-cad/fix/a2']}>
+function Workspace() {
+  const { pathname, search } = useLocation();
+  return <div>workspace<span data-testid="at">{`${pathname}${search}`}</span></div>;
+}
+
+const open = (from?: string) => render(
+  <MemoryRouter initialEntries={[from ? { pathname: '/image-to-cad/fix/a2', state: { from } } : '/image-to-cad/fix/a2']}>
     <Routes>
       <Route path="/image-to-cad/fix/:assetId" element={<FixMyCAD />} />
-      <Route path="/image-to-cad" element={<div>workspace</div>} />
+      <Route path="/image-to-cad" element={<Workspace />} />
+      <Route path="/text-to-cad" element={<Workspace />} />
     </Routes>
   </MemoryRouter>,
 );
@@ -135,6 +142,13 @@ describe('FixMyCAD route', () => {
     expect(returnAddress('/image-to-cad', null)).toBe('/image-to-cad');
   });
 
+  // Owner 2026-12-10: after a submit the CAD page opens on the new run, the way the Improve button shows it.
+  it('points a submitted run at the CAD page it came from, replacing the old run and model', () => {
+    expect(submittedRunAddress('/image-to-cad?workflow_id=w2&glb=%2Ftwo.glb&tab=2', 'wf_9')).toBe('/image-to-cad?tab=2&workflow_id=wf_9');
+    expect(submittedRunAddress('/image-to-cad', 'wf_9')).toBe('/image-to-cad?workflow_id=wf_9');
+    expect(submittedRunAddress('/text-to-cad?workflow_id=w2', 'wf 9')).toBe('/text-to-cad?workflow_id=wf+9');
+  });
+
   describe('sending', () => {
     const load = async (changes: Partial<typeof ring> & Record<string, unknown> = {}, version: Record<string, unknown> = {}) => {
       vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
@@ -178,6 +192,34 @@ describe('FixMyCAD route', () => {
         workflowId: 'wf_9', cadRoute: '/image-to-cad', supervised: true, label: 'Improve V2',
       }));
       expect(refreshCredits).toHaveBeenCalled();
+    });
+
+    it('closing after a submit lands on the CAD page with the new run, so its progress and queue show', async () => {
+      vi.stubEnv('VITE_FIX_MY_CAD_SEND', 'true');
+      await load();
+      act(() => { (lastSend()!.onStarted as (s: unknown) => void)({ workflow_id: 'wf_9', supervised: true }); });
+      act(() => { (seen.mock.calls.at(-1)![0].onClose as () => void)(); });
+      expect(screen.getByTestId('at').textContent).toBe('/image-to-cad?workflow_id=wf_9');
+    });
+
+    it('a submit from Text to CAD is tracked for that page and closes back to it', async () => {
+      vi.stubEnv('VITE_FIX_MY_CAD_SEND', 'true');
+      vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
+      vi.mocked(fetchCadRings).mockResolvedValue([ring] as never);
+      vi.mocked(listMyWorkflows).mockResolvedValue([]);
+      open('/text-to-cad?workflow_id=w2');
+      await waitFor(() => expect(lastSend()).toBeDefined());
+      act(() => { (lastSend()!.onStarted as (s: unknown) => void)({ workflow_id: 'wf_9' }); });
+      expect(trackCadGeneration).toHaveBeenCalledWith(expect.objectContaining({ workflowId: 'wf_9', cadRoute: '/text-to-cad' }));
+      act(() => { (seen.mock.calls.at(-1)![0].onClose as () => void)(); });
+      expect(screen.getByTestId('at').textContent).toBe('/text-to-cad?workflow_id=wf_9');
+    });
+
+    it('closing without a submit goes back to the same design as before', async () => {
+      vi.stubEnv('VITE_FIX_MY_CAD_SEND', 'true');
+      await load();
+      act(() => { (seen.mock.calls.at(-1)![0].onClose as () => void)(); });
+      expect(screen.getByTestId('at').textContent).toBe('/image-to-cad?workflow_id=w2');
     });
   });
 });
