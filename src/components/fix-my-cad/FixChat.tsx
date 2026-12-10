@@ -154,7 +154,8 @@ export function FixChat(props: FixChatProps) {
           {captioned && (captions?.on ?? true) && <RubyLiveCaption turns={turns} className="flex w-full text-center" />}
           <div className="flex items-center justify-center gap-5">
             {buttons}
-            <Button
+            {/* Only beside the call buttons, never alone while connecting. */}
+            {buttons && <Button
               type="button"
               variant="outline"
               aria-label="Chat"
@@ -164,7 +165,7 @@ export function FixChat(props: FixChatProps) {
               className="h-[60px] w-[60px] shrink-0 rounded-none p-0"
             >
               <MessageSquare className="h-6 w-6" />
-            </Button>
+            </Button>}
           </div>
           {props.onOpenView && (
             <Button type="button" className="h-11 rounded-none px-6" onClick={props.onOpenView}>
