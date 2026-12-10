@@ -22,7 +22,6 @@ export interface RequestSheetProps {
   pictures: AddedPicture[];
   /** A phone or tablet, where a camera button makes sense. */
   touch: boolean;
-  onEdit: (field: keyof RequestFacts, value: string) => void;
   onAddFiles: (files: File[]) => void;
   onNote: (id: string, note: string) => void;
   onRemove: (id: string) => void;
@@ -72,35 +71,22 @@ export function RequestSheet(props: RequestSheetProps) {
 
   return (
     <FixSheet title="My request" onClose={props.onClose}>
-      <label className="block text-sm text-muted-foreground">
-        Your words
-        <textarea
-          rows={3}
-          aria-label="Your words"
-          placeholder={wordsEmpty}
-          value={value('words')}
-          onChange={(e) => props.onEdit('words', e.target.value)}
-          className={`${INPUT} mt-1 py-2`}
-        />
-      </label>
-      {original('words')}
-      <div className="mt-3 grid grid-cols-2 gap-3">
+      {/* Read here; changed only beside the piece (InputsColumn), where every value is checked and listed. */}
+      <dl className="grid grid-cols-2 gap-3">
+        <div className="col-span-2">
+          <dt className="text-sm text-muted-foreground">Your words</dt>
+          <dd className="mt-1 whitespace-pre-wrap break-words text-base">{value('words') || wordsEmpty}</dd>
+          {original('words')}
+        </div>
         {FIELDS.map(({ key, label }) => (
           <div key={key}>
-            <label className="block text-sm text-muted-foreground">
-              {label}
-              <input
-                aria-label={label}
-                placeholder="Not given"
-                value={value(key)}
-                onChange={(e) => props.onEdit(key, e.target.value)}
-                className={`${INPUT} mt-1 h-11`}
-              />
-            </label>
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="mt-1 break-words text-base">{value(key) || 'Not given'}</dd>
             {original(key)}
           </div>
         ))}
-      </div>
+      </dl>
+      <p className="mt-2 text-xs text-muted-foreground">To change a line, tap it beside your piece.</p>
       <p className="mt-3 text-sm">
         <span className="text-muted-foreground">Estimated weight of this version: </span>
         {facts.weightMade || 'Not given'}

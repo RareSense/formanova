@@ -23,7 +23,9 @@ import { ChangesSheet, SendSheet } from './ChangeSheets';
 import { SendConfirm, type FixSend } from './SendConfirm';
 import { FixStage, type FixStageHandle, type Still } from './FixStage';
 import { FixChat } from './FixChat';
-import { InspectStrip } from './InspectStrip';
+import { InputsColumn } from './InputsColumn';
+import { metalLookFor } from './metal-look';
+import { FIELD_LABEL, applyEdit, editLine, removeChange, type EditField } from '@/lib/fix-my-cad/request-edit';
 import { RUBY_DESK_FRAME } from '@/components/sales/RubyCallParts';
 import { INTRO_MAX_MS, introDone, mergeThreads, type ChatMessage } from '@/lib/fix-my-cad/chat';
 import { MarkSurface, type SurfaceTool } from './MarkSurface';
@@ -82,6 +84,8 @@ export function FixScreen(props: FixScreenProps) {
   const [ready, setReady] = useState(false);
   /** The view the screen holds once the piece has stopped turning; null while it turns. */
   const [still, setStill] = useState<Still | null>(null);
+  /** A metal picked in the line editor and not saved yet: the piece shows it. */
+  const [pickedMetal, setPickedMetal] = useState<string | null>(null);
   /** True only after the improve really started: nothing else may say "sent". */
   const [sent, setSent] = useState(false);
   const stage = useRef<FixStageHandle>(null);
@@ -184,7 +188,18 @@ export function FixScreen(props: FixScreenProps) {
     openPicture,
     turnView: (view) => stage.current?.showView(view) ?? false,
     add: (text) => { void addChange(text); },
+    applyEdit: (field, value) => saveEdit(field, value),
   });
+
+  /** One request line changed (their Save or their Yes on Ruby's card): kept, listed once, told to Ruby. */
+  function saveEdit(field: EditField, value: string) {
+    update((d) => applyEdit(d, field, value, props.facts));
+    const was = props.facts[field];
+    ruby.noteEdit(value === was ? `${FIELD_LABEL[field]} is back to what they first asked` : editLine(field, was, value));
+  }
+  // The piece shows the metal being picked, then Ruby's pending one, then the accepted one; none = as made.
+  const proposed = ruby.proposedEdit?.field === 'metal' ? ruby.proposedEdit.value : null;
+  const metalLook = metalLookFor(pickedMetal ?? proposed ?? draft.edits.metal ?? null);
 
   /** Applies the guide's answer to a button, a typed message or a new mark. */
   const tell = (event: GuideEvent) => {
@@ -280,7 +295,6 @@ export function FixScreen(props: FixScreenProps) {
   });
   useEffect(() => { if (opened && !staged) setStaged(true); }, [opened, staged]);
   const intro = !opened;
-  const words = draft.edits.words ?? props.facts.words;
   const chat = guideSaid.length ? mergeThreads(ruby.messages, guideSaid) : ruby.messages;
 
   // A portal: the screen covers the site header and any page transform.
@@ -300,57 +314,62 @@ export function FixScreen(props: FixScreenProps) {
           ? 'pointer-events-none invisible absolute inset-0 flex flex-col'
           : `${RUBY_DESK_FRAME} relative flex min-h-0 min-w-0 flex-1 animate-fade-in flex-col overflow-hidden lg:h-[min(900px,94dvh)] lg:max-w-[1100px]`}
       >
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <div className="relative min-h-0 flex-1 bg-black">
-            <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} onMotion={onMotion} />
-            {marking && (
-              <MarkSurface
-                key={marking.url}
-                url={marking.url}
-                size={marking.size}
-                fit={marking.source === 'view' ? 'cover' : 'contain'}
-                marks={marks}
-                tool={tool}
-                colour={colour}
-                thick={thick}
-                onAdd={addMark}
-                onErase={eraseMark}
-                onSource={(src) => { source.current = src; }}
-              />
-            )}
+        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="relative min-h-0 flex-1 bg-black">
+              <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} onMotion={onMotion} metalLook={metalLook} />
+              {marking && (
+                <MarkSurface
+                  key={marking.url}
+                  url={marking.url}
+                  size={marking.size}
+                  fit={marking.source === 'view' ? 'cover' : 'contain'}
+                  marks={marks}
+                  tool={tool}
+                  colour={colour}
+                  thick={thick}
+                  onAdd={addMark}
+                  onErase={eraseMark}
+                  onSource={(src) => { source.current = src; }}
+                />
+              )}
+            </div>
+
+            <MarkTools
+              phone={phone}
+              enabled={Boolean(marking || still)}
+              hint={ready ? 'Stop turning to draw' : 'Loading your piece'}
+              drawing={Boolean(marking)}
+              tool={tool}
+              onTool={pickTool}
+              colour={colour}
+              onColour={setColour}
+              thick={thick}
+              onThick={setThick}
+              onUndo={undo}
+              canUndo={history.length > 1}
+              more={more}
+              onMore={setMore}
+              onClose={() => {
+                if (ruby.active) ruby.closeTools();
+                else tell({ type: 'choose', id: 'turn' });
+              }}
+            />
           </div>
 
-          <MarkTools
-            phone={phone}
-            enabled={Boolean(marking || still)}
-            hint={ready ? 'Stop turning to draw' : 'Loading your piece'}
-            drawing={Boolean(marking)}
-            tool={tool}
-            onTool={pickTool}
-            colour={colour}
-            onColour={setColour}
-            thick={thick}
-            onThick={setThick}
-            onUndo={undo}
-            canUndo={history.length > 1}
-            more={more}
-            onMore={setMore}
-            onClose={() => {
-              if (ruby.active) ruby.closeTools();
-              else tell({ type: 'choose', id: 'turn' });
-            }}
+          {/* Their inputs, grouped: a column beside the piece on a desktop, a strip under it on a phone. */}
+          <InputsColumn
+            photos={props.inputs.photos}
+            pictures={draft.pictures}
+            openUrl={marking?.source === 'photo' ? marking.url : null}
+            facts={props.facts}
+            edits={draft.edits}
+            onOpen={(url) => { if (!(marking && marks.length)) openPicture(url); }}
+            onAddFiles={(files) => void addFiles(files)}
+            onSave={saveEdit}
+            onPreviewMetal={setPickedMetal}
           />
         </div>
-
-        <InspectStrip
-          photos={props.inputs.photos}
-          pictures={draft.pictures}
-          openUrl={marking?.source === 'photo' ? marking.url : null}
-          words={words}
-          onOpen={(url) => { if (!(marking && marks.length)) openPicture(url); }}
-          onAddFiles={(files) => void addFiles(files)}
-          onSaveWords={(next) => update((d) => ({ ...d, edits: { ...d.edits, words: next } }))}
-        />
 
       {sheet === 'request' && (
         <RequestSheet
@@ -359,7 +378,6 @@ export function FixScreen(props: FixScreenProps) {
           inputs={props.inputs}
           pictures={draft.pictures}
           touch={touch}
-          onEdit={(field, value) => update((d) => ({ ...d, edits: { ...d.edits, [field]: value } }))}
           onAddFiles={(files) => void addFiles(files)}
           onNote={(id, note) => update((d) => ({ ...d, pictures: d.pictures.map((p) => (p.id === id ? { ...p, note } : p)) }))}
           onRemove={(id) => update((d) => ({ ...d, pictures: d.pictures.filter((p) => p.id !== id) }))}
@@ -380,7 +398,7 @@ export function FixScreen(props: FixScreenProps) {
             setSheet('send');
           }}
           onRemove={(id) => {
-            update((d) => ({ ...d, changes: d.changes.filter((c) => c.id !== id) }));
+            update((d) => removeChange(d, id));
             if (count === 1) close();
           }}
           onClose={close}

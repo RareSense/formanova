@@ -16,6 +16,9 @@ const controls = (over: Partial<FixScreenControls> = {}): FixScreenControls => (
   showReference: vi.fn(() => true),
   showImageUpload: vi.fn(),
   proposeChange: vi.fn(),
+  proposeEdit: vi.fn((field, value) => (value === 'Copper'
+    ? { ok: false as const, error: 'That metal is not on the list.', options: ['14K Yellow Gold'] }
+    : { ok: true as const, value, line: `Metal: 14K Yellow Gold -> ${value}` })),
   openRequest: vi.fn(() => ({ words: 'a ring' })),
   openSend: vi.fn(),
   openChanges: vi.fn(),
@@ -58,6 +61,23 @@ describe('fix tools', () => {
     expect(await createFixTools(marked)('hold_this_view', {})).toMatchObject({ ok: false, error: expect.stringMatching(/not added yet/) });
     const loading = controls({ holdView: vi.fn(() => 'loading' as const) });
     expect(await createFixTools(loading)('hold_this_view', {})).toMatchObject({ ok: false, error: 'The piece is still loading.' });
+  });
+
+  it('proposes a request edit only from the allowed fields and values, and never says it changed', async () => {
+    const screen = controls();
+    const run = createFixTools(screen);
+    const shown = await run('propose_request_edit', { field: 'metal', value: '18K White Gold (nickel)' });
+    expect(shown).toMatchObject({ ok: true, changed: false, added: false, card: 'Metal: 14K Yellow Gold -> 18K White Gold (nickel)' });
+    expect(String(shown.say)).toMatch(/tap Yes or No/);
+    expect(screen.proposeEdit).toHaveBeenCalledWith('metal', '18K White Gold (nickel)');
+    expect(await run('propose_request_edit', { field: 'weight', value: '8' })).toMatchObject({ ok: true });
+    expect(screen.proposeEdit).toHaveBeenLastCalledWith('weightAsked', '8');
+
+    const refused = await run('propose_request_edit', { field: 'metal', value: 'Copper' });
+    expect(refused).toMatchObject({ ok: false, error: 'That metal is not on the list.', options: ['14K Yellow Gold'] });
+    expect(await run('propose_request_edit', { field: 'piece', value: 'necklace' })).toMatchObject({ ok: false });
+    expect(await run('propose_request_edit', { field: 'constructor', value: 'x' })).toMatchObject({ ok: false });
+    expect(screen.proposeEdit).toHaveBeenCalledTimes(3);
   });
 
   it('proposes without adding', async () => {

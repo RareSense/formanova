@@ -5,6 +5,7 @@
  */
 import type { CadRingVersion } from '@/lib/cad-versions-api';
 import type { RequestFacts } from './facts';
+import { METAL_OPTIONS } from './request-edit';
 import type { AddedPicture, FixChange } from './storage';
 
 export type FactSource = 'requested' | 'from_3d_file' | 'calculated' | 'customer_edit';
@@ -28,6 +29,8 @@ export interface FixCallContext {
   images: { label: string; comment: string }[];
   edits: Record<string, string>;
   changes: string[];
+  /** The only metals Ruby may propose (propose_request_edit): the site's metal list. */
+  metal_options: string[];
 }
 
 export interface CallContextInput {
@@ -81,6 +84,7 @@ export function buildCallContext(input: CallContextInput): FixCallContext {
     ],
     edits: Object.fromEntries(Object.entries(input.edits).filter(([, v]) => v?.trim()).map(([k, v]) => [k, v!.slice(0, 300)])),
     changes: input.changes.slice(0, 30).map((c) => c.text.slice(0, 200)),
+    metal_options: [...METAL_OPTIONS],
   };
 }
 
@@ -94,6 +98,6 @@ export function factsText(context: FixCallContext): string {
   values.push(`${context.price_credits.value ?? '140'} credits`);
   if (context.credits_available.value) values.push(`${context.credits_available.value} credits`);
   values.push(...context.images.flatMap((i) => [i.label, i.comment]), ...Object.values(context.edits));
-  values.push(...context.changes.map((text, i) => `change ${i + 1} ${text}`));
+  values.push(...context.changes.map((text, i) => `change ${i + 1} ${text}`), ...context.metal_options);
   return values.join(' | ');
 }

@@ -206,17 +206,14 @@ describe('FixScreen', () => {
     }
   });
 
-  it('shows real values, Not given for the rest, and keeps the original beside an edit', async () => {
+  it('shows real values and Not given in My request, which only reads them; lines change beside the piece', async () => {
     await open();
     await openRequest();
-    expect((screen.getByLabelText('Your words') as HTMLTextAreaElement).value).toBe('a pear ring');
-    expect((screen.getByLabelText('Size') as HTMLInputElement).value).toBe('');
-    expect((screen.getByLabelText('Size') as HTMLInputElement).placeholder).toBe('Not given');
-    fireEvent.change(screen.getByLabelText('Size'), { target: { value: 'US 7' } });
-    fireEvent.change(screen.getByLabelText('Your words'), { target: { value: 'a pear ring, wider' } });
-    expect(screen.getByText('You first wrote: a pear ring')).toBeTruthy();
-    const stored = JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1')!);
-    expect(stored.edits).toEqual({ size: 'US 7', words: 'a pear ring, wider' });
+    const sheet = screen.getByRole('dialog', { name: 'My request' });
+    expect(within(sheet).getByText('a pear ring')).toBeTruthy();
+    expect(within(sheet).getAllByText('Not given').length).toBeGreaterThan(0);
+    expect(within(sheet).queryByRole('textbox')).toBeNull();
+    expect(within(sheet).getByText(/tap it beside your piece/i)).toBeTruthy();
   });
 
   it('adds a pasted picture beside the originals, with a note and Remove', async () => {
@@ -277,14 +274,15 @@ describe('FixScreen', () => {
     expect((screen.getByAltText('The picture you are marking') as HTMLImageElement).dataset.fit).toBe('contain');
   });
 
-  it('saves an edit to their request from under the piece', async () => {
+  it('saves an edit to their words beside the piece, listed once as a change', async () => {
     await open();
     expect(screen.getByText('a pear ring')).toBeTruthy();
-    await press('Edit your request');
-    fireEvent.change(screen.getByLabelText('Edit your request'), { target: { value: 'a pear ring, thicker band' } });
+    await press('Change your words: a pear ring');
+    fireEvent.change(screen.getByLabelText('New words'), { target: { value: 'a pear ring, thicker band' } });
     await press('Save');
     expect(stored().edits.words).toBe('a pear ring, thicker band');
-    expect(screen.getByText('a pear ring, thicker band')).toBeTruthy();
+    expect(stored().changes.map((c: { text: string }) => c.text)).toEqual(['Your words: "a pear ring" -> "a pear ring, thicker band"']);
+    expect(screen.getByRole('button', { name: 'Change your words: a pear ring, thicker band, was a pear ring' })).toBeTruthy();
   });
 
   it('keeps what the user typed to the guide in the chat', async () => {

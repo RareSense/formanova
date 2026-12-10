@@ -14,6 +14,7 @@ import type { RequestFacts } from '@/lib/fix-my-cad/facts';
 import { EXTRA_TOOLS, type FixScreenControls, type FixView } from '@/lib/fix-my-cad/fix-tools';
 import type { GuideChoiceId, GuideLine } from '@/lib/fix-my-cad/guide';
 import { mergeThreads } from '@/lib/fix-my-cad/chat';
+import { editLine, readEdit, type EditField } from '@/lib/fix-my-cad/request-edit';
 import type { FixDraft } from '@/lib/fix-my-cad/storage';
 import { useFixCall, type FixCallOptions } from '@/lib/fix-my-cad/useFixCall';
 import { useFixText, type FixTextOptions } from '@/lib/fix-my-cad/useFixText';
@@ -67,6 +68,14 @@ export interface VoiceScreen {
   openPicture: (url: string) => void;
   turnView: (view: FixView) => boolean;
   add: (text: string) => void;
+  /** The tap handler for an accepted request edit: stores it and its one change. */
+  applyEdit: (field: EditField, value: string) => void;
+}
+
+/** What Ruby's Yes / No card holds: a change in words, or one request line with its checked value. */
+interface Proposal {
+  text: string;
+  edit?: { field: EditField; value: string };
 }
 
 const RENDER_WAIT_MS = 60;
@@ -79,7 +88,7 @@ const NO_CALL: Record<string, string> = {
 const SCRIPTED = 'Ruby cannot answer right now. This is a scripted guide, not Ruby.';
 
 export function useFixVoice(screen: VoiceScreen) {
-  const [proposal, setProposal] = useState<string | null>(null);
+  const [proposal, setProposal] = useState<Proposal | null>(null);
   const now = useRef(screen);
   now.current = screen;
   const pending = useRef(proposal);
@@ -149,8 +158,21 @@ export function useFixVoice(screen: VoiceScreen) {
     showImageUpload: () => now.current.setSheet('request'),
     proposeChange: (text) => {
       now.current.setSheet(null);
-      pending.current = text;
-      setProposal(text);
+      pending.current = { text };
+      setProposal({ text });
+    },
+    proposeEdit: (field, value) => {
+      const s = now.current;
+      const read = readEdit(field, value, s.facts);
+      if (read.ok === false) return read;
+      const shown = s.draft.edits[field] ?? s.facts[field];
+      if (read.value === shown) return { ok: false, error: `It already says ${shown}.` };
+      const line = editLine(field, s.facts[field], read.value);
+      const next = { text: line, edit: { field, value: read.value } };
+      s.setSheet(null);
+      pending.current = next;
+      setProposal(next);
+      return { ...read, line };
     },
     openRequest: () => {
       const s = now.current;
@@ -269,7 +291,9 @@ export function useFixVoice(screen: VoiceScreen) {
     before.current = { changes: counts.changes, pictures: counts.pictures, marks: counts.marks };
     // After a send the draft is cleared on purpose: that is not the user removing changes.
     if (!active || now.current.sent) return;
-    if (counts.changes > was.changes) note(`The user tapped Yes. Change ${counts.changes} was added.`);
+    // A request edit tells Ruby itself (noteEdit), with what changed.
+    const newest = now.current.draft.changes[counts.changes - 1];
+    if (counts.changes > was.changes && !newest?.field) note(`The user tapped Yes. Change ${counts.changes} was added.`);
     if (counts.changes < was.changes) note(`The user removed a change. ${counts.changes} remain.`);
     if (counts.pictures > was.pictures) note(`The user added photo ${counts.pictures}. You cannot see it.`);
     if (counts.marks && !was.marks) note('The user drew a mark. You cannot see it; ask what is wrong there.');
@@ -284,7 +308,10 @@ export function useFixVoice(screen: VoiceScreen) {
 
   // Like the sales call: only her words on screen. The one card is her Yes / No.
   const line: GuideLine = proposal
-    ? { say: `Add this change: "${proposal}"?`, choices: [{ id: 'yes', label: 'Yes, add it' }, { id: 'no', label: 'No' }] }
+    ? {
+      say: proposal.edit ? `${proposal.text}. Add this change?` : `Add this change: "${proposal.text}"?`,
+      choices: [{ id: 'yes', label: 'Yes, add it' }, { id: 'no', label: 'No' }],
+    }
     : {
       say: live
         ? call.caption || 'Ruby is on the line.'
@@ -305,8 +332,11 @@ export function useFixVoice(screen: VoiceScreen) {
   const choose = (id: GuideChoiceId) => {
     call.clearWarning();
     text.clearWarning();
-    if (id === 'yes' && proposal) {
-      now.current.add(proposal);
+    if (id === 'yes' && proposal?.edit) {
+      now.current.applyEdit(proposal.edit.field, proposal.edit.value);
+      setProposal(null);
+    } else if (id === 'yes' && proposal) {
+      now.current.add(proposal.text);
       setProposal(null);
       now.current.showLive();
     } else if (id === 'no') {
@@ -333,8 +363,13 @@ export function useFixVoice(screen: VoiceScreen) {
   /** The id of the conversation so far (call or typed), for the team's request. */
   const sessionId = () => callSoFar('page_closed')?.sessionId || chatSoFar('page_closed')?.sessionId || undefined;
 
+  /** A request line the user changed (their Save or their Yes), told to Ruby as it now stands. */
+  const noteEdit = (text: string) => { if (active) note(`The user changed their request. ${text}. Nothing was sent.`); };
+
   return {
-    active, line, messages, tail, choose, closeTools, say, subtitle, sessionId,
+    active, line, messages, tail, choose, closeTools, say, subtitle, sessionId, noteEdit,
+    /** The request edit on Ruby's card, waiting for a tap (the piece previews a metal one). */
+    proposedEdit: proposal?.edit ?? null,
     /** A tap, a key or a stroke on the screen: Ruby's quiet count starts over. */
     activity: call.activity,
     title: active ? 'Ruby' : noCall ? 'Scripted guide' : undefined,

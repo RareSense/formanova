@@ -5,6 +5,7 @@
  * really is after rendering.
  */
 import type { ToolOutput, ToolRunner } from '@/lib/ruby-call/delegation';
+import { RUBY_FIELD, type EditField, type EditReading } from './request-edit';
 
 export const VIEWS = ['front', 'side', 'top', 'back'] as const;
 export type FixView = (typeof VIEWS)[number];
@@ -38,6 +39,8 @@ export interface FixScreenControls {
   showReference(label: string): boolean;
   showImageUpload(): void;
   proposeChange(text: string): void;
+  /** Shows a Yes / No card changing one request line. Refused (nothing shown) for a value not allowed. */
+  proposeEdit(field: EditField, value: string): EditReading & { line?: string };
   openRequest(): Record<string, string>;
   openSend(): void;
   /** Shows the list of changes the user added. It removes nothing. */
@@ -94,6 +97,14 @@ export function createFixTools(screen: FixScreenControls): ToolRunner {
         if (!text) return refused('There is no change to show.');
         screen.proposeChange(text);
         return result(true, { added: false, say: 'Ask them to tap Yes or No.' });
+      }
+      case 'propose_request_edit': {
+        const key = String(args.field ?? '');
+        const field = Object.prototype.hasOwnProperty.call(RUBY_FIELD, key) ? RUBY_FIELD[key] : undefined;
+        if (!field) return refused('Only metal, size, weight or words.');
+        const shown = screen.proposeEdit(field, String(args.value ?? '').slice(0, 1600));
+        if (shown.ok === false) return result(false, { error: shown.error, ...(shown.options ? { options: [...shown.options] } : {}) });
+        return result(true, { card: shown.line, changed: false, added: false, say: 'Nothing is changed yet. Ask them to tap Yes or No.' });
       }
       case 'open_my_request': {
         const request = screen.openRequest();

@@ -52,7 +52,7 @@ const context = () => buildCallContext({
 const controls = {
   read: () => ({ tools_visible: [], tools_enabled: true, view_held: false, changes_count: 0, open_sheet: null, awaiting_tap: false, sent: false }),
   showView: () => true, showDrawingTools: () => true, holdView: () => 'held' as const, showExtraTool: () => true, showReference: () => true,
-  showImageUpload: () => {}, proposeChange: () => {}, openRequest: () => ({}), openSend: () => {}, openChanges: () => {}, rendered: async () => {},
+  showImageUpload: () => {}, proposeChange: () => {}, proposeEdit: () => ({ ok: false as const, error: 'x' }), openRequest: () => ({}), openSend: () => {}, openChanges: () => {}, rendered: async () => {},
 };
 
 const open = async (onRecord: (s: FixSession) => void) => {

@@ -1,0 +1,187 @@
+/**
+ * Their original inputs, grouped (owner 2026-12-10: "no card ... group then stack
+ * on one side"). On a desktop a slim column beside the piece: their pictures
+ * stacked, the upload tile, then one short line each for piece, metal, size,
+ * weight asked and their words. On a phone or tablet the same group is one strip
+ * under the piece that swipes sideways.
+ *
+ * A tap on a picture opens it big in place of the piece, ready to draw on. A tap
+ * on a line edits it in place (RequestLineEditor); a saved edit shows
+ * "was -> now". A line with nothing given is not shown (size, words), so the
+ * column never says "unknown". The piece type is shown only: Send carries none.
+ */
+import { useEffect, useRef, useState } from 'react';
+import { Check, Diamond, Pencil } from 'lucide-react';
+import { useAuthenticatedImageState } from '@/hooks/useAuthenticatedImage';
+import type { RequestFacts } from '@/lib/fix-my-cad/facts';
+import { FIELD_LABEL, type EditField } from '@/lib/fix-my-cad/request-edit';
+import type { AddedPicture } from '@/lib/fix-my-cad/storage';
+import { RequestLineEditor } from './RequestLineEditor';
+
+export interface InputsColumnProps {
+  photos: string[];
+  pictures: AddedPicture[];
+  /** The picture open in place of the piece, if any. */
+  openUrl: string | null;
+  facts: RequestFacts;
+  edits: Partial<RequestFacts>;
+  onOpen: (url: string) => void;
+  onAddFiles: (files: File[]) => void;
+  /** A checked value for one line (request-edit.ts readEdit). */
+  onSave: (field: EditField, value: string) => void;
+  /** A metal picked in the editor and not saved yet; null when the editor closes. */
+  onPreviewMetal: (metal: string | null) => void;
+}
+
+const SAVED_MS = 2000;
+const LABEL = 'block font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground';
+/** Phone: a fixed-size card in the strip. Desktop: a full-width row of the column. */
+const ITEM = 'shrink-0 border border-border bg-card lg:w-full lg:border-0 lg:border-b lg:bg-transparent';
+const TILE = 'h-16 w-16 shrink-0 overflow-hidden border-2 lg:h-auto lg:w-full lg:aspect-[4/3]';
+
+function Thumb({ url, label, open, onOpen }: { url: string; label: string; open: boolean; onOpen: () => void }) {
+  const { src, failed } = useAuthenticatedImageState(url);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={open}
+      onClick={onOpen}
+      className={`${TILE} block bg-black ${open ? 'border-primary' : 'border-border'}`}
+    >
+      {failed
+        ? <span className="flex h-full w-full items-center justify-center text-[10px] text-white">Not loaded</span>
+        : <img src={src ?? undefined} alt="" className="h-full w-full object-cover" />}
+    </button>
+  );
+}
+
+const EDITABLE: EditField[] = ['metal', 'size', 'weightAsked', 'words'];
+
+export function InputsColumn(props: InputsColumnProps) {
+  const { facts, edits } = props;
+  const file = useRef<HTMLInputElement>(null);
+  const [editing, setEditing] = useState<EditField | null>(null);
+  const [saved, setSaved] = useState<EditField | null>(null);
+  const open = useRef<HTMLLIElement>(null);
+
+  // On a phone the editor is wider than a card: bring all of it into the strip.
+  useEffect(() => {
+    if (editing) open.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [editing]);
+
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(null), SAVED_MS);
+    return () => clearTimeout(timer);
+  }, [saved]);
+
+  const close = () => {
+    if (editing === 'metal') props.onPreviewMetal(null);
+    setEditing(null);
+  };
+  const save = (field: EditField, value: string) => {
+    props.onSave(field, value);
+    if (field === 'metal') props.onPreviewMetal(null);
+    setEditing(null);
+    setSaved(field);
+  };
+
+  // Metal and weight can be set even when none was asked for; size and words only change what is there.
+  const shown = EDITABLE.filter((field) => (edits[field] ?? facts[field]) || field === 'metal' || field === 'weightAsked');
+
+  return (
+    <aside
+      aria-label="What you gave us"
+      data-testid="inputs-column"
+      className="flex shrink-0 items-stretch gap-2 overflow-x-auto overscroll-x-contain border-t border-border bg-background p-2 lg:w-60 lg:flex-col lg:gap-3 lg:overflow-y-auto lg:overflow-x-hidden lg:border-l lg:border-t-0 lg:p-3"
+    >
+      <div role="list" aria-label="Your pictures" className="flex shrink-0 gap-2 lg:flex-col">
+        {props.photos.map((url, i) => (
+          <div role="listitem" key={url} className="shrink-0">
+            <Thumb url={url} label={`Open your photo ${i + 1}`} open={props.openUrl === url} onOpen={() => props.onOpen(url)} />
+          </div>
+        ))}
+        {props.pictures.map((p, i) => (
+          <div role="listitem" key={p.id} className="shrink-0">
+            <Thumb url={p.src} label={`Open added picture ${i + 1}`} open={props.openUrl === p.src} onOpen={() => props.onOpen(p.src)} />
+          </div>
+        ))}
+      </div>
+      <button
+        type="button"
+        aria-label="Upload a picture"
+        title="Upload a picture"
+        onClick={() => file.current?.click()}
+        className="flex h-16 w-16 shrink-0 items-center justify-center border-2 border-dashed border-border bg-card lg:w-full"
+      >
+        <Diamond className="h-9 w-9 text-primary" />
+      </button>
+      <input
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+        ref={file}
+        onChange={(e) => { props.onAddFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }}
+      />
+
+      <ul aria-label="Your request" className="flex shrink-0 gap-2 lg:flex-col lg:gap-0">
+        {facts.pieceType && (
+          <li className={`${ITEM} flex h-16 w-28 flex-col justify-center px-3 lg:h-auto lg:px-1 lg:py-2`}>
+            <span className={LABEL}>Piece</span>
+            <span className="truncate text-sm">{facts.pieceType}</span>
+          </li>
+        )}
+        {shown.map((field) => {
+          const label = FIELD_LABEL[field];
+          const original = facts[field];
+          const now = edits[field] ?? original;
+          const changed = edits[field] !== undefined && edits[field] !== original;
+          if (editing === field) {
+            return (
+              <li key={field} ref={open} className={`${ITEM} w-[min(20rem,calc(100vw-2rem))] p-3 lg:px-0`}>
+                <RequestLineEditor
+                  field={field}
+                  current={now}
+                  facts={facts}
+                  onSave={(value) => save(field, value)}
+                  onCancel={close}
+                  onPreview={props.onPreviewMetal}
+                />
+              </li>
+            );
+          }
+          const name = `Change ${label.toLowerCase()}: ${now || 'add'}${changed && original ? `, was ${original}` : ''}`;
+          return (
+            <li key={field} className={`${ITEM} ${field === 'words' || changed ? 'w-60' : 'w-40'} lg:w-full`}>
+              <button
+                type="button"
+                aria-label={name}
+                title={`Change ${label.toLowerCase()}`}
+                onClick={() => { if (editing === 'metal') props.onPreviewMetal(null); setEditing(field); }}
+                className="flex h-16 w-full min-w-0 items-center gap-2 px-3 text-left hover:bg-accent lg:h-auto lg:min-h-11 lg:px-1 lg:py-2"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className={LABEL}>{label}</span>
+                  {/* An edited line: what they first asked, struck through, above what it is now. */}
+                  {changed && original && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      <s>{original}</s><span aria-hidden="true"> →</span>
+                    </span>
+                  )}
+                  <span className={`block text-sm ${field === 'words' ? 'line-clamp-2 break-words lg:line-clamp-3' : 'truncate'}`}>
+                    {now ? <span className={changed ? 'font-medium' : undefined}>{now}</span> : <span className="text-muted-foreground">Add</span>}
+                  </span>
+                </span>
+                {saved === field
+                  ? <span role="status" className="flex shrink-0 items-center gap-1 text-xs text-primary"><Check className="h-4 w-4" aria-hidden="true" /> Saved!</span>
+                  : <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </aside>
+  );
+}

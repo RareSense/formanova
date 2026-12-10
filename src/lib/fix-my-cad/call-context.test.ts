@@ -51,6 +51,13 @@ describe('call context', () => {
     expect(factsText(buildCallContext({ ...input, priceCredits: 150 }))).toContain('150 credits');
   });
 
+  it('lists the site metals as the only ones Ruby may offer, and lets the guard hear them', () => {
+    const context = buildCallContext(input);
+    expect(context.metal_options).toContain('18K White Gold (nickel)');
+    expect(context.metal_options).not.toContain('Copper');
+    expect(factsText(context)).toContain('18K White Gold (nickel)');
+  });
+
   it('picks a call language from the browser', () => {
     expect(callLanguage('fr-FR')).toBe('fr');
     expect(callLanguage('zh-TW')).toBe('zh-tw');

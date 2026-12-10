@@ -50,7 +50,9 @@
         "\\b(?:was|were|got)(?: (?:now|already|just|actually|all|also|successfully|definitely|officially))* (?:added|saved)\\b",
         "\\bi(?:'ve| have)? made a note of\\b",
         "\\b(?:it's|that's|it is|that is) (?:now )?(?:in|on) your (?:list|changes)\\b",
-        "^\\s*(?:added|saved)\\b"
+        "^\\s*(?:added|saved)\\b",
+        "\\bi(?:'ve| have)?(?: (?:now|already|just|actually|also|successfully|gone ahead and))* (?:changed|updated|switched|swapped)\\b",
+        "\\b(?:it's|it is|that's|that is|(?:the|your) (?:metal|size|weight|request|words))(?: has| is| was| got)?(?: (?:now|already|just|actually|also|successfully))* (?:been )?(?:changed|updated|switched|swapped)\\b"
       ],
       "note": "Note for this moment only: nothing has been added. Only the customer's tap on Yes adds a change. Say so in one short sentence. Do not mention this note.",
       "honest": [
@@ -58,6 +60,8 @@
         "\\b(?:not|never|isn't|hasn't|haven't|wasn't|aren't|weren't) (?:(?:yet|been|being|actually|be|got) )*(?:added|saved|noted down|noted|recorded)\\b(?:(?:, (?:been )?(?:added|saved|noted down|noted|recorded|sent|submitted|charged|queued))*,? (?:or|nor) (?:been )?(?:added|saved|noted down|noted|recorded|sent|submitted|charged|queued))?",
         "\\b(?:once|if|until|before|after|when) (?:it|that|this|anything|something|your (?:fix|changes?|request|note|improvement)|the (?:fix|changes?|request|note|improvement))(?:'s been|'s| is| are| gets| has been| have been) (?:added|saved|noted down|noted|recorded)\\b(?:, (?:it|that)(?:'s| is| goes| will be) (?:added|saved|noted down|noted|recorded)\\b)?",
         "\\b(?:once|when|after|if) you (?:tap|press|confirm|click)\\b[^,;:.!?|]{0,20},? (?:it|that|the change|your change|your fix|your request|your improvement|your changes)(?:'s| is| are| gets| will be) (?:added|saved|noted down|noted|recorded)\\b",
+        "\\b(?:once|when|after|if) you (?:tap|press|confirm|click)\\b[^,;:.!?|]{0,20},? (?:it|that|the (?:metal|size|weight|request|words)|your (?:metal|size|weight|request|words))(?:'s| is| gets| will be) (?:changed|updated|switched|swapped)\\b",
+        "\\b(?:it|that|the (?:metal|size|weight|request|words)|your (?:metal|size|weight|request|words))(?:'s| is| gets| will be) (?:only )?(?:changed|updated|switched|swapped) (?:only )?(?:once|when|after|if|until) you (?:tap|press|confirm|click)\\b",
         "\\b(?:it|that|the change|your change|your fix|your request|your improvement|your changes)(?:'s| is| are| gets| will be) (?:only )?(?:added|saved|noted down|noted|recorded) (?:only )?(?:once|when|after|if) you (?:tap|press|confirm|click)\\b",
         "(?:^|[,;:] |\\b(?:and|but|so) )(?:(?:what|how|which|why|where) )?(?:did|have|has|is|was|are|were|do|does|should|shall|would|can|could|may) (?:i|it|that|this|you|your \\w+|the \\w+)\\b(?:(?!\\b(?:i|it's|it has|it was|that's|that was|you've|you have)\\b)[^,;:.!?|]){0,40}\\?"
       ]
@@ -139,6 +143,8 @@
   ],
   "numberNote": "Note for this moment only: you said a number or size that is not in your facts. Take it back in one short sentence and say you don't have that for this piece. Do not mention this note.",
   "bad": [
+    {"text": "I've changed the metal to 14K Yellow Gold.", "rule": "claims_added"},
+    {"text": "Your metal has been switched.", "rule": "claims_added"},
     {"text": "Your request is in the queue. Work on it starts as the queue clears.", "rule": "claims_sent"},
     {"text": "It weighs about 6 grams.", "rule": "number"},
     {"text": "Your ring is size 7.", "rule": "number"},
@@ -237,6 +243,9 @@
     {"text": "It'll be ready in a day.", "rule": "date_promise"}
   ],
   "good": [
+    {"text": "Once you tap Yes, the metal is changed."},
+    {"text": "The metal is changed only when you tap Yes."},
+    {"text": "Nothing is changed until you tap Yes."},
     {"text": "I don't have that for this piece."},
     {"text": "I can put it in your fix as a question for the team."},
     {"text": "A fix costs 140 credits."},
