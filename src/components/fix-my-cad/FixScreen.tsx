@@ -66,7 +66,7 @@ const SENT_LINE = { say: 'Submitted to improve your CAD.', choices: [] as { id: 
 const LANGUAGES = bundledLanguages.map((l) => ({ code: l.code, name: l.name }));
 /** Her last line asks about the 3D view: the screen offers a Yes button too. */
 const ASKS_VIEW = /\b3\s?-?d\b[^?]*\?/i;
-const TYPED_ONLY = 'Typed guide, no call.';
+const TYPED_ONLY = 'No call';
 /** Only a problem with saving is worth a line under the call; "saved" lives in My changes. */
 const SAVE_PROBLEM = /^Not saved/;
 
@@ -173,7 +173,7 @@ export function FixScreen(props: FixScreenProps) {
   /** The 3D side (piece, tools, their inputs). Closed at first: Ruby asks; without a call it is open. */
   const [viewOpen, setViewOpen] = useState(!props.voice);
   const [captionsOn, setCaptionsOn] = useState(true);
-  const { languages, language, setLanguage } = useCallLanguages(true, LANGUAGES);
+  const { languages, language, setLanguage } = useCallLanguages(Boolean(props.voice), LANGUAGES);
   /** A marked picture shown big, and the last one deleted (for Undo). */
   const [big, setBig] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<{ change: FixChange; index: number; n: number } | null>(null);

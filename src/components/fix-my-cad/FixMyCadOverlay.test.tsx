@@ -1,4 +1,4 @@
-/** The Improve My CAD route: gated, and fed only with what the version really has. */
+/** The Revise My CAD overlay: fed only with what the version really has; closing leaves the CAD page as it was. */
 import { render, screen, waitFor } from '@testing-library/react';
 import { act } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchCadRings } from '@/lib/cad-versions-api';
 import { listMyWorkflows } from '@/lib/generation-history-api';
-import FixMyCAD from './FixMyCAD';
+import { FixMyCadOverlay } from './FixMyCadOverlay';
 import { returnAddress, submittedRunAddress } from '@/lib/fix-my-cad/return-address';
 
 const seen = vi.fn();
@@ -44,26 +44,22 @@ function Workspace() {
   return <div>workspace<span data-testid="at">{`${pathname}${search}`}</span></div>;
 }
 
-const open = (from?: string) => render(
-  <MemoryRouter initialEntries={[from ? { pathname: '/image-to-cad/fix/a2', state: { from } } : '/image-to-cad/fix/a2']}>
+const closed = vi.fn();
+function Page({ from, mode }: { from: string; mode: 'call' | 'nocall' }) {
+  return <><Workspace /><FixMyCadOverlay assetId="a2" userId="u1" from={from} mode={mode} onClose={closed} /></>;
+}
+const open = (from = '/image-to-cad?workflow_id=w2', mode: 'call' | 'nocall' = 'call') => render(
+  <MemoryRouter initialEntries={[from]}>
     <Routes>
-      <Route path="/image-to-cad/fix/:assetId" element={<FixMyCAD />} />
-      <Route path="/image-to-cad" element={<Workspace />} />
-      <Route path="/text-to-cad" element={<Workspace />} />
+      <Route path="/image-to-cad" element={<Page from={from} mode={mode} />} />
+      <Route path="/text-to-cad" element={<Page from={from} mode={mode} />} />
     </Routes>
   </MemoryRouter>,
 );
 
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
-describe('FixMyCAD route', () => {
-  it('sends people off the allow list back to the workspace without loading anything', () => {
-    vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', '');
-    open();
-    expect(screen.getByText('workspace')).toBeTruthy();
-    expect(fetchCadRings).not.toHaveBeenCalled();
-  });
-
+describe('FixMyCadOverlay', () => {
   it('opens the asked version with the original words and photos of the first run', async () => {
     vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'Owner@example.com');
     vi.mocked(fetchCadRings).mockResolvedValue([ring] as never);
@@ -135,6 +131,23 @@ describe('FixMyCAD route', () => {
     })));
   });
 
+  // Owner 2026-12-10: no call means no Ruby and no AI, on the same screen.
+  it('in No call mode hands the screen no call at all', async () => {
+    vi.mocked(fetchCadRings).mockResolvedValue([ring] as never);
+    vi.mocked(listMyWorkflows).mockResolvedValue([]);
+    open(undefined, 'nocall');
+    await waitFor(() => expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({ glbUrl: '/two.glb', voice: undefined })));
+  });
+
+  it('a version it cannot open says so over the page, and Go back only closes it', async () => {
+    vi.mocked(fetchCadRings).mockResolvedValue([]);
+    open();
+    const back = await screen.findByRole('button', { name: 'Go back' });
+    act(() => { back.click(); });
+    expect(closed).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('at').textContent).toBe('/image-to-cad?workflow_id=w2');
+  });
+
   it('goes back to the exact CAD page address it came from', () => {
     expect(returnAddress('/image-to-cad?workflow_id=w9&tab=2', 'w2')).toBe('/image-to-cad?workflow_id=w9&tab=2');
     expect(returnAddress('/image-to-cad', 'w2')).toBe('/image-to-cad?workflow_id=w2');
@@ -200,6 +213,7 @@ describe('FixMyCAD route', () => {
       act(() => { (lastSend()!.onStarted as (s: unknown) => void)({ workflow_id: 'wf_9', supervised: true }); });
       act(() => { (seen.mock.calls.at(-1)![0].onClose as () => void)(); });
       expect(screen.getByTestId('at').textContent).toBe('/image-to-cad?workflow_id=wf_9');
+      expect(closed).toHaveBeenCalledOnce();
     });
 
     it('a submit from Text to CAD is tracked for that page and closes back to it', async () => {
@@ -215,10 +229,12 @@ describe('FixMyCAD route', () => {
       expect(screen.getByTestId('at').textContent).toBe('/text-to-cad?workflow_id=wf_9');
     });
 
-    it('closing without a submit goes back to the same design as before', async () => {
+    // Owner 2026-12-10: closing without a submit only removes the overlay; the page does not move or reload.
+    it('closing without a submit only closes the overlay, the address stays as it was', async () => {
       vi.stubEnv('VITE_FIX_MY_CAD_SEND', 'true');
       await load();
       act(() => { (seen.mock.calls.at(-1)![0].onClose as () => void)(); });
+      expect(closed).toHaveBeenCalledOnce();
       expect(screen.getByTestId('at').textContent).toBe('/image-to-cad?workflow_id=w2');
     });
   });

@@ -239,7 +239,7 @@ export default function ImageToCAD() {
    *  so an unedited model never offers an export identical to the plain GLB. */
   const hasEdits = editor.undoStack.length > 0;
 
-  const onFixMyCad = useFixMyCadEntry(user?.email, workflow.selectedVersionId);
+  const fixMyCad = useFixMyCadEntry(user?.email, user?.id, workflow.selectedVersionId);
   const fixMyCadDraft = useFixMyCadDraft(user?.id, workflow.selectedVersionId, user?.email);
 
   // Same visibility rule the download carried in the toolbar before the move:
@@ -261,7 +261,7 @@ export default function ImageToCAD() {
       improveDisabled={!workflow.canImproveLatestVersion}
       improveExhausted={workflow.improveExhausted}
       improveRetired={workflow.improveRetired}
-      onFixMyCad={onFixMyCad}
+      onFixMyCad={fixMyCad.press}
       fixMyCadDraft={fixMyCadDraft}
     />
   );
@@ -332,6 +332,7 @@ export default function ImageToCAD() {
           onDimensions={setPrompt}
           metalStep={metalStep}
         />
+        {fixMyCad.element}
       </div>
     );
   }
@@ -339,6 +340,7 @@ export default function ImageToCAD() {
   // ── Phase 2: Full workspace with resizable panels ──
   return (
     <>
+      {fixMyCad.element}
       <Helmet>
         <title>CAD from Image | FormaNova</title>
         <meta name="description" content="Upload a sketch or reference image and convert it into a 3D CAD model with AI-powered accuracy. Works for rings, necklaces, bracelets, earrings and more." />
