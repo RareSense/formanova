@@ -14,12 +14,14 @@ import { hasLocalDraft } from '@/lib/fix-my-cad/storage';
 
 const FixMyCadOverlay = lazy(() => import('@/components/fix-my-cad/FixMyCadOverlay'));
 
-interface Open { assetId: string; mode: ReviseMode; from: string }
+interface Open { assetId: string; mode: Exclude<ReviseMode, 'direct'>; from: string }
 
 export function useFixMyCadEntry(
   email: string | undefined | null,
   userId: string | undefined | null,
   assetId: string | null | undefined,
+  /** The old Improve press, for the popup's "Submit directly" (owner 2026-12-10). */
+  direct?: () => void,
 ) {
   const location = useLocation();
   const enabled = isFixMyCadEnabled(email);
@@ -34,8 +36,10 @@ export function useFixMyCadEntry(
       {choosing && (
         <ReviseChoice
           admin={isAdminEmail(email)}
+          direct={Boolean(direct)}
           onClose={() => setChoosing(null)}
           onPick={(mode) => {
+            if (mode === 'direct') { setChoosing(null); direct?.(); return; }
             setOpen({ assetId: choosing, mode, from: `${location.pathname}${location.search}` });
             setChoosing(null);
           }}

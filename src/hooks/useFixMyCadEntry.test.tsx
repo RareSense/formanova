@@ -20,11 +20,12 @@ const admin = vi.hoisted(() => ({ on: false }));
 vi.mock('@/lib/admin-utils', () => ({ isAdminEmail: () => admin.on }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'owner@example.com' } }) }));
 
+const directHost = vi.hoisted(() => ({ on: false, fn: vi.fn() }));
 const mounts = vi.fn();
 function CadPage() {
   useEffect(() => { mounts(); }, []);
   const { pathname, search } = useLocation();
-  const fix = useFixMyCadEntry('owner@example.com', 'u1', 'a2');
+  const fix = useFixMyCadEntry('owner@example.com', 'u1', 'a2', directHost.on ? directHost.fn : undefined);
   return (
     <div>
       <span data-testid="at">{`${pathname}${search}`}</span>
@@ -43,7 +44,7 @@ const view = (entry: string | { pathname: string; state: unknown } = '/image-to-
   </MemoryRouter>,
 );
 
-afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); admin.on = false; sessionStorage.clear(); });
+afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); admin.on = false; directHost.on = false; sessionStorage.clear(); });
 
 describe('Revise My CAD entry', () => {
   it('leaves the button off for people off the allow list', () => {
@@ -87,6 +88,22 @@ describe('Revise My CAD entry', () => {
     expect(screen.getByText('Talk to AI')).toBeTruthy();
     expect(screen.getByText('Speak and draw on your CAD to explain changes.')).toBeTruthy();
     expect(dialog.textContent).not.toMatch(/draw and write|revise manually/i);
+  });
+
+  it('offers Talk to AI and Submit directly; Submit now runs the old Improve press and opens no screen', () => {
+    vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
+    directHost.on = true;
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
+    const dialog = screen.getByRole('dialog');
+    expect(screen.getByRole('heading', { name: 'How do you want to revise your CAD?' })).toBeTruthy();
+    expect(Array.from(dialog.querySelectorAll('button[data-option]')).map((b) => b.textContent)).toEqual(['Start AI call', 'Submit now']);
+    expect(screen.getByText('Submit directly')).toBeTruthy();
+    expect(screen.getByText('Improve your CAD now, no call.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit now' }));
+    expect(directHost.fn).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(overlay).not.toHaveBeenCalled();
   });
 
   it('never shows the no-call link to someone who is not an admin', () => {
