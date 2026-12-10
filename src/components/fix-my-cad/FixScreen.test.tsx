@@ -18,6 +18,8 @@ vi.mock('@/components/text-to-cad/CADCanvas', () => ({
   }),
 }));
 vi.mock('@/lib/gpu-detect', () => ({ getRefractionSupport: () => ({ safe: false }), recordRefractionCrash: vi.fn() }));
+// Each test mounts the whole screen (viewer, chat, inputs): ~1 s alone, past 5 s on a busy full run. Same budget as InputsColumn.test.
+vi.setConfig({ testTimeout: 15_000 });
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/lib/cad-versions-api', () => ({ startImproveFromVersion: vi.fn() }));
 vi.mock('@/lib/fix-my-cad/pictures', () => ({

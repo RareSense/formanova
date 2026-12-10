@@ -8,7 +8,7 @@ export const formatClock = (s: number) =>
   `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 /** The line being spoken now (Eva's captions): one turn, updated in place. */
-export function currentCaption(turns: CallTurn[]): { turn: CallTurn; index: number } | null {
+export function currentCaption<T extends Pick<CallTurn, 'role' | 'text'>>(turns: T[]): { turn: T; index: number } | null {
   for (let i = turns.length - 1; i >= 0; i--) {
     const text = turns[i].text.trim();
     if (text.length > 1 && !(turns[i].role === 'ruby' && CAPTION_SKIP.test(text))) return { turn: turns[i], index: i };

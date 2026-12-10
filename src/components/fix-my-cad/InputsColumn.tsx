@@ -150,7 +150,7 @@ export function InputsColumn(props: InputsColumnProps) {
           }
           const name = `Change ${label.toLowerCase()}: ${now || 'add'}${changed && original ? `, was ${original}` : ''}`;
           return (
-            <li key={field} className={`${ITEM} ${field === 'words' || field === 'dimensions' || changed ? 'w-52' : 'w-36'} lg:w-full`}>
+            <li key={field} className={`${ITEM} ${field === 'words' || field === 'dimensions' || changed ? 'w-52' : 'w-44'} lg:w-full`}>
               <button
                 type="button"
                 aria-label={name}
@@ -166,7 +166,7 @@ export function InputsColumn(props: InputsColumnProps) {
                       <s>{original}</s><span aria-hidden="true"> →</span>
                     </span>
                   )}
-                  <span className={`block text-sm ${field === 'words' ? 'line-clamp-2 break-words lg:line-clamp-3' : 'truncate'}`}>
+                  <span className={`block text-sm ${field === 'words' || field === 'dimensions' ? 'line-clamp-2 break-words lg:line-clamp-3' : 'truncate'}`}>
                     {now
                       ? <span className={changed ? 'font-medium' : undefined}>{now}</span>
                       : <span className="mt-1 inline-flex border border-primary px-3 py-0.5 text-xs text-primary">Add</span>}

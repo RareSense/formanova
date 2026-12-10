@@ -17,9 +17,9 @@ import {
 } from '@/components/ui/select';
 import type { CallRecorder } from '@/lib/ruby-call/call-recorder';
 import { getLanguages, type CallLanguage } from '@/lib/ruby-call/sales-call-api';
-import { currentCaption, formatClock } from '@/lib/ruby-call/call-view';
+import { formatClock } from '@/lib/ruby-call/call-view';
 import type { CallCallbacks, CallErrorCode, WebRTCCall } from '@/lib/ruby-call/webrtc-call';
-import { RUBY_DESK_FRAME, RUBY_FRAME, RubyCallButtons } from './RubyCallParts';
+import { RUBY_DESK_FRAME, RUBY_FRAME, RubyCallButtons, RubyLiveCaption } from './RubyCallParts';
 import { RubyOrb } from './RubyOrb';
 import { RubyStage } from './RubyPanels';
 import { useRubyCall } from './useRubyCall';
@@ -92,7 +92,6 @@ export function RubyCallDialog({ open, onOpenChange, createCall, createRecorder 
       ? 'Connecting…'
       : formatClock(seconds) +
         (reconnecting ? ' · Reconnecting…' : muted ? ' · Muted' : busy ? ' · Ruby is checking…' : '');
-  const caption = currentCaption(call.turns);
 
   // Ruby looking something up keeps the orb lively, so silence never looks like a drop.
   const orbLevel =
@@ -189,28 +188,7 @@ export function RubyCallDialog({ open, onOpenChange, createCall, createRecorder 
             {inCall && (
               <div className={staged ? 'shrink-0 lg:mt-4 lg:w-full lg:space-y-6' : 'mt-4 w-full space-y-6'}>
                 {captionsOn && (
-                  <div
-                    aria-label="Live captions"
-                    aria-live="polite"
-                    className={`${staged ? 'hidden lg:flex' : 'flex'} h-28 flex-col justify-end overflow-hidden leading-relaxed ${
-                      textLarge ? 'text-lg sm:text-xl' : 'text-sm sm:text-base'
-                    }`}
-                    style={{
-                      maskImage: 'linear-gradient(to bottom, transparent, #000 45%)',
-                      WebkitMaskImage: 'linear-gradient(to bottom, transparent, #000 45%)',
-                    }}
-                  >
-                    {caption && (
-                      <p
-                        key={caption.index}
-                        className={`animate-fade-in break-words ${
-                          caption.turn.role === 'ruby' ? 'text-foreground' : 'text-muted-foreground'
-                        }`}
-                      >
-                        {caption.turn.text.trim()}
-                      </p>
-                    )}
-                  </div>
+                  <RubyLiveCaption turns={call.turns} large={textLarge} className={staged ? 'hidden lg:flex' : 'flex'} />
                 )}
                 <RubyCallButtons
                   staged={staged}

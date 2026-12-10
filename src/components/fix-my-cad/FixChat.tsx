@@ -4,12 +4,14 @@
  * WhatsApp: her words on the left, the user's on the right, a type box at the
  * bottom while the voice goes on. At the start it is the sales call card alone,
  * the orb big in the middle; once the piece shows it moves to the side (desktop)
- * or under the piece (phone) and the orb gets small.
+ * or under the piece (phone) and the orb gets small. While the card is alone her
+ * words show as the sales live caption (with its Captions button); once the
+ * piece shows they continue in the thread (owner 2026-12-10).
  */
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowUp, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { RUBY_DESK_FRAME, RUBY_FRAME, RubyCallButtons } from '@/components/sales/RubyCallParts';
+import { RUBY_DESK_FRAME, RUBY_FRAME, RubyCallButtons, RubyLiveCaption } from '@/components/sales/RubyCallParts';
 import { RubyOrb } from '@/components/sales/RubyOrb';
 import type { ChatMessage } from '@/lib/fix-my-cad/chat';
 import type { GuideChoiceId, GuideLine } from '@/lib/fix-my-cad/guide';
@@ -47,7 +49,11 @@ const BUBBLE = 'max-w-[85%] whitespace-pre-wrap break-words px-3 py-2 text-base 
 
 export function FixChat({ intro, label, messages, tail, notice, call, onChoose, onType, onBack }: FixChatProps) {
   const [text, setText] = useState('');
+  const [captionsOn, setCaptionsOn] = useState(true);
   const live = call?.status === 'live';
+  // The opening on a call: the caption instead of the thread (a Yes / No card still shows).
+  const captioned = intro && Boolean(call);
+  const turns = messages.map((m) => ({ role: m.from === 'user' ? ('client' as const) : ('ruby' as const), text: m.text }));
   const seconds = useClock(live);
   const thread = useRef<HTMLDivElement>(null);
 
@@ -78,7 +84,14 @@ export function FixChat({ intro, label, messages, tail, notice, call, onChoose, 
     />
   );
   const buttons = call && (live ? (
-    <RubyCallButtons staged={!intro} live muted={call.muted} onMute={call.toggleMute} onEnd={call.end} />
+    <RubyCallButtons
+      staged={!intro}
+      live
+      muted={call.muted}
+      onMute={call.toggleMute}
+      onEnd={call.end}
+      captions={intro ? { on: captionsOn, toggle: () => setCaptionsOn((on) => !on) } : undefined}
+    />
   ) : call.status === 'failed' || call.status === 'ended' ? (
     <Button type="button" aria-label="Call Ruby" title="Call Ruby" className={intro ? 'h-[60px] w-[60px] rounded-none p-0' : 'h-11 w-11 shrink-0 rounded-none p-0'} onClick={() => void call.start()}>
       <Phone className="h-5 w-5" />
@@ -110,6 +123,7 @@ export function FixChat({ intro, label, messages, tail, notice, call, onChoose, 
           </Button>
           {orb}
           <p role="status" className="font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">{status}</p>
+          {captioned && captionsOn && <RubyLiveCaption turns={turns} className="flex w-full text-center" />}
           {buttons}
         </div>
       ) : (
@@ -131,7 +145,7 @@ export function FixChat({ intro, label, messages, tail, notice, call, onChoose, 
       )}
 
       <div ref={thread} aria-live="polite" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3 py-3">
-        {messages.map((m) => (
+        {!captioned && messages.map((m) => (
           <p
             key={m.id}
             className={cn(BUBBLE, m.from === 'ruby'
@@ -141,7 +155,7 @@ export function FixChat({ intro, label, messages, tail, notice, call, onChoose, 
             {m.text}
           </p>
         ))}
-        {tail && (
+        {tail && (!captioned || tail.choices.length > 0) && (
           <div className="flex max-w-[85%] flex-col gap-2 self-start">
             <p className={cn(BUBBLE, 'max-w-full border border-border bg-muted text-foreground')}>{tail.say}</p>
             {tail.choices.length > 0 && (

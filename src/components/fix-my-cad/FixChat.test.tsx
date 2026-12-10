@@ -51,4 +51,26 @@ describe('the chat with Ruby', () => {
     expect(screen.getByRole('button', { name: 'Mute' })).toBeTruthy();
     expect(screen.getByTestId('orb')).toBeTruthy();
   });
+
+  // Owner 2026-12-10: while only Ruby's card shows, her words appear as the sales live caption; then in the thread.
+  it('shows the sales live caption during the opening, with the Captions button, and the thread after', () => {
+    const call = { status: 'live' as const, muted: false, toggleMute: vi.fn(), end: vi.fn(), start: vi.fn() };
+    const view = render(<FixChat {...base({ call, intro: true })} />);
+    const caption = screen.getByLabelText('Live captions');
+    expect(caption.textContent).toBe('the band is thin');
+    expect(screen.queryByText('On this call we will look at your ring together.')).toBeNull();
+    const toggle = screen.getByRole('button', { name: 'Captions' });
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(toggle);
+    expect(screen.queryByLabelText('Live captions')).toBeNull();
+    view.rerender(<FixChat {...base({ call, intro: false })} />);
+    expect(screen.queryByLabelText('Live captions')).toBeNull();
+    expect(screen.getByText('On this call we will look at your ring together.')).toBeTruthy();
+  });
+
+  it("captions Ruby's line as it is spoken during the opening", () => {
+    const call = { status: 'live' as const, muted: false, toggleMute: vi.fn(), end: vi.fn(), start: vi.fn() };
+    render(<FixChat {...base({ call, intro: true, messages: [{ id: '1', from: 'ruby', text: "Hi, I'm Ruby. What would you like to change?", at: 1 }] })} />);
+    expect(screen.getByLabelText('Live captions').textContent).toBe("Hi, I'm Ruby. What would you like to change?");
+  });
 });

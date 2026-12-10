@@ -1,10 +1,38 @@
 /**
  * The parts of Ruby's call card that the sales call and Improve My CAD share
- * (owner 2026-12-10: Improve opens "that same panel"): the card frame and the
- * mute / captions / end buttons.
+ * (owner 2026-12-10: Improve opens "that same panel"): the card frame, the
+ * live caption and the mute / captions / end buttons.
  */
 import { Captions, Mic, MicOff, PhoneOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { currentCaption } from '@/lib/ruby-call/call-view';
+import type { CallTurn } from '@/lib/ruby-call/webrtc-call';
+
+const FADE = 'linear-gradient(to bottom, transparent, #000 45%)';
+
+/** Eva's live caption: the line being spoken now, faded in at the bottom of a fixed-height box. */
+export function RubyLiveCaption({ turns, large = false, className = 'flex' }: {
+  turns: Pick<CallTurn, 'role' | 'text'>[];
+  large?: boolean;
+  /** Its display, e.g. "hidden lg:flex" beside a panel. */
+  className?: string;
+}) {
+  const caption = currentCaption(turns);
+  return (
+    <div
+      aria-label="Live captions"
+      aria-live="polite"
+      className={`${className} h-28 flex-col justify-end overflow-hidden leading-relaxed ${large ? 'text-lg sm:text-xl' : 'text-sm sm:text-base'}`}
+      style={{ maskImage: FADE, WebkitMaskImage: FADE }}
+    >
+      {caption && (
+        <p key={caption.index} className={`animate-fade-in break-words ${caption.turn.role === 'ruby' ? 'text-foreground' : 'text-muted-foreground'}`}>
+          {caption.turn.text.trim()}
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** FormaNova look: square corners, black border and the same hard gold shadow as the Done For You card (owner, 2026-11-06). */
 export const RUBY_FRAME = 'border-2 border-foreground bg-background shadow-[4px_4px_0_hsl(var(--formanova-hero-accent)/0.6)]';

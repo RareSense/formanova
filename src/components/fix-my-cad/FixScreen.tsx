@@ -333,28 +333,28 @@ export function FixScreen(props: FixScreenProps) {
                   onSource={(src) => { source.current = src; }}
                 />
               )}
+              {/* Over the piece: at the top on a phone, beside it on a desktop. */}
+              <MarkTools
+                phone={phone}
+                enabled={Boolean(marking || still)}
+                hint={ready ? 'Stop to draw' : 'Loading'}
+                drawing={Boolean(marking)}
+                tool={tool}
+                onTool={pickTool}
+                colour={colour}
+                onColour={setColour}
+                thick={thick}
+                onThick={setThick}
+                onUndo={undo}
+                canUndo={history.length > 1}
+                more={more}
+                onMore={setMore}
+                onClose={() => {
+                  if (ruby.active) ruby.closeTools();
+                  else tell({ type: 'choose', id: 'turn' });
+                }}
+              />
             </div>
-
-            <MarkTools
-              phone={phone}
-              enabled={Boolean(marking || still)}
-              hint={ready ? 'Stop to draw' : 'Loading'}
-              drawing={Boolean(marking)}
-              tool={tool}
-              onTool={pickTool}
-              colour={colour}
-              onColour={setColour}
-              thick={thick}
-              onThick={setThick}
-              onUndo={undo}
-              canUndo={history.length > 1}
-              more={more}
-              onMore={setMore}
-              onClose={() => {
-                if (ruby.active) ruby.closeTools();
-                else tell({ type: 'choose', id: 'turn' });
-              }}
-            />
           </div>
 
           {/* Their inputs, grouped: a column beside the piece on a desktop, a strip under it on a phone. */}

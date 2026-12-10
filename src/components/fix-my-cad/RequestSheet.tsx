@@ -89,7 +89,7 @@ export function RequestSheet(props: RequestSheetProps) {
         ))}
       </dl>
       <p className="mt-3 text-sm">
-        <span className="text-muted-foreground">Estimated weight of this version: </span>
+        <span className="text-muted-foreground">Weight made: </span>
         {facts.weightMade || 'Not given'}
       </p>
       {props.onSpecSheet && (

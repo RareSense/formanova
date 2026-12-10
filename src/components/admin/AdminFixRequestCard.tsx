@@ -67,7 +67,7 @@ export function AdminFixRequestCard({ inputPayload }: { inputPayload: unknown })
                 <tbody>
                   {request.edits.map((edit) => (
                     <tr key={edit.field} className="border-t border-border align-top">
-                      <th scope="row" className="py-2 pr-4 font-medium">{edit.field}</th>
+                      <th scope="row" className="py-2 pr-4 font-medium [overflow-wrap:normal]">{edit.field}</th>
                       <td className="py-2 pr-4">{edit.original ?? <span className="text-muted-foreground">Not on record</span>}</td>
                       <td className="py-2">{edit.edited}</td>
                     </tr>
