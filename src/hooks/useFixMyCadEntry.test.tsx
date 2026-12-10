@@ -61,7 +61,8 @@ describe('Revise My CAD entry', () => {
     view();
     fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
     const dialog = screen.getByRole('dialog');
-    expect(screen.getByRole('heading', { name: 'Talk to AI' })).toBeTruthy();
+    // No visible heading (owner 2026-12-10); the title stays for screen readers only.
+    expect(screen.getByRole('heading', { name: 'Talk to AI' }).className).toContain('sr-only');
     expect(screen.getByText('Speak with AI while you mark problems on your CAD.')).toBeTruthy();
     expect(Array.from(dialog.querySelectorAll('button[data-option]')).map((b) => b.textContent)).toEqual(['Start call']);
     expect(screen.getByText('Uses your microphone.')).toBeTruthy();

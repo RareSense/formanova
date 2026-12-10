@@ -35,9 +35,9 @@ export function ReviseChoice({ onPick, onClose }: {
       >
         <RubyOrb level={0.2} className="mx-auto w-44" />
         <DialogTitle asChild>
-          <h2 className="mt-6 font-display text-4xl leading-tight tracking-wide sm:text-5xl">{REVISE_WORDS.title}</h2>
+          <h2 className="sr-only">{REVISE_WORDS.title}</h2>
         </DialogTitle>
-        <p className="mt-3 text-lg text-muted-foreground">{REVISE_WORDS.line}</p>
+        <p className="mt-6 text-xl font-medium leading-snug text-foreground">{REVISE_WORDS.line}</p>
         <Button type="button" size="lg" data-option="call" onClick={() => onPick('call')} className="mt-8 h-14 w-full text-lg">
           <Phone className="mr-2 h-5 w-5" aria-hidden="true" />
           {REVISE_WORDS.button}
