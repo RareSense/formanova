@@ -1,4 +1,4 @@
-/** Setup: what the call is for, the questions in order, language and length. Edits the page's draft only. */
+/** Setup of a survey type: what it is for, its questions in groups, language, length, open or closed. Edits the draft only. */
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { RubyLanguageSelect } from '@/components/sales/RubyCallParts';
 import type { CallLanguage } from '@/lib/ruby-call/sales-call-api';
 import {
-  blankQuestion, MAX_MINUTES, MAX_QUESTIONS, MIN_MINUTES, moveQuestion, type SurveyCampaign, type SurveyQuestion,
+  addQuestion, groupsOf, MAX_MINUTES, MAX_QUESTIONS, MIN_MINUTES, moveQuestion, renumberGroups, type SurveyCampaign, type SurveyQuestion,
 } from '@/lib/ruby-survey/campaign';
 
 export const FIELD = 'space-y-2';
@@ -24,6 +24,8 @@ interface Props {
 export function SetupTab({ draft, languages, onChange }: Props) {
   const set = (patch: Partial<SurveyCampaign>) => onChange({ ...draft, ...patch });
   const setQuestions = (questions: SurveyQuestion[]) => set({ questions });
+  const full = draft.questions.length >= MAX_QUESTIONS;
+  const lastGroup = draft.questions.reduce((m, q) => Math.max(m, q.group || 1), 0);
   const editQuestion = (i: number, patch: Partial<SurveyQuestion>) =>
     setQuestions(draft.questions.map((q, n) => (n === i ? { ...q, ...patch } : q)));
 
@@ -42,41 +44,50 @@ export function SetupTab({ draft, languages, onChange }: Props) {
         />
       </div>
 
-      <div className="space-y-3">
+      <div className="space-y-6">
         <p className={LABEL}>Questions</p>
         {draft.questions.length === 0 && <p className="text-sm text-muted-foreground">None yet.</p>}
-        <ol className="space-y-3">
-          {draft.questions.map((q, i) => (
-            <li key={q.id} className="flex items-start gap-3 border border-border bg-card p-3">
-              <span className="mt-2.5 w-5 shrink-0 text-right font-mono text-xs text-muted-foreground">{i + 1}</span>
-              <div className="min-w-0 flex-1 space-y-3">
-                <Input
-                  aria-label={`Question ${i + 1}`} value={q.text} maxLength={400} placeholder="Ask about a real past event"
-                  onChange={(e) => editQuestion(i, { text: e.target.value })}
-                />
-                <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Switch checked={q.must} onCheckedChange={(must) => editQuestion(i, { must })} aria-label={`Must ask ${i + 1}`} />
-                  {q.must ? 'Must ask' : 'Optional'}
-                </label>
-              </div>
-              <div className="flex shrink-0 gap-1">
-                <Button variant="ghost" size="icon" aria-label="Move up" disabled={i === 0} onClick={() => setQuestions(moveQuestion(draft.questions, i, -1))}>
-                  <ArrowUp className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="icon" aria-label="Move down" disabled={i === draft.questions.length - 1}
-                  onClick={() => setQuestions(moveQuestion(draft.questions, i, 1))}>
-                  <ArrowDown className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="icon" aria-label="Remove" onClick={() => setQuestions(draft.questions.filter((_, n) => n !== i))}>
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <Button variant="outline" className="px-4" disabled={draft.questions.length >= MAX_QUESTIONS}
-          onClick={() => setQuestions([...draft.questions, blankQuestion()])}>
-          <Plus className="mr-2 h-4 w-4" /> Add question
+        {groupsOf(draft.questions).map(({ group, items }, g) => (
+          <section key={`${group}-${g}`} aria-label={`Group ${g + 1}`} className="space-y-3 border-l-2 border-foreground/20 pl-4">
+            <p className="font-mono text-xs uppercase tracking-[0.2em]">Group {g + 1}</p>
+            <ol className="space-y-3">
+              {items.map(({ q, index: i }) => (
+                <li key={q.id} className="flex items-start gap-3 border border-border bg-card p-3">
+                  <span className="mt-2.5 w-5 shrink-0 text-right font-mono text-xs text-muted-foreground">{i + 1}</span>
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <Textarea
+                      aria-label={`Question ${i + 1}`} rows={2} value={q.text} maxLength={400} placeholder="Ask about a real past event"
+                      onChange={(e) => editQuestion(i, { text: e.target.value })}
+                    />
+                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Switch checked={q.must} onCheckedChange={(must) => editQuestion(i, { must })} aria-label={`Must ask ${i + 1}`} />
+                      {q.must ? 'Must ask' : 'Optional'}
+                    </label>
+                  </div>
+                  <div className="flex shrink-0 flex-col gap-1 sm:flex-row">
+                    <Button variant="ghost" size="icon" aria-label="Move up" disabled={moveQuestion(draft.questions, i, -1) === draft.questions}
+                      onClick={() => setQuestions(moveQuestion(draft.questions, i, -1))}>
+                      <ArrowUp className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" aria-label="Move down" disabled={moveQuestion(draft.questions, i, 1) === draft.questions}
+                      onClick={() => setQuestions(moveQuestion(draft.questions, i, 1))}>
+                      <ArrowDown className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" aria-label="Remove"
+                      onClick={() => setQuestions(renumberGroups(draft.questions.filter((_, n) => n !== i)))}>
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <Button variant="ghost" size="sm" className="px-4" disabled={full} onClick={() => setQuestions(addQuestion(draft.questions, group))}>
+              <Plus className="mr-2 h-4 w-4" /> Question
+            </Button>
+          </section>
+        ))}
+        <Button variant="outline" className="px-4" disabled={full} onClick={() => setQuestions(addQuestion(draft.questions, lastGroup + 1))}>
+          <Plus className="mr-2 h-4 w-4" /> {draft.questions.length ? 'New group' : 'Add question'}
         </Button>
       </div>
 
@@ -95,8 +106,8 @@ export function SetupTab({ draft, languages, onChange }: Props) {
       </div>
 
       <label className="flex items-center gap-3 text-sm">
-        <Switch checked={draft.status === 'active'} onCheckedChange={(on) => set({ status: on ? 'active' : 'paused' })} aria-label="Links on" />
-        {draft.status === 'active' ? 'Links on' : 'Paused'}
+        <Switch checked={draft.status === 'active'} onCheckedChange={(on) => set({ status: on ? 'active' : 'paused' })} aria-label="Open" />
+        {draft.status === 'active' ? 'Open' : 'Closed'}
       </label>
     </div>
   );

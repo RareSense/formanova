@@ -34,13 +34,20 @@ describe('/talk/:token', () => {
   });
 
   it('an unknown or paused link says so', async () => {
-    vi.mocked(openSurvey).mockResolvedValue({ found: false, personName: null, language: 'en', maxMinutes: 10 });
+    vi.mocked(openSurvey).mockResolvedValue({ found: false, closed: false, personName: null, language: 'en', maxMinutes: 10 });
     renderAt(TOKEN);
     expect(await screen.findByText('Link not active')).toBeTruthy();
   });
 
+  it('a closed survey gets a polite message', async () => {
+    vi.mocked(openSurvey).mockResolvedValue({ found: false, closed: true, personName: null, language: 'en', maxMinutes: 10 });
+    renderAt(TOKEN);
+    expect(await screen.findByText('This survey is closed')).toBeTruthy();
+    expect(screen.getByText('Thank you for your time.')).toBeTruthy();
+  });
+
   it('an open link starts the call screen with the greeting bits only', async () => {
-    vi.mocked(openSurvey).mockResolvedValue({ found: true, personName: 'Sam', language: 'en', maxMinutes: 8 });
+    vi.mocked(openSurvey).mockResolvedValue({ found: true, closed: false, personName: 'Sam', language: 'en', maxMinutes: 8 });
     renderAt(TOKEN);
     expect(await screen.findByText('call Sam 8 en')).toBeTruthy();
     expect(openSurvey).toHaveBeenCalledWith(TOKEN);

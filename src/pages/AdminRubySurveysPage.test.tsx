@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { listCampaigns, listSurveyCalls, saveCampaign } from '@/lib/ruby-survey-api';
 import { blankCampaign, type SurveyCampaign } from '@/lib/ruby-survey/campaign';
+import { OWNER_EXAMPLES } from '@/lib/ruby-survey/examples';
 import type { SurveyCallRow } from '@/lib/ruby-survey/survey-calls';
 import AdminRubySurveysPage from './AdminRubySurveysPage';
 
@@ -12,8 +13,8 @@ vi.setConfig({ testTimeout: 15_000 });
 vi.mock('@/lib/ruby-survey-api', () => ({ listCampaigns: vi.fn(), listSurveyCalls: vi.fn(), saveCampaign: vi.fn() }));
 
 const campaign = (): SurveyCampaign => ({
-  ...blankCampaign(), id: 'cmp_1', name: 'Jewellers Q4', goal: 'Learn about photos',
-  questions: [{ id: 'q1', text: 'How did you get your last photos?', must: true }],
+  ...blankCampaign(), id: 'cmp_1', name: 'CAD users', goal: 'How people really use their Formanova CAD',
+  questions: OWNER_EXAMPLES[0].questions,
   invites: [{ id: 'inv_1', name: 'Sam Lee', role: 'Owner', context: '', extra_questions: [], avoid: '', token: blankCampaign().link_token, status: 'active' }],
 });
 const call = (over: Partial<SurveyCallRow> = {}): SurveyCallRow => ({
@@ -42,10 +43,10 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 describe('Ruby surveys admin', () => {
-  it('lists campaigns with people and call counts', async () => {
+  it('lists survey types with link and call counts', async () => {
     renderPage();
-    const item = await screen.findByRole('button', { name: /Jewellers Q4/ });
-    await waitFor(() => expect(item.textContent).toContain('1 people · 2 calls'));
+    const item = await screen.findByRole('button', { name: /CAD users/ });
+    await waitFor(() => expect(item.textContent).toContain('1 links · 2 calls'));
   });
 
   it('a new survey saves only once it has a name and a goal', async () => {
@@ -61,9 +62,19 @@ describe('Ruby surveys admin', () => {
     fireEvent.change(screen.getByLabelText('Question 1'), { target: { value: 'When did you last reorder?' } });
     await act(async () => { fireEvent.click(save); });
     const sent = vi.mocked(saveCampaign).mock.calls[0][0];
-    expect(sent).toMatchObject({ name: 'Retailers', goal: 'How they reorder', questions: [{ text: 'When did you last reorder?', must: true }] });
+    expect(sent).toMatchObject({ name: 'Retailers', goal: 'How they reorder', questions: [{ text: 'When did you last reorder?', must: true, group: 1 }] });
     expect(await screen.findByText('Saved')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Retailers/ })).toBeTruthy();
+  });
+
+  it('shows the owner\'s CAD users questions in their four groups, verbatim', async () => {
+    renderPage('/admin/ruby-surveys?c=cmp_1&tab=setup');
+    const groups = await screen.findAllByRole('region', { name: /Group \d/ });
+    expect(groups.map((g) => within(g).getAllByRole('textbox').length)).toEqual([3, 1, 2, 4]);
+    expect((within(groups[3]).getByLabelText('Question 8') as HTMLTextAreaElement).value)
+      .toBe('Did you notice the IMPROVE button? Did you use it? Why, or why not?');
+    fireEvent.click(within(groups[1]).getByRole('button', { name: /Question/ }));
+    expect(within(screen.getAllByRole('region', { name: /Group \d/ })[1]).getAllByRole('textbox')).toHaveLength(2);
   });
 
   it('copy buttons wait for a save', async () => {

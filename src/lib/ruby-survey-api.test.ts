@@ -48,12 +48,13 @@ describe('survey API through the backend', () => {
 
   it('opens a link with only the token', async () => {
     run({ open: { result: { found: true, person_name: 'Sam', language: 'fr', max_minutes: 8 } } });
-    expect(await openSurvey('tok')).toEqual({ found: true, personName: 'Sam', language: 'fr', maxMinutes: 8 });
+    expect(await openSurvey('tok')).toEqual({ found: true, closed: false, personName: 'Sam', language: 'fr', maxMinutes: 8 });
     expect(started()).toEqual({ url: '/api/run/state/survey_open', body: { payload: { token: 'tok' }, return_nodes: ['open'] } });
   });
 
   it('an unknown link reads as not found', () => {
-    expect(parseOpen({ result: { found: false } })).toMatchObject({ found: false, personName: null });
+    expect(parseOpen({ result: { found: false } })).toMatchObject({ found: false, closed: false, personName: null });
+    expect(parseOpen({ result: { found: false, closed: true } })).toMatchObject({ found: false, closed: true });
     expect(() => parseOpen({})).toThrow();
   });
 

@@ -42,6 +42,8 @@ export function parseSavedCampaign(data: unknown): SurveyCampaign {
 
 export interface SurveyOpen {
   found: boolean;
+  /** A real link whose survey or person is closed: the page says so politely. */
+  closed: boolean;
   personName: string | null;
   language: string;
   maxMinutes: number;
@@ -50,10 +52,11 @@ export interface SurveyOpen {
 export function parseOpen(data: unknown): SurveyOpen {
   const node = findWithKey(data, 'found');
   if (!node) fail('survey_open_failed');
-  if (node.found !== true) return { found: false, personName: null, language: 'en', maxMinutes: 10 };
+  if (node.found !== true) return { found: false, closed: node.closed === true, personName: null, language: 'en', maxMinutes: 10 };
   const minutes = Number(node.max_minutes);
   return {
     found: true,
+    closed: false,
     personName: typeof node.person_name === 'string' && node.person_name.trim() ? node.person_name.trim() : null,
     language: typeof node.language === 'string' && node.language ? node.language : 'en',
     maxMinutes: Number.isFinite(minutes) && minutes > 0 ? minutes : 10,

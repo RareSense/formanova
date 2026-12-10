@@ -8,6 +8,8 @@ export interface SurveyQuestion {
   text: string;
   /** Must ask, or optional (asked only if time allows). */
   must: boolean;
+  /** Its group (section), 1, 2, 3 ...; Ruby goes group by group. */
+  group: number;
 }
 
 export interface SurveyInvite {
@@ -61,8 +63,37 @@ export function blankCampaign(): SurveyCampaign {
   };
 }
 
-export function blankQuestion(): SurveyQuestion {
-  return { id: newSurveyId('q'), text: '', must: true };
+export function blankQuestion(group = 1): SurveyQuestion {
+  return { id: newSurveyId('q'), text: '', must: true, group };
+}
+
+/** The questions by group, in order, each with its place in the whole list. */
+export function groupsOf(list: SurveyQuestion[]): { group: number; items: { q: SurveyQuestion; index: number }[] }[] {
+  const out: { group: number; items: { q: SurveyQuestion; index: number }[] }[] = [];
+  list.forEach((q, index) => {
+    const g = q.group || 1;
+    const last = out[out.length - 1];
+    if (last && last.group === g) last.items.push({ q, index });
+    else out.push({ group: g, items: [{ q, index }] });
+  });
+  return out;
+}
+
+/** Groups numbered 1, 2, 3 ... in the order they appear (after a group was emptied or added). */
+export function renumberGroups(list: SurveyQuestion[]): SurveyQuestion[] {
+  const map = new Map<number, number>();
+  return list.map((q) => {
+    if (!map.has(q.group || 1)) map.set(q.group || 1, map.size + 1);
+    return { ...q, group: map.get(q.group || 1) };
+  });
+}
+
+/** A new question at the end of a group (a new group when group is past the last). */
+export function addQuestion(list: SurveyQuestion[], group: number): SurveyQuestion[] {
+  const lastIndex = list.reduce((at, q, i) => (q.group === group ? i : at), -1);
+  const next = [...list];
+  next.splice(lastIndex === -1 ? list.length : lastIndex + 1, 0, blankQuestion(group));
+  return next;
 }
 
 export function blankInvite(): SurveyInvite {
@@ -94,7 +125,7 @@ export function forSave(c: SurveyCampaign): SurveyCampaign {
     ...c,
     name: c.name.trim(),
     goal: c.goal.trim(),
-    questions: c.questions.map((q) => ({ ...q, text: q.text.trim() })),
+    questions: renumberGroups(c.questions.map((q) => ({ ...q, text: q.text.trim() }))),
     invites: c.invites.map((i) => ({
       ...i, name: i.name.trim(), role: i.role.trim(), context: i.context.trim(), avoid: i.avoid.trim(),
       extra_questions: i.extra_questions.map((q) => q.trim()).filter(Boolean),
@@ -102,10 +133,10 @@ export function forSave(c: SurveyCampaign): SurveyCampaign {
   };
 }
 
-/** Moves a question up (-1) or down (+1); out of range leaves the list as it was. */
+/** Moves a question up (-1) or down (+1) inside its group; out of the group leaves the list as it was. */
 export function moveQuestion(list: SurveyQuestion[], index: number, step: -1 | 1): SurveyQuestion[] {
   const to = index + step;
-  if (index < 0 || index >= list.length || to < 0 || to >= list.length) return list;
+  if (index < 0 || index >= list.length || to < 0 || to >= list.length || list[to].group !== list[index].group) return list;
   const next = [...list];
   [next[index], next[to]] = [next[to], next[index]];
   return next;

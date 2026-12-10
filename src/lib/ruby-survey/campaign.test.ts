@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { blankCampaign, blankInvite, blankQuestion, campaignProblems, forSave, isToken, moveQuestion, newToken, talkLink } from './campaign';
+import { addQuestion, blankCampaign, blankInvite, blankQuestion, campaignProblems, forSave, groupsOf, isToken, moveQuestion, newToken, talkLink } from './campaign';
+import { OWNER_EXAMPLES } from './examples';
 
 describe('survey campaign helpers', () => {
   it('makes 43-character base64url tokens from 32 random bytes', () => {
@@ -30,10 +31,24 @@ describe('survey campaign helpers', () => {
     expect(saved.invites[0]).toMatchObject({ name: 'Sam', extra_questions: ['a'], token: inv.token });
   });
 
-  it('moves questions within the list only', () => {
-    const [a, b] = [blankQuestion(), blankQuestion()];
-    expect(moveQuestion([a, b], 1, -1)).toEqual([b, a]);
+  it('moves questions inside their group only', () => {
+    const [a, b, c] = [blankQuestion(1), blankQuestion(1), blankQuestion(2)];
+    expect(moveQuestion([a, b, c], 1, -1)).toEqual([b, a, c]);
     expect(moveQuestion([a, b], 0, -1)).toEqual([a, b]);
+    const list = [a, b, c];
+    expect(moveQuestion(list, 1, 1)).toBe(list);
+  });
+
+  it('groups the owner examples as written and renumbers groups on save', () => {
+    const [cad, photo] = OWNER_EXAMPLES;
+    expect(groupsOf(cad.questions).map((g) => g.items.length)).toEqual([3, 1, 2, 4]);
+    expect(groupsOf(photo.questions).map((g) => g.items.length)).toEqual([9]);
+    expect(cad.questions[7].text).toBe('Did you notice the IMPROVE button? Did you use it? Why, or why not?');
+    const gap = [{ ...blankQuestion(2), text: 'a' }, { ...blankQuestion(5), text: 'b' }];
+    expect(forSave({ ...blankCampaign(), questions: gap }).questions.map((q) => q.group)).toEqual([1, 2]);
+    const added = addQuestion(cad.questions, 2);
+    expect(added[4].group).toBe(2);
+    expect(added[4].text).toBe('');
   });
 
   it('builds the participant link', () => {

@@ -103,7 +103,7 @@ export function CallsTab({ campaign, rows, loading, failed, openCall, onOpenCall
 
   const people: { id: string; label: string }[] = [
     { id: 'all', label: 'All' }, { id: 'general', label: 'General link' },
-    ...campaign.invites.map((i) => ({ id: i.id, label: i.name || 'No name' })),
+    ...campaign.invites.map((i, n) => ({ id: i.id, label: i.name || `Person ${n + 1}` })),
   ];
   const shown = who === 'all' ? mine : callsFor(rows, campaign.id, who);
   return (

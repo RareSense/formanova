@@ -86,7 +86,7 @@ export default function AdminRubySurveysPage() {
         </div>
         {campaigns.isLoading && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading</p>}
         {campaigns.isError && <p role="alert" className="text-sm text-destructive">Could not load.</p>}
-        {campaigns.isSuccess && list.length === 0 && <p className="text-sm text-muted-foreground">No surveys yet.</p>}
+        {campaigns.isSuccess && list.length === 0 && <p className="text-sm text-muted-foreground">No survey types yet.</p>}
         <nav aria-label="Surveys" className="space-y-2">
           {list.map((c) => (
             <button
@@ -96,7 +96,7 @@ export default function AdminRubySurveysPage() {
             >
               <span className="block truncate font-medium">{c.name}</span>
               <span className="block text-xs text-muted-foreground">
-                {c.status === 'paused' ? 'Paused' : `${c.invites.length} people`} · {rows.filter((r) => r.campaignId === c.id).length} calls
+                {c.status === 'paused' ? 'Closed' : `${c.invites.length} links`} · {rows.filter((r) => r.campaignId === c.id).length} calls
               </span>
             </button>
           ))}
@@ -109,7 +109,7 @@ export default function AdminRubySurveysPage() {
             <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Back" onClick={() => go({ c: null, tab: null, call: null })}>
               <ArrowLeft className="h-4 w-4" />
             </Button>
-            <h2 className="min-w-0 flex-1 truncate text-2xl font-medium">{open.name || 'New survey'}</h2>
+            <h2 className="min-w-0 flex-1 truncate text-2xl font-medium">{open.name || 'New survey type'}</h2>
             {saving === 'saved' && !dirty && <span className="flex items-center gap-1 text-sm text-muted-foreground"><Check className="h-4 w-4" /> Saved</span>}
             {saving === 'error' && <span role="alert" className="text-sm text-destructive">Not saved</span>}
             <Button className="w-28 px-4" disabled={!dirty || problems.length > 0 || saving === 'saving'} onClick={() => void save()}>
@@ -133,7 +133,7 @@ export default function AdminRubySurveysPage() {
         </section>
       )}
       {!open && (
-        <div className="hidden flex-1 items-center justify-center text-sm text-muted-foreground lg:flex">Pick a survey or make a new one.</div>
+        <div className="hidden flex-1 items-center justify-center text-sm text-muted-foreground lg:flex">Pick a survey type or make a new one.</div>
       )}
     </div>
   );

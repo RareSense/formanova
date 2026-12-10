@@ -45,7 +45,7 @@ function InviteForm({ invite, onDone, onCancel }: { invite: SurveyInvite; onDone
     <div className="space-y-5 border border-border bg-card p-5">
       <div className="grid gap-5 sm:grid-cols-2">
         <div className={FIELD}>
-          <Label htmlFor="inv-name" className={LABEL}>Name</Label>
+          <Label htmlFor="inv-name" className={LABEL}>Name (optional)</Label>
           <Input id="inv-name" value={form.name} maxLength={120} onChange={(e) => set({ name: e.target.value })} />
         </div>
         <div className={FIELD}>
@@ -68,12 +68,12 @@ function InviteForm({ invite, onDone, onCancel }: { invite: SurveyInvite; onDone
         <Input id="inv-avoid" value={form.avoid} maxLength={1000} onChange={(e) => set({ avoid: e.target.value })} />
       </div>
       <label className="flex items-center gap-3 text-sm">
-        <Switch checked={form.status === 'active'} onCheckedChange={(on) => set({ status: on ? 'active' : 'paused' })} aria-label="Link on" />
-        {form.status === 'active' ? 'Link on' : 'Paused'}
+        <Switch checked={form.status === 'active'} onCheckedChange={(on) => set({ status: on ? 'active' : 'paused' })} aria-label="Link open" />
+        {form.status === 'active' ? 'Open' : 'Closed'}
       </label>
       <div className="flex gap-3">
         <Button variant="outline" className="w-28 px-4" onClick={onCancel}>Cancel</Button>
-        <Button className="w-28 px-4" disabled={!form.name.trim()} onClick={() => onDone(form)}>Done</Button>
+        <Button className="w-28 px-4" onClick={() => onDone(form)}>Done</Button>
       </div>
     </div>
   );
@@ -102,18 +102,18 @@ export function PeopleTab({ draft, onChange, saved }: Props) {
         {!saved && <p className="text-sm text-muted-foreground">Save first, then copy links.</p>}
         {draft.invites.length === 0 && !editing && <p className="text-sm text-muted-foreground">No one yet.</p>}
         <ul className="space-y-3">
-          {draft.invites.map((inv) => (editing?.id === inv.id ? (
+          {draft.invites.map((inv, n) => (editing?.id === inv.id ? (
             <li key={inv.id}><InviteForm invite={inv} onDone={put} onCancel={() => setEditing(null)} /></li>
           ) : (
             <li key={inv.id} className="flex items-center gap-3 border border-border bg-card p-4">
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{inv.name || 'No name'}</p>
-                <p className="truncate text-sm text-muted-foreground">{inv.status === 'paused' ? 'Paused' : inv.role || ' '}</p>
+                <p className="truncate font-medium">{inv.name || `Person ${n + 1}`}</p>
+                <p className="truncate text-sm text-muted-foreground">{inv.status === 'paused' ? 'Closed' : inv.role || ' '}</p>
               </div>
-              <Button variant="ghost" size="icon" aria-label={`Edit ${inv.name}`} onClick={() => setEditing(inv)}>
+              <Button variant="ghost" size="icon" aria-label={`Edit ${inv.name || `Person ${n + 1}`}`} onClick={() => setEditing(inv)}>
                 <Pencil className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" aria-label={`Remove ${inv.name}`}
+              <Button variant="ghost" size="icon" aria-label={`Remove ${inv.name || `Person ${n + 1}`}`}
                 onClick={() => onChange({ ...draft, invites: draft.invites.filter((i) => i.id !== inv.id) })}>
                 <X className="h-4 w-4" />
               </Button>
@@ -126,7 +126,7 @@ export function PeopleTab({ draft, onChange, saved }: Props) {
         </ul>
         {!editing && (
           <Button variant="outline" className="px-4" onClick={() => setEditing(blankInvite())}>
-            <Plus className="mr-2 h-4 w-4" /> Add person
+            <Plus className="mr-2 h-4 w-4" /> New link
           </Button>
         )}
       </section>

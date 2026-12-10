@@ -31,10 +31,12 @@ export default function TalkPage() {
     return <div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-label="Loading" /></div>;
   }
   if (!valid || opened.isError || !opened.data?.found) {
+    const [title, line] = opened.isError ? ['Try again later', 'Something went wrong.']
+      : opened.data?.closed ? ['This survey is closed', 'Thank you for your time.'] : ['Link not active', 'Ask for a new link.'];
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-6 text-center">
-        <h1 className="font-display text-4xl uppercase tracking-wide">{opened.isError ? 'Try again later' : 'Link not active'}</h1>
-        <p className="text-muted-foreground">{opened.isError ? 'Something went wrong.' : 'Ask for a new link.'}</p>
+        <h1 className="font-display text-4xl uppercase tracking-wide">{title}</h1>
+        <p className="text-muted-foreground">{line}</p>
       </div>
     );
   }
