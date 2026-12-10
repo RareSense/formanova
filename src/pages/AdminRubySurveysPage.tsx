@@ -78,7 +78,7 @@ export default function AdminRubySurveysPage() {
 
   const open = draft && draft.id === openId ? draft : null;
   return (
-    <div className="flex min-h-[70vh] flex-col gap-8 lg:flex-row">
+    <div className="mx-auto flex min-h-[70vh] max-w-5xl flex-col gap-10 px-4 py-8 md:px-8 lg:flex-row">
       <aside className={`${open ? 'hidden lg:block' : ''} w-full shrink-0 space-y-4 lg:w-64`}>
         <div className="flex items-center justify-between gap-3">
           <h1 className="font-display text-3xl uppercase tracking-wide">Surveys</h1>

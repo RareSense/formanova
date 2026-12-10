@@ -56,7 +56,7 @@ export function SetupTab({ draft, languages, onChange }: Props) {
                   <span className="mt-2.5 w-5 shrink-0 text-right font-mono text-xs text-muted-foreground">{i + 1}</span>
                   <div className="min-w-0 flex-1 space-y-3">
                     <Textarea
-                      aria-label={`Question ${i + 1}`} rows={2} value={q.text} maxLength={400} placeholder="Ask about a real past event"
+                      aria-label={`Question ${i + 1}`} rows={2} className="min-h-[6.5rem] sm:min-h-[4rem]" value={q.text} maxLength={400} placeholder="Ask about a real past event"
                       onChange={(e) => editQuestion(i, { text: e.target.value })}
                     />
                     <label className="flex items-center gap-2 text-sm text-muted-foreground">
