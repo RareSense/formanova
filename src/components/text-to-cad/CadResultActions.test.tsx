@@ -7,7 +7,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 
-import { CadResultActions, CAD_RESULT_ACTION_ROW_SIZE } from './CadResultActions';
+import { CadResultActions, CAD_RESULT_ACTION_ROW_SIZE, FIX_MY_CAD_TIP } from './CadResultActions';
 import { CAD_RESULT_ACTION_SIZE } from '@/components/downloads/CadDownloadMenu';
 
 describe('CadResultActions', () => {
@@ -212,6 +212,12 @@ describe('CadResultActions with Improve My CAD', () => {
   });
 
   // Owner 2026-12-10: unsent changes wait as a draft; the button says so.
+  it.each(['overlay', 'row'] as const)('tells on hover that Improve My CAD is a call with AI in the %s bar', (layout) => {
+    render(<CadResultActions {...base} onFixMyCad={vi.fn()} layout={layout} />);
+    expect(screen.getByRole('button', { name: /Improve My CAD/ }).getAttribute('title')).toBe(FIX_MY_CAD_TIP);
+    expect(FIX_MY_CAD_TIP).toBe('Call with AI');
+  });
+
   it('marks Improve My CAD with Draft when unsent changes wait, and not otherwise', () => {
     const view = render(<CadResultActions {...base} layout="row" onFixMyCad={vi.fn()} fixMyCadDraft />);
     expect(screen.getByRole('button', { name: /Improve My CAD/ }).textContent).toContain('Draft');
