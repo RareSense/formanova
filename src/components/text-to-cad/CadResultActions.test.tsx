@@ -189,3 +189,51 @@ describe('CadResultActions', () => {
     expect(screen.queryByText(/older ring workflow/i)).toBeNull();
   });
 });
+
+describe('CadResultActions with Revise My CAD', () => {
+  const base = { onDownloadThreedm: vi.fn(), latestVersionLabel: 'V2', onImproveFromVersion: vi.fn() };
+
+  it.each(['overlay', 'row'] as const)('keeps Improve as it was in the %s bar when the flag is off', (layout) => {
+    const onImprove = vi.fn();
+    const { container } = render(<CadResultActions {...base} onImproveFromVersion={onImprove} layout={layout} />);
+    fireEvent.click(screen.getByRole('button', { name: /improve/i }));
+    expect(onImprove).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: /improve/i }).querySelector('svg.lucide-sparkles')).toBeTruthy();
+    expect(container.innerHTML).not.toMatch(/fix my cad|revise my cad|not quite right/i);
+  });
+
+  it.each(['overlay', 'row'] as const)('puts Revise My CAD in the Improve slot of the %s bar, never starting a run', (layout) => {
+    const onFixMyCad = vi.fn();
+    const onImprove = vi.fn();
+    render(<CadResultActions {...base} onImproveFromVersion={onImprove} layout={layout} onFixMyCad={onFixMyCad} />);
+    expect(screen.queryByRole('button', { name: /improve/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
+    expect(onFixMyCad).toHaveBeenCalledOnce();
+    expect(onImprove).not.toHaveBeenCalled();
+  });
+
+  // Owner 2026-12-10 (v9): no hover tip, no phone icon.
+  it.each(['overlay', 'row'] as const)('has no hover tip and no icon on Revise My CAD in the %s bar', (layout) => {
+    const { container } = render(<CadResultActions {...base} onFixMyCad={vi.fn()} layout={layout} />);
+    const button = screen.getByRole('button', { name: 'Revise My CAD' });
+    expect(button.getAttribute('title')).toBeNull();
+    expect(button.querySelector('svg.lucide-phone')).toBeNull();
+    // Owner 2026-12-10: no icon at all (Sparkles belongs to the separate "Done for you" popup).
+    expect(button.querySelector('svg')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/call with ai|want something changed/i);
+    expect(container.querySelectorAll('p')).toHaveLength(0);
+  });
+
+  // Owner 2026-12-10: unsent changes wait as a draft; the button says so.
+  it.each(['overlay', 'row'] as const)('marks Revise My CAD with Draft in the %s bar when unsent changes wait, and not otherwise', (layout) => {
+    const view = render(<CadResultActions {...base} layout={layout} onFixMyCad={vi.fn()} fixMyCadDraft />);
+    expect(screen.getByRole('button', { name: /Revise My CAD/ }).textContent).toContain('Draft');
+    view.rerender(<CadResultActions {...base} layout={layout} onFixMyCad={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /Revise My CAD/ }).textContent).not.toContain('Draft');
+  });
+
+  it('keeps the Improve rules for a version that cannot be improved', () => {
+    render(<CadResultActions {...base} onFixMyCad={vi.fn()} improveExhausted />);
+    expect((screen.getByRole('button', { name: /can't be improved/i }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

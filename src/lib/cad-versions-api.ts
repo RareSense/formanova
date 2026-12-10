@@ -170,6 +170,10 @@ export type CadImproveFailure =
   | 'not_improvable'
   | 'version_not_found'
   | 'improve_unavailable'
+  /** The team cannot read notes for this run: nothing was held or charged. */
+  | 'notes_unavailable'
+  /** The server refused the notes (too big, malformed, or a picture that is not yours). */
+  | 'notes_invalid'
   | 'insufficient_credits'
   | 'unknown';
 
@@ -338,18 +342,46 @@ export async function fetchVersionDownloadLink(assetId: string, kind: CadDownloa
   return (await response.json()) as CadDownloadLink;
 }
 
-/** Starts one repair pass on a version. The backend builds the payload. */
-export async function startImproveFromVersion(assetId: string): Promise<CadImproveStarted> {
+/**
+ * The customer's notes for the team, as the improve route takes them. Pictures
+ * are asset ids only; the server checks they are the caller's own.
+ */
+export interface FixRequestBody {
+  schema: 1;
+  changes: { text: string; source: 'view' | 'photo' | 'words'; marked_asset_id?: string }[];
+  images?: { asset_id: string; comment: string }[];
+  edited_request?: { words?: string; size?: string; metal?: string; weight?: string };
+  notes?: string;
+  call_session_id?: string;
+}
+
+/**
+ * Starts one repair pass on a version. The backend builds the payload; the
+ * optional notes ride along as `fix_request`. Without notes nothing changes:
+ * no body, no header.
+ */
+export async function startImproveFromVersion(assetId: string, fixRequest?: FixRequestBody): Promise<CadImproveStarted> {
   if (blockIfCadDown()) throw new CadServiceDownError();
-  const response = await authenticatedFetch(`/api/cad/versions/${assetId}/improve`, { method: 'POST' });
+  const response = await authenticatedFetch(
+    `/api/cad/versions/${assetId}/improve`,
+    fixRequest
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fix_request: fixRequest }) }
+      : { method: 'POST' },
+  );
   if (response.ok) return (await response.json()) as CadImproveStarted;
 
   const body = await response.json().catch(() => null);
   const detail = (body as { detail?: unknown } | null)?.detail;
   const asObject = detail && typeof detail === 'object' ? (detail as Record<string, unknown>) : null;
-  const code = String(asObject?.reason_code ?? (typeof detail === 'string' ? detail : '') ?? '');
+  const code = String(asObject?.reason_code ?? asObject?.code ?? (typeof detail === 'string' ? detail : '') ?? '');
   const message = String(asObject?.message ?? (typeof detail === 'string' ? detail : '') ?? '');
 
+  if (code === 'fix_notes_unavailable') {
+    throw new CadImproveError('notes_unavailable', 'Your changes cannot be sent for this design yet.', { reasonCode: code });
+  }
+  if (code.startsWith('fix_request_')) {
+    throw new CadImproveError('notes_invalid', 'Your changes could not be accepted as written.', { reasonCode: code });
+  }
   if (response.status === 402) {
     throw new CadImproveError('insufficient_credits', message || 'You do not have enough credits for this.');
   }

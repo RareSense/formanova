@@ -68,7 +68,17 @@ export interface CadResultActionsProps {
    * no tooltip on touch screens).
    */
   improveRetired?: boolean;
+  /**
+   * Set only for Improve My CAD testers: the Improve slot then opens the marking
+   * screen. It follows the same disabled rules and starts no run.
+   */
+  onFixMyCad?: () => void;
+  /** Unsent Improve My CAD changes wait for this version: the button shows a small "Draft" marker. */
+  fixMyCadDraft?: boolean;
 }
+
+/** The customer-facing name of the Improve My CAD entry (owner 2026-12-10, v9): no hover tip, no call icon. */
+const FIX_MY_CAD_LABEL = 'Revise My CAD';
 
 // Improve is where the eye should land, so it carries the filled treatment and
 // the download beside it goes quiet. Both keep the same size, which is what
@@ -97,8 +107,11 @@ export function CadResultActions({
   improveExhausted = false,
   layout = 'overlay',
   improveRetired = false,
+  onFixMyCad,
+  fixMyCadDraft = false,
 }: CadResultActionsProps) {
   const showImprove = Boolean(latestVersionLabel && onImproveFromVersion);
+  const press = onFixMyCad ?? onImproveFromVersion;
 
   if (layout === 'row') {
     const width = 'pointer-events-auto w-full min-w-0';
@@ -107,13 +120,16 @@ export function CadResultActions({
         {showImprove && (
           <button
             type="button"
-            onClick={onImproveFromVersion}
+            onClick={press}
             disabled={improveDisabled || improveExhausted || improveRetired}
-            title={improveExhausted || improveRetired ? "Can't be improved" : `Improve from ${latestVersionLabel}`}
+            title={improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? undefined : `Improve from ${latestVersionLabel}`}
             className={cn(width, IMPROVE_BASE, CAD_RESULT_ACTION_ROW_SIZE)}
           >
-            <Sparkles className="h-4 w-4 shrink-0" />
-            <span className="truncate">{improveExhausted || improveRetired ? "Can't improve" : `Improve ${latestVersionLabel}`}</span>
+            {!onFixMyCad && <Sparkles className="h-4 w-4 shrink-0" />}
+            <span className="truncate">{improveExhausted || improveRetired ? "Can't improve" : onFixMyCad ? FIX_MY_CAD_LABEL : `Improve ${latestVersionLabel}`}</span>
+            {onFixMyCad && fixMyCadDraft && !improveExhausted && !improveRetired && (
+              <span className="shrink-0 border border-current px-1.5 font-mono text-[10px] uppercase leading-4 tracking-wider">Draft</span>
+            )}
           </button>
         )}
         <CadDownloadMenu
@@ -141,13 +157,16 @@ export function CadResultActions({
       {showImprove && (
         <button
           type="button"
-          onClick={onImproveFromVersion}
+          onClick={press}
           disabled={improveDisabled || improveExhausted || improveRetired}
           title={improveDisabled && !improveExhausted && !improveRetired ? 'This version cannot be improved' : undefined}
           className={cn('pointer-events-auto', CAD_RESULT_ACTION_WIDTH, IMPROVE_BASE, CAD_RESULT_ACTION_SIZE)}
         >
-          <Sparkles className="h-[18px] w-[18px] shrink-0" />
-          {improveExhausted || improveRetired ? "Can't be improved" : `Improve from ${latestVersionLabel}`}
+          {!onFixMyCad && <Sparkles className="h-[18px] w-[18px] shrink-0" />}
+          {improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? FIX_MY_CAD_LABEL : `Improve from ${latestVersionLabel}`}
+          {onFixMyCad && fixMyCadDraft && !improveExhausted && !improveRetired && (
+            <span className="shrink-0 border border-current px-1.5 font-mono text-[10px] uppercase leading-4 tracking-wider">Draft</span>
+          )}
         </button>
       )}
       <CadDownloadMenu

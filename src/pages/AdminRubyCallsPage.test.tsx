@@ -147,3 +147,30 @@ describe('Admin Ruby calls page', () => {
     expect(screen.getByText('Nothing was uploaded or shared on this call.')).toBeInTheDocument();
   });
 });
+
+describe('a Improve My CAD call', () => {
+  it('is tagged in the list and shows the CAD and its changes', async () => {
+    const fix = row({ purpose: 'cad_fix', outcome: 'CAD improve', cadAssetId: 'ver-1', changes: ['thinner band'], lead: {}, name: '' });
+    calls.listRubyCalls.mockResolvedValue([fix]);
+    renderPage();
+    expect(await screen.findByText('CAD improve')).toBeInTheDocument();
+    renderPage('/admin/ruby-calls?call=wf1');
+    expect(await screen.findByText('ver-1')).toBeInTheDocument();
+    expect(screen.getByText('thinner band')).toBeInTheDocument();
+  });
+
+  it('shows the transcript and plays the recording of a voice Improve call, tagged as an Improve call', async () => {
+    const fix = row({
+      purpose: 'cad_fix', outcome: 'CAD improve', cadAssetId: 'ver-1', changes: ['thinner band'], lead: {}, name: '',
+      turns: [{ role: 'client', text: 'The band near the stone is too thin.' }],
+    });
+    calls.listRubyCalls.mockResolvedValue([fix]);
+    calls.recordingBlob.mockResolvedValue(new Blob(['a'], { type: 'audio/webm' }));
+    renderPage('/admin/ruby-calls?call=wf1');
+    expect(await screen.findByText('Improve My CAD call')).toBeInTheDocument();
+    expect(screen.getByText('The band near the stone is too thin.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Play recording' }));
+    await waitFor(() => expect(calls.recordingBlob).toHaveBeenCalledWith(fix.recording));
+    expect(document.querySelector('audio')).not.toBeNull();
+  });
+});

@@ -1,6 +1,8 @@
 import posthog from 'posthog-js';
 import type { UserType } from '@/lib/onboarding-api';
 import type { CadSource, CadRestoreEntry } from '@/lib/cad-analytics';
+import type { ClaimRuleId } from '@/lib/fix-my-cad/claim-guard';
+import type { CallErrorCode } from '@/lib/ruby-call/webrtc-call';
 
 export type CadOperation = 'generate' | 'improve';
 
@@ -850,4 +852,65 @@ export interface RubyCallEndedProps {
 
 export function trackRubyCallEnded(props: RubyCallEndedProps) {
   capture('ruby_call_ended', { ...props });
+}
+
+// ═══════ Improve My CAD (separate from Ruby sales events) ═══════════════
+// Counts only: never the words, pictures or marks a customer made.
+
+export function trackFixCadOpened(props: { category: string }) {
+  capture('fix_cad_opened', { ...props });
+}
+
+export function trackFixCadChangeAdded(props: { source: 'view' | 'photo' | 'words'; marks: number }) {
+  capture('fix_cad_change_added', { ...props });
+}
+
+export function trackFixCadChangeDeclined() {
+  capture('fix_cad_change_declined');
+}
+
+export function trackFixCadPictureAdded(props: { count: number }) {
+  capture('fix_cad_picture_added', { ...props });
+}
+
+export function trackFixCadSendClicked(props: { changes: number; pictures: number }) {
+  capture('fix_cad_send_clicked', { ...props });
+}
+
+export function trackFixCadClosed(props: { changes: number; seconds: number }) {
+  capture('fix_cad_closed', { ...props });
+}
+
+// The Improve My CAD call. Never reuse the ruby_ events: those measure sales.
+export function trackFixCadCallStarted() {
+  capture('fix_cad_call_started');
+}
+
+export function trackFixCadCallConnected() {
+  capture('fix_cad_call_connected');
+}
+
+export function trackFixCadCallFailed(props: { code: CallErrorCode }) {
+  capture('fix_cad_call_failed', { ...props });
+}
+
+export function trackFixCadClaimFlagged(props: { rule: ClaimRuleId }) {
+  capture('fix_cad_claim_flagged', { ...props });
+}
+
+export function trackFixCadCallEnded(props: { seconds: number; tool_calls: number; claim_flags: number; typed: number }) {
+  capture('fix_cad_call_ended', { ...props });
+}
+
+// Typing to Ruby without a call. Counts only.
+export function trackFixCadTextStarted() {
+  capture('fix_cad_text_started');
+}
+
+export function trackFixCadTextFailed() {
+  capture('fix_cad_text_failed');
+}
+
+export function trackFixCadTextEnded(props: { messages: number; tool_calls: number; claim_flags: number }) {
+  capture('fix_cad_text_ended', { ...props });
 }

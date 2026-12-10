@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isCadUploadEnabled, isWeightStlEnabled } from './feature-flags';
+import { isCadUploadEnabled, isFixMyCadNoCallEnabled, isFixMyCadSendEnabled, isWeightStlEnabled } from './feature-flags';
 
 describe('CAD rollout allowlists', () => {
   afterEach(() => {
@@ -40,5 +40,39 @@ describe('allowlist gates', () => {
     const flags = await import('./feature-flags');
     expect(flags.isCadUploadEnabled('other@brand.com')).toBe(false);
     expect('isRubyCallEnabled' in flags).toBe(false);
+  });
+});
+
+describe('Improve My CAD send flag', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it('is off when absent, empty or anything but "true"', () => {
+    expect(isFixMyCadSendEnabled()).toBe(false);
+    for (const value of ['', 'false', '1', 'TRUE', 'yes']) {
+      vi.stubEnv('VITE_FIX_MY_CAD_SEND', value);
+      expect(isFixMyCadSendEnabled()).toBe(false);
+    }
+  });
+
+  it('is on only for "true"', () => {
+    vi.stubEnv('VITE_FIX_MY_CAD_SEND', 'true');
+    expect(isFixMyCadSendEnabled()).toBe(true);
+  });
+});
+
+describe('Revise My CAD no-call flag', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it('is off when absent, empty or anything but "true"', () => {
+    expect(isFixMyCadNoCallEnabled()).toBe(false);
+    for (const value of ['', 'false', '1', 'TRUE', 'yes']) {
+      vi.stubEnv('VITE_FIX_MY_CAD_NO_CALL', value);
+      expect(isFixMyCadNoCallEnabled()).toBe(false);
+    }
+  });
+
+  it('is on only for "true"', () => {
+    vi.stubEnv('VITE_FIX_MY_CAD_NO_CALL', 'true');
+    expect(isFixMyCadNoCallEnabled()).toBe(true);
   });
 });

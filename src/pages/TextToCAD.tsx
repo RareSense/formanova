@@ -22,6 +22,7 @@ import { useNotificationEmail } from "@/hooks/useNotificationEmail";
 import { useCadArtifactDownloads } from "@/hooks/useCadArtifactDownloads";
 import { useCadAutoRotate } from "@/hooks/useCadAutoRotate";
 import CadResultActions from "@/components/text-to-cad/CadResultActions";
+import { useFixMyCadDraft, useFixMyCadEntry } from "@/hooks/useFixMyCadEntry";
 import CadVersionNote from "@/components/text-to-cad/CadVersionNote";
 import CadStatusDialog from '@/components/text-to-cad/CadStatusDialog';
 import { trackCadStudioOpen } from "@/lib/posthog-events";
@@ -274,6 +275,9 @@ export default function TextToCAD({ variant = "idea" }: { variant?: DesignStartV
    *  so an unedited model never offers an export identical to the plain GLB. */
   const hasEdits = editor.undoStack.length > 0;
 
+  const fixMyCad = useFixMyCadEntry(user?.email, user?.id, workflow.selectedVersionId, workflow.improveFromLatestVersion);
+  const fixMyCadDraft = useFixMyCadDraft(user?.id, workflow.selectedVersionId, user?.email);
+
   // Same visibility rule the download carried in the toolbar before the move:
   // hidden mid-regeneration, not just mid-initial-generation.
   const resultActions = workflow.hasModel && !workflow.isGenerating && !workflow.isModelLoading && (
@@ -293,6 +297,8 @@ export default function TextToCAD({ variant = "idea" }: { variant?: DesignStartV
       improveDisabled={!workflow.canImproveLatestVersion}
       improveExhausted={workflow.improveExhausted}
       improveRetired={workflow.improveRetired}
+      onFixMyCad={fixMyCad.press}
+      fixMyCadDraft={fixMyCadDraft}
     />
   );
 
@@ -334,6 +340,7 @@ export default function TextToCAD({ variant = "idea" }: { variant?: DesignStartV
           metalStep={<MetalWeightStep value={metalRequest} onChange={setMetalRequest} disabled={workflow.isGenerating} />}
           onStartMode={setStartMode}
         />
+        {fixMyCad.element}
       </div>
     );
   }
@@ -341,6 +348,7 @@ export default function TextToCAD({ variant = "idea" }: { variant?: DesignStartV
   // ── Phase 2: Full workspace with resizable panels ──
   return (
     <>
+      {fixMyCad.element}
       <Helmet>
         <title>Text to CAD | FormaNova</title>
         <meta name="description" content="Describe a piece in text and get a manufacturable 3D CAD model in minutes. Works for rings, necklaces, bracelets, earrings and more." />

@@ -15,6 +15,7 @@ import { useNotificationEmail } from "@/hooks/useNotificationEmail";
 import { useCadArtifactDownloads } from "@/hooks/useCadArtifactDownloads";
 import { useCadAutoRotate } from "@/hooks/useCadAutoRotate";
 import CadResultActions from "@/components/text-to-cad/CadResultActions";
+import { useFixMyCadDraft, useFixMyCadEntry } from "@/hooks/useFixMyCadEntry";
 import CadVersionNote from "@/components/text-to-cad/CadVersionNote";
 import OnePhotoConfirm from "@/components/text-to-cad/OnePhotoConfirm";
 import CadStatusDialog from '@/components/text-to-cad/CadStatusDialog';
@@ -238,6 +239,9 @@ export default function ImageToCAD() {
    *  so an unedited model never offers an export identical to the plain GLB. */
   const hasEdits = editor.undoStack.length > 0;
 
+  const fixMyCad = useFixMyCadEntry(user?.email, user?.id, workflow.selectedVersionId, workflow.improveFromLatestVersion);
+  const fixMyCadDraft = useFixMyCadDraft(user?.id, workflow.selectedVersionId, user?.email);
+
   // Same visibility rule the download carried in the toolbar before the move:
   // hidden mid-regeneration, not just mid-initial-generation.
   const resultActions = workflow.hasModel && !workflow.isGenerating && !workflow.isModelLoading && (
@@ -257,6 +261,8 @@ export default function ImageToCAD() {
       improveDisabled={!workflow.canImproveLatestVersion}
       improveExhausted={workflow.improveExhausted}
       improveRetired={workflow.improveRetired}
+      onFixMyCad={fixMyCad.press}
+      fixMyCadDraft={fixMyCadDraft}
     />
   );
 
@@ -326,6 +332,7 @@ export default function ImageToCAD() {
           onDimensions={setPrompt}
           metalStep={metalStep}
         />
+        {fixMyCad.element}
       </div>
     );
   }
@@ -333,6 +340,7 @@ export default function ImageToCAD() {
   // ── Phase 2: Full workspace with resizable panels ──
   return (
     <>
+      {fixMyCad.element}
       <Helmet>
         <title>CAD from Image | FormaNova</title>
         <meta name="description" content="Upload a sketch or reference image and convert it into a 3D CAD model with AI-powered accuracy. Works for rings, necklaces, bracelets, earrings and more." />

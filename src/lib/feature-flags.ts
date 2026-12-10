@@ -42,6 +42,37 @@ export function isCadUploadEnabled(email: string | undefined | null): boolean {
 }
 
 /**
+ * Improve My CAD (the marking screen that takes the Improve button's place).
+ * Owner: the FormaNova founder. Reason: sending a fix is not built in the
+ * backend yet, so only invited testers may see the screen. Remove when sending
+ * works and the screen ships to everyone. Off when the variable is absent.
+ */
+export function isFixMyCadEnabled(email: string | undefined | null): boolean {
+  return isAllowlistedEmail(email, 'VITE_FIX_MY_CAD_ALLOWLIST_EMAILS');
+}
+
+/**
+ * Submit in Revise My CAD (price shown, Yes, submit). Owner: the FormaNova founder.
+ * Since 2026-12-11 Submit starts the same improve as the old Improve button, with
+ * no notes and no backend change. Reason: it spends real credits, so it is on
+ * only where the owner turns it on. Remove when Revise My CAD ships to everyone.
+ * Off unless VITE_FIX_MY_CAD_SEND is exactly "true".
+ */
+export function isFixMyCadSendEnabled(): boolean {
+  return import.meta.env.VITE_FIX_MY_CAD_SEND === 'true';
+}
+
+/**
+ * The "Mark it up" option of Revise My CAD (no call: pins and notes on the piece).
+ * Owner: the FormaNova founder. Reason: built, but the owner has not decided on the
+ * second option yet (2026-12-10), so the popup offers only "Talk to AI". Remove when
+ * the owner picks the second option. Off unless VITE_FIX_MY_CAD_NO_CALL is exactly "true".
+ */
+export function isFixMyCadNoCallEnabled(): boolean {
+  return import.meta.env.VITE_FIX_MY_CAD_NO_CALL === 'true';
+}
+
+/**
  * Image to 3D shipped publicly — the flag was removed per its own removal
  * condition and the history section renders for everyone.
  * VITE_IMAGE_TO_CAD_ALLOWLIST_EMAILS is no longer read and can be dropped

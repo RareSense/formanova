@@ -54,6 +54,8 @@ export interface WorkflowSummary {
   reference_image_keys?: string[];
   /** The CAD flow that started the run (stored in the payload as client_flow). */
   client_flow?: "image" | "idea" | "inspiration" | null;
+  /** The run's request as the backend returned it (denormalised payload), for readers that need more than the fields above. */
+  input?: Record<string, unknown> | null;
 }
 
 export interface WorkflowStep {
@@ -115,17 +117,72 @@ function extractOutputAssetName(workflow: any): string | null {
 const HISTORY_PAGE_LIMIT = 100;
 /** Safety stop so a misbehaving backend can't loop forever (100 × 100 = 10k runs). */
 const HISTORY_MAX_PAGES = 100;
+/** Pages asked for at the same time after the first. */
+const HISTORY_PARALLEL_PAGES = 6;
+
+/** A page slower than this is asked for again in small pieces (2026-12-10: one 6.9 MB page took 86 s). */
+const HISTORY_SLOW_PAGE_MS = 10_000;
+/** Size of those pieces: only the piece with the heavy run stays slow. */
+const HISTORY_PIECE = 10;
+
+/** Newest first, as the backend sends them; runs without a date go last. */
+function newestFirst(rows: WorkflowSummary[]): WorkflowSummary[] {
+  return [...rows].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+}
+
+/**
+ * One page of 100. If it has not come back in 10 s, the same 100 runs are asked
+ * for as ten pieces of 10, so one heavy run no longer holds back the other 99.
+ * Each piece reports as soon as it lands.
+ */
+async function resilientPage(
+  offset: number,
+  onRows: (rows: WorkflowSummary[]) => void,
+  slowMs: number,
+): Promise<WorkflowSummary[]> {
+  const whole = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const slow = new Promise<'slow'>((resolve) => { timer = setTimeout(() => resolve('slow'), slowMs); });
+  const wholeRequest = listMyWorkflows(HISTORY_PAGE_LIMIT, offset, whole.signal);
+  // Aborted below when it is slow: that rejection is expected, not an error.
+  wholeRequest.catch(() => {});
+  const first = await Promise.race([wholeRequest, slow]);
+  clearTimeout(timer);
+  if (first !== 'slow') { onRows(first); return first; }
+  whole.abort();
+  const pieces = await Promise.all(
+    Array.from({ length: HISTORY_PAGE_LIMIT / HISTORY_PIECE }, (_, i) =>
+      listMyWorkflows(HISTORY_PIECE, offset + i * HISTORY_PIECE).then((rows) => { onRows(rows); return rows; })),
+  );
+  return pieces.flat();
+}
 
 /**
  * List ALL of the authenticated user's workflows, newest first, by walking
- * the backend's pages until a short page comes back.
+ * the backend's pages until a short page comes back. onProgress gets every run
+ * received so far (newest first) each time more arrive, so the page can show
+ * them before the slowest page lands.
  */
-export async function listAllMyWorkflows(): Promise<WorkflowSummary[]> {
-  const all: WorkflowSummary[] = [];
-  for (let page = 0; page < HISTORY_MAX_PAGES; page++) {
-    const batch = await listMyWorkflows(HISTORY_PAGE_LIMIT, page * HISTORY_PAGE_LIMIT);
-    all.push(...batch);
-    if (batch.length < HISTORY_PAGE_LIMIT) break;
+export async function listAllMyWorkflows(
+  onProgress?: (soFar: WorkflowSummary[]) => void,
+  slowMs = HISTORY_SLOW_PAGE_MS,
+): Promise<WorkflowSummary[]> {
+  // Progress sorts what has arrived by date; the final list keeps the backend's page order.
+  const got: WorkflowSummary[] = [];
+  const add = (rows: WorkflowSummary[]) => { got.push(...rows); onProgress?.(newestFirst(got)); };
+  const first = await listMyWorkflows(HISTORY_PAGE_LIMIT, 0);
+  add(first);
+  const all = [...first];
+  if (first.length < HISTORY_PAGE_LIMIT) return all;
+  // Later pages are asked for a few at a time, not one after another: an account with 1,700 runs
+  // took ~23 s page by page and hit the Generations page's time limit (2026-12-10).
+  for (let page = 1; page < HISTORY_MAX_PAGES; page += HISTORY_PARALLEL_PAGES) {
+    const pages = Array.from({ length: Math.min(HISTORY_PARALLEL_PAGES, HISTORY_MAX_PAGES - page) }, (_, i) => page + i);
+    const batches = await Promise.all(pages.map((p) => resilientPage(p * HISTORY_PAGE_LIMIT, add, slowMs)));
+    for (const batch of batches) {
+      all.push(...batch);
+      if (batch.length < HISTORY_PAGE_LIMIT) return all;
+    }
   }
   return all;
 }
@@ -137,9 +194,11 @@ export async function listAllMyWorkflows(): Promise<WorkflowSummary[]> {
 export async function listMyWorkflows(
   limit = 100,
   offset = 0,
+  signal?: AbortSignal,
 ): Promise<WorkflowSummary[]> {
   const res = await authenticatedFetch(
     `/history/workflows/me?limit=${limit}&offset=${offset}`,
+    signal ? { signal } : {},
   );
 
   if (!res.ok) {
@@ -212,6 +271,7 @@ export async function listMyWorkflows(
       reference_image_urls: referenceImageUrls,
       reference_image_keys: referenceImageKeys,
       client_flow: ["image", "idea", "inspiration"].includes(w.input?.client_flow) ? w.input.client_flow : null,
+      input: w.input && typeof w.input === 'object' && !Array.isArray(w.input) ? w.input : null,
     };
   });
   if (__DEV__) {

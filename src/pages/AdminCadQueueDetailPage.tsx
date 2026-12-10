@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import SupervisedReplacementPanel from '@/components/admin/SupervisedReplacementPanel';
+import { AdminFixRequestCard } from '@/components/admin/AdminFixRequestCard';
 import SupervisedDeliveredCard from '@/components/admin/SupervisedDeliveredCard';
 import { deliveredFiles } from '@/lib/supervised-delivery';
 import { UserNoteField, UserNoteView } from '@/components/admin/SupervisedUserNote';
@@ -665,6 +666,8 @@ export default function AdminCadQueueDetailPage() {
                 </CardContent>
               </Card>
             )}
+
+            {runDetail && <AdminFixRequestCard inputPayload={runDetail.input_payload} />}
 
             {phase === 'delivered' && <SupervisedDeliveredCard workflowId={workflowId} detail={data} />}
 

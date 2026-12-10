@@ -155,3 +155,39 @@ describe('admin Ruby calls', () => {
     expect(authFetch.authenticatedFetch).not.toHaveBeenCalled();
   });
 });
+
+describe('Improve My CAD calls in Ruby Calls', () => {
+  const fixInput = {
+    purpose: 'cad_fix', cad_asset_id: 'ver-1', call_session_id: 'f1', mode: 'text', started_at: '2026-11-05T10:00:00Z',
+    turns: [{ role: 'client', text: 'thinner band' }],
+    changes: [{ n: 1, text: 'thinner band' }],
+  };
+
+  it('are tagged, with the CAD and the changes, and never read as a sales outcome', () => {
+    const row = callRowFromDetail(detail({ input: fixInput }));
+    expect(row).toMatchObject({ purpose: 'cad_fix', outcome: 'CAD improve', cadAssetId: 'ver-1', changes: ['thinner band'] });
+  });
+
+  it('keep the recording of a voice Improve call, read like a sales one', () => {
+    const recording = { mime: 'audio/webm', final_sha256: 'a'.repeat(64), parts: [{ seq: 0, sha256: 'b'.repeat(64), bytes: 9 }] };
+    const row = callRowFromDetail(detail({ input: { ...fixInput, mode: 'voice', recording } }));
+    expect(row.outcome).toBe('CAD improve');
+    expect(row.recordingSha).toBe('a'.repeat(64));
+    expect(row.recording).not.toBeNull();
+  });
+
+  it('are listed beside sales calls, and their list failing never hides the sales ones', async () => {
+    admin.listAdminGenerations.mockImplementation(async ({ workflow_name }: { workflow_name: string }) => ({
+      items: [{ workflow_id: workflow_name }], total: 1, limit: 50, offset: 0,
+    }));
+    admin.getAdminGenerationDetail.mockImplementation(async (id: string) =>
+      detail({ workflow_id: id, input: id === 'fix_cad_post_call' ? fixInput : { call_session_id: 's' } }));
+    expect((await listRubyCalls()).map((r) => r.workflowId).sort()).toEqual(['fix_cad_post_call', 'ruby_post_call']);
+
+    admin.listAdminGenerations.mockImplementation(async ({ workflow_name }: { workflow_name: string }) => {
+      if (workflow_name === 'fix_cad_post_call') throw new Error('unknown workflow');
+      return { items: [{ workflow_id: workflow_name }], total: 1, limit: 50, offset: 0 };
+    });
+    expect((await listRubyCalls()).map((r) => r.workflowId)).toEqual(['ruby_post_call']);
+  });
+});

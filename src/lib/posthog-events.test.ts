@@ -28,6 +28,17 @@ import {
   trackCadGenerationStarted,
   trackCadGenerationFailed,
   trackCadImproveFinished,
+  trackFixCadOpened,
+  trackFixCadTextStarted, trackFixCadTextFailed, trackFixCadTextEnded, trackFixCadCallStarted,
+  trackFixCadCallConnected,
+  trackFixCadCallFailed,
+  trackFixCadCallEnded,
+  trackFixCadClaimFlagged,
+  trackFixCadChangeAdded,
+  trackFixCadChangeDeclined,
+  trackFixCadPictureAdded,
+  trackFixCadSendClicked,
+  trackFixCadClosed,
   trackCadResultRestored,
   trackGenerationComplete,
   trackDownloadClicked,
@@ -1056,5 +1067,60 @@ describe('trackSignup', () => {
   it('captures user_signed_up with the method and email', () => {
     trackSignup('google', 'new@example.com')
     expect(posthog.capture).toHaveBeenCalledWith('user_signed_up', { method: 'google', email: 'new@example.com' })
+  })
+})
+
+describe('Improve My CAD events', () => {
+  beforeEach(() => vi.mocked(posthog.capture).mockClear())
+
+  it('captures each step under its own fix_cad_ names, with no typed text', () => {
+    trackFixCadOpened({ category: 'ring' })
+    trackFixCadChangeAdded({ source: 'view', marks: 2 })
+    trackFixCadChangeDeclined()
+    trackFixCadPictureAdded({ count: 1 })
+    trackFixCadSendClicked({ changes: 2, pictures: 1 })
+    trackFixCadClosed({ changes: 2, seconds: 40 })
+    expect(vi.mocked(posthog.capture).mock.calls).toEqual([
+      ['fix_cad_opened', { category: 'ring' }],
+      ['fix_cad_change_added', { source: 'view', marks: 2 }],
+      ['fix_cad_change_declined', undefined],
+      ['fix_cad_picture_added', { count: 1 }],
+      ['fix_cad_send_clicked', { changes: 2, pictures: 1 }],
+      ['fix_cad_closed', { changes: 2, seconds: 40 }],
+    ])
+  })
+})
+
+describe('Improve My CAD call events', () => {
+  beforeEach(() => vi.mocked(posthog.capture).mockClear())
+
+  it('are fix_cad_ events with counts and fixed codes only, never ruby_ sales events', () => {
+    trackFixCadCallStarted()
+    trackFixCadCallConnected()
+    trackFixCadCallFailed({ code: 'mic_denied' })
+    trackFixCadClaimFlagged({ rule: 'number' })
+    trackFixCadCallEnded({ seconds: 40, tool_calls: 2, claim_flags: 1, typed: 0 })
+    expect(vi.mocked(posthog.capture).mock.calls).toEqual([
+      ['fix_cad_call_started', undefined],
+      ['fix_cad_call_connected', undefined],
+      ['fix_cad_call_failed', { code: 'mic_denied' }],
+      ['fix_cad_claim_flagged', { rule: 'number' }],
+      ['fix_cad_call_ended', { seconds: 40, tool_calls: 2, claim_flags: 1, typed: 0 }],
+    ])
+  })
+})
+
+describe('Improve My CAD typed chat events', () => {
+  beforeEach(() => vi.mocked(posthog.capture).mockClear())
+
+  it('count only', () => {
+    trackFixCadTextStarted()
+    trackFixCadTextFailed()
+    trackFixCadTextEnded({ messages: 3, tool_calls: 1, claim_flags: 0 })
+    expect(vi.mocked(posthog.capture).mock.calls).toEqual([
+      ['fix_cad_text_started', undefined],
+      ['fix_cad_text_failed', undefined],
+      ['fix_cad_text_ended', { messages: 3, tool_calls: 1, claim_flags: 0 }],
+    ])
   })
 })

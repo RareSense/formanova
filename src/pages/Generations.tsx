@@ -136,17 +136,35 @@ export default function Generations() {
 
     // Always fetch fresh in background
     const controller = new AbortController();
+    // Runs already on screen (from the cache or from the first pages): a slow page must not
+    // turn them into "Request timed out" (2026-12-10: one 6.9 MB page took 86 s).
+    let shown = Boolean(cached);
     const safetyTimeout = setTimeout(() => {
       console.warn('[Generations] Safety timeout — forcing loading off');
       setGlobalLoading(false);
-      if (!cached) setError('Request timed out. Please try again.');
-      controller.abort();
-    }, 15000);
+      if (!shown) setError('Request timed out. Please try again.');
+    }, 45000);
+    // Without a cache, show runs as their pages land instead of waiting for all of them.
+    // Runs are shown as they land, at most every 2 s. The newest 100 runs can hold only one
+    // visible card (calls and other hidden runs), so showing the first page alone looked like lost work.
+    let lastShown = 0;
+    const onProgress = cached ? undefined : (soFar: WorkflowSummary[]) => {
+      if (controller.signal.aborted) return;
+      const now = Date.now();
+      if (shown && now - lastShown < 2000) return;
+      const visibleSoFar = soFar.filter(w => w.source_type !== 'unknown' && isVisibleGeneration(w));
+      if (!visibleSoFar.length) return;
+      shown = true;
+      lastShown = now;
+      setAllWorkflows(visibleSoFar.map(w => ({ ...w, ...(enrichedRef.current[w.workflow_id] ?? {}) })));
+      setGlobalLoading(false);
+    };
 
     (async () => {
       try {
         if (!cached) setGlobalLoading(true);
-        const rawWorkflows = await listAllMyWorkflows();
+        const rawWorkflows = await listAllMyWorkflows(onProgress);
+        if (controller.signal.aborted) return;
         const visible = rawWorkflows.filter(w => w.source_type !== 'unknown' && isVisibleGeneration(w));
         // A ring and its improvements are separate runs, so they filled a row
         // each while all showing the same ring. The vault knows which belong
@@ -196,7 +214,7 @@ export default function Generations() {
         saveCache(merged, enrichedRef.current);
       } catch (err: any) {
         console.error('[Generations] fetch error:', err);
-        if (err.name !== 'AuthExpiredError' && !cached) {
+        if (err.name !== 'AuthExpiredError' && !shown) {
           setError('Could not load your generation history. Please try again.');
         }
       } finally {
@@ -348,10 +366,9 @@ export default function Generations() {
                 () => withTimeout(getWorkflowDetails(wf.workflow_id), 5000),
                 2,
               );
-              if (!details) {
-                if (!cancelled) applyEnrichment(wf.workflow_id, { thumbnail_url: '' });
-                return;
-              }
+              // Details that could not be read (refused, slow) are NOT "no picture": leave the card
+              // unenriched so it shows and tries again, instead of hiding it and caching that.
+              if (!details) return;
               const thumbnail_url = wf.source_type === 'jewelry_design'
                 ? extractJewelryDesignThumbnail(details.steps ?? [])
                 : extractProductShotThumbnail(details.steps ?? []);
@@ -363,10 +380,7 @@ export default function Generations() {
               () => withTimeout(getWorkflowDetails(wf.workflow_id), 5000),
               2,
             );
-            if (!details) {
-              if (!cancelled) applyEnrichment(wf.workflow_id, { thumbnail_url: '' });
-              return;
-            }
+            if (!details) return; // could not be read: try again next time, never hide the card
             const thumbnail_url = extractPhotoThumbnail(details.steps ?? []);
             if (thumbnail_url) preloadImage(thumbnail_url);
             if (!cancelled) applyEnrichment(wf.workflow_id, { thumbnail_url: thumbnail_url ?? '' });
@@ -389,7 +403,8 @@ export default function Generations() {
         if (enrichedRef.current[w.workflow_id] === pending) delete enrichedRef.current[w.workflow_id];
       });
     };
-  }, [allWorkflows.length, shownIdsKey, globalLoading, resolveGeneratedAssetName]);
+    // Not keyed on the list length: more runs arriving must not restart (and re-request) the shown cards.
+  }, [shownIdsKey, globalLoading, resolveGeneratedAssetName]);
 
   // ── Step 3: Fetch credit audit — throttled, only visible page items first
   const auditFetchedRef = useRef<Set<string>>(new Set());
@@ -458,7 +473,7 @@ export default function Generations() {
         if (!audited.has(w.workflow_id)) auditFetchedRef.current.delete(w.workflow_id);
       });
     };
-  }, [allWorkflows.length, shownIdsKey, globalLoading]);
+  }, [shownIdsKey, globalLoading]);
 
   return (
     <>

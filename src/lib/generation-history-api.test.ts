@@ -41,19 +41,65 @@ describe('generation-history-api URL shapes', () => {
     const page = (start: number, n: number) => Array.from({ length: n }, (_, i) => (
       { workflow_id: `w${start + i}`, name: 'jewelry_photoshoots_generator', status: 'completed' }
     ));
-    mockAuthFetch
-      .mockReturnValueOnce(okJson(page(0, 100)))
-      .mockReturnValueOnce(okJson(page(100, 100)))
-      .mockReturnValueOnce(okJson(page(200, 58)));
+    const sizes: Record<number, number> = { 0: 100, 100: 100, 200: 58 };
+    mockAuthFetch.mockImplementation((url: string) => {
+      const offset = Number(/offset=(\d+)/.exec(url)?.[1]);
+      return okJson(page(offset, sizes[offset] ?? 0));
+    });
 
     const workflows = await listAllMyWorkflows();
     expect(workflows).toHaveLength(258);
-    expect(workflows[257].workflow_id).toBe('w257');
-    expect(mockAuthFetch.mock.calls.map(([url]) => url)).toEqual([
-      '/history/workflows/me?limit=100&offset=0',
-      '/history/workflows/me?limit=100&offset=100',
-      '/history/workflows/me?limit=100&offset=200',
-    ]);
+    expect(workflows.map((w) => w.workflow_id)).toEqual(page(0, 258).map((w) => w.workflow_id));
+    expect(mockAuthFetch.mock.calls[0][0]).toBe('/history/workflows/me?limit=100&offset=0');
+  });
+
+  it('listAllMyWorkflows asks for the later pages at the same time, so 1,700 runs load in a few seconds', async () => {
+    const page = (start: number, n: number) => Array.from({ length: n }, (_, i) => (
+      { workflow_id: `w${start + i}`, name: 'jewelry_photoshoots_generator', status: 'completed' }
+    ));
+    let open = 0;
+    let most = 0;
+    mockAuthFetch.mockImplementation(async (url: string) => {
+      const offset = Number(/offset=(\d+)/.exec(url)?.[1]);
+      open += 1; most = Math.max(most, open);
+      await new Promise((r) => setTimeout(r, 5));
+      open -= 1;
+      return okJson(page(offset, offset < 1700 ? Math.min(100, 1700 - offset) : 0));
+    });
+
+    const workflows = await listAllMyWorkflows();
+    expect(workflows).toHaveLength(1700);
+    expect(workflows[1699].workflow_id).toBe('w1699');
+    expect(new Set(workflows.map((w) => w.workflow_id)).size).toBe(1700);
+    expect(most).toBeGreaterThan(1);
+  });
+
+  it('a slow page is asked for again in pieces of 10: one heavy run no longer holds back the list', async () => {
+    const page = (start: number, n: number) => Array.from({ length: n }, (_, i) => (
+      { workflow_id: `w${start + i}`, name: 'jewelry_photoshoots_generator', status: 'completed', created_at: `2026-01-01T00:00:${String(9999 - start - i).padStart(4, '0')}` }
+    ));
+    const heavy = 805;
+    mockAuthFetch.mockImplementation(async (url: string, opts?: { signal?: AbortSignal }) => {
+      const limit = Number(/limit=(\d+)/.exec(url)?.[1]);
+      const offset = Number(/offset=(\d+)/.exec(url)?.[1]);
+      const total = 1200;
+      const rows = page(offset, Math.max(0, Math.min(limit, total - offset)));
+      // The 100-run page holding the heavy run never comes back by itself (until aborted).
+      if (limit === 100 && offset <= heavy && heavy < offset + 100) {
+        return new Promise((_, reject) => opts?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+      }
+      return okJson(rows);
+    });
+    const seen: number[] = [];
+    const workflows = await listAllMyWorkflows((soFar) => seen.push(soFar.length), 20);
+    expect(workflows).toHaveLength(1200);
+    expect(workflows.map((w) => w.workflow_id).slice(800, 810)).toEqual(Array.from({ length: 10 }, (_, i) => `w${800 + i}`));
+    expect(new Set(workflows.map((w) => w.workflow_id)).size).toBe(1200);
+    // The page asked for again as ten pieces of 10.
+    expect(mockAuthFetch.mock.calls.filter(([u]) => /limit=10&/.test(u as string))).toHaveLength(10);
+    // Progress came first with the first page, newest first, and grew.
+    expect(seen[0]).toBe(100);
+    expect(seen[seen.length - 1]).toBe(1200);
   });
 
   it('listAllMyWorkflows stops after one request when the user has fewer than 100 runs', async () => {

@@ -182,6 +182,18 @@ export const cadImproveRun = (): AdminGenerationDetail => ({
       material: { alloy: '18k_yellow_gold' },
       llm_tier: 'gpt_6_astra_openai',
       analysis_tier: null,
+      // The customer's notes from Improve My CAD (backend resolves the asset ids to pictures).
+      fix_request: {
+        schema: 1,
+        changes: [
+          { text: 'thinner band', source: 'view', marked_asset_id: '44444444-4444-4444-8444-444444444444', marked_picture: art(67, 'image/jpeg', 20480) },
+          { text: 'bigger centre stone', source: 'words' },
+        ],
+        images: [{ asset_id: '55555555-5555-4555-8555-555555555555', comment: 'like this', picture: art(68, 'image/jpeg', 30720) }],
+        edited_request: { words: 'a ring with a thinner band', weight: '4 g' },
+        notes: 'please keep the stone setting',
+        call_session_id: 'fix-1',
+      },
     },
     cad_improve: {
       set_id: '11111111-1111-4111-8111-111111111111',
@@ -203,6 +215,43 @@ export const cadImproveRun = (): AdminGenerationDetail => ({
       validation_status: 'applied',
     } }),
   ],
+});
+
+const fixContext = {
+  piece_type: { status: 'known', value: 'ring', source: 'requested' },
+  changes: ['thinner band'],
+  can_send: false,
+};
+
+export const fixCadVoiceRun = (): AdminGenerationDetail => ({
+  ...base('fix_cad_voice_session', 0, 0),
+  input_payload: { payload: { language: 'en', sdp: 'v=0 offer', call_session_id: 'fix-1', fix_context: fixContext } },
+  steps: [step('fix_cad_voice_session', { result: { sdp: 'v=0 answer', greeting: 'Start now.', language: 'en' } })],
+});
+
+export const fixCadTextRun = (): AdminGenerationDetail => ({
+  ...base('fix_cad_text_turn', 0, 0),
+  input_payload: { payload: {
+    language: 'en', call_session_id: 'fix-1', fix_context: fixContext, previous_id: null, text: 'the band is thick',
+    screen_notes: ['The user drew a mark.'], said: [], awaiting_tap: false, tool_outputs: null,
+  } },
+  steps: [step('fix_cad_text_turn', { result: {
+    response_id: 'resp_1', reply: 'Show me where.', flags: [],
+    tool_calls: [{ call_id: 'c1', name: 'show_drawing_tools', arguments: '{}' }],
+  } })],
+});
+
+export const fixCadPostCallRun = (): AdminGenerationDetail => ({
+  ...base('fix_cad_post_call', 0, 0),
+  input_payload: { payload: {
+    purpose: 'cad_fix', cad_asset_id: '33333333-3333-4333-8333-333333333333', call_session_id: 'fix-1', mode: 'text', reason: 'user',
+    started_at: '2026-12-09T08:00:00Z', ended_at: '2026-12-09T08:03:00Z',
+    turns: [{ role: 'client', text: 'the band is thick' }, { role: 'ruby', text: 'Show me where.' }],
+    changes: [{ n: 1, text: 'thinner band', source: 'view', marks: 2, added_in_this_call: true }],
+  } },
+  steps: [step('fix_cad_save_call', { result: {
+    turns: [{ role: 'client', text: 'the band is thick' }], raw_count: 2, clean_count: 2, purpose: 'cad_fix',
+  } })],
 });
 
 export const unknownRun = (): AdminGenerationDetail => ({
@@ -308,6 +357,9 @@ export const syntheticOddRun = (): AdminGenerationDetail => ({
  * synthetic unknowns. Every new workflow adds an entry here (AI_RULES.md section 13).
  */
 export const FIXTURES: Record<string, () => AdminGenerationDetail> = {
+  fix_cad_voice_session: fixCadVoiceRun,
+  fix_cad_text_turn: fixCadTextRun,
+  fix_cad_post_call: fixCadPostCallRun,
   Product_shot_pipeline: () => lowPhotoRun('Product_shot_pipeline', true),
   Product_shot_pipeline_higher_tier: productShotRun,
   Product_shot_pipeline_higher_tier_4k: () => renamed(productShotRun(), 'Product_shot_pipeline_higher_tier_4k'),
