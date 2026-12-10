@@ -9,6 +9,7 @@ const TABS = [
   { label: 'CAD Queue', to: '/admin/cad-queue' },
   { label: 'Ruby Calls', to: '/admin/ruby-calls' },
   { label: 'Ruby Orders', to: '/admin/ruby-orders' },
+  { label: 'Ruby Surveys', to: '/admin/ruby-surveys' },
   { label: 'Feedback', to: '/admin/feedback' },
   { label: 'AI Fixes', to: '/admin/ai-fixes' },
   { label: 'Brands', to: '/admin/brands' },

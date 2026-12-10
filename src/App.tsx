@@ -85,6 +85,8 @@ const AdminGenerationsPage = lazyWithRetry(() => import("./pages/AdminGeneration
 const AdminRhinoUsersPage = lazyWithRetry(() => import("./pages/AdminRhinoUsersPage"));
 const AdminCadQueuePage = lazyWithRetry(() => import("./pages/AdminCadQueuePage"));
 const AdminRubyCallsPage = lazyWithRetry(() => import("./pages/AdminRubyCallsPage"));
+const AdminRubySurveysPage = lazyWithRetry(() => import("./pages/AdminRubySurveysPage"));
+const TalkPage = lazyWithRetry(() => import("./pages/TalkPage"));
 const AdminRubyBillingPage = lazyWithRetry(() => import("./pages/AdminRubyBillingPage"));
 const AdminBrandsPage = lazyWithRetry(() => import("./pages/AdminBrandsPage"));
 const AdminGenerationDetailPage = lazyWithRetry(() => import("./pages/AdminGenerationDetailPage"));
@@ -220,6 +222,8 @@ const MainApp = () => (
 
                   {/* Protected routes - require sign in */}
                   <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+                  {/* Ruby survey call from a link (signed in). New first path part: nginx app list needs "talk". */}
+                  <Route path="/talk/:token" element={<ProtectedRoute><TalkPage /></ProtectedRoute>} />
                   <Route path="/generations" element={<ProtectedRoute><Generations /></ProtectedRoute>} />
                   <Route path="/credits" element={<ProtectedRoute><Credits /></ProtectedRoute>} />
                   <Route path="/my-shopify-store" element={<ProtectedRoute><MyShopifyStore /></ProtectedRoute>} />
@@ -253,6 +257,7 @@ const MainApp = () => (
                     <Route path="rhino-users" element={<AdminRhinoUsersPage />} />
                     <Route path="cad-queue" element={<AdminCadQueuePage />} />
                     <Route path="ruby-calls" element={<AdminRubyCallsPage />} />
+                    <Route path="ruby-surveys" element={<AdminRubySurveysPage />} />
                     <Route path="ruby-orders" element={<AdminRubyBillingPage />} />
                     <Route path="brands" element={<AdminBrandsPage />} />
                     <Route path="feedback" element={<AdminFeedbackPage />} />
