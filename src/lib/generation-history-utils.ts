@@ -2,7 +2,7 @@ import { type WorkflowSummary } from '@/lib/generation-history-api';
 import { type UserAsset } from '@/lib/assets-api';
 import type { CadRestoreSeed, CadRing } from '@/lib/cad-versions-api';
 
-const CACHE_KEY = 'formanova_gen_cache_v5';
+const CACHE_KEY = 'formanova_gen_cache_v6';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 export interface CachePayload {
