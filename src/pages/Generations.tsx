@@ -2,7 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, AlertCircle } from 'lucide-react';
+import { ArrowLeft, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { reloadPreservingSession } from '@/lib/reload-utils';
@@ -53,6 +53,9 @@ export default function Generations() {
 
   const [allWorkflows, setAllWorkflows] = useState<WorkflowSummary[]>([]);
   const [globalLoading, setGlobalLoading] = useState(true);
+  /** Runs still arriving after the first ones are on screen (2026-12-10: so a partial list never looks like lost work). */
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadedCount, setLoadedCount] = useState(0);
   // Bumped when an inline upscale completes, to re-fetch the list so the new
   // upscaled generation appears as its own entry.
   const [refreshKey, setRefreshKey] = useState(0);
@@ -150,6 +153,8 @@ export default function Generations() {
       const visibleSoFar = soFar.filter(w => w.source_type !== 'unknown' && isVisibleGeneration(w));
       if (!visibleSoFar.length) return;
       shown = true;
+      setLoadingMore(true);
+      setLoadedCount(soFar.length);
       setAllWorkflows(visibleSoFar.map(w => ({ ...w, ...(enrichedRef.current[w.workflow_id] ?? {}) })));
       setGlobalLoading(false);
     };
@@ -214,6 +219,7 @@ export default function Generations() {
       } finally {
         clearTimeout(safetyTimeout);
         setGlobalLoading(false);
+        if (!controller.signal.aborted) setLoadingMore(false);
       }
     })();
 
@@ -504,6 +510,13 @@ export default function Generations() {
             </p>
           </div>
         </motion.div>
+
+        {loadingMore && !error && (
+          <p role="status" className="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            Loading all your generations… {loadedCount} so far
+          </p>
+        )}
 
         {error && (
           <motion.div
