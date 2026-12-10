@@ -50,16 +50,20 @@ describe('Revise My CAD entry', () => {
     expect(screen.queryByRole('button', { name: 'Revise My CAD' })).toBeNull();
   });
 
-  it('opens a popup with exactly two options and their short lines, nothing else', () => {
+  it('opens a popup with one title and two options of the same style, nothing else', () => {
     vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
     view();
     fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
     const dialog = screen.getByRole('dialog');
-    const options = Array.from(dialog.querySelectorAll('button')).filter((b) => !/close/i.test(b.textContent ?? ''));
+    expect(screen.getByRole('heading', { name: 'How do you want to revise?' })).toBeTruthy();
+    const options = Array.from(dialog.querySelectorAll('button[data-option]'));
     expect(options.map((b) => b.textContent)).toEqual(['Call AITalk and draw.', 'No callDraw and write.']);
+    expect(options[0].className).toBe(options[1].className);
     expect(dialog.querySelectorAll('p')).toHaveLength(0);
     expect(dialog.querySelector('select, [role="combobox"]')).toBeNull();
     expect(dialog.textContent).not.toMatch(/team/i);
+    // The dialog takes focus on open, not an option (no ring on open).
+    expect(options).not.toContain(document.activeElement);
   });
 
   it.each([['Call AI', 'call'], ['No call', 'nocall']])('%s opens the screen over the page in %s mode, the page stays mounted', (label, mode) => {
