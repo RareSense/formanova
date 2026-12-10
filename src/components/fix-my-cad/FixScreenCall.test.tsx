@@ -113,7 +113,7 @@ describe('Improve My CAD on the call', () => {
     await open(false, false);
     expect(engine.start).toHaveBeenCalledOnce();
     expect(screen.getByText(/^00:0\d$/)).toBeTruthy();
-    for (const name of ['Mute', 'Captions', 'Chat', 'End call', 'Close Improve My CAD']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    for (const name of ['Mute', 'Captions', 'Chat', 'End call', 'Close Revise My CAD']) expect(screen.getByRole('button', { name })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Language' })).toBeTruthy();
     expect(screen.queryByRole('toolbar', { name: 'Drawing tools' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Your piece' })).toBeNull();

@@ -112,7 +112,6 @@ export function CadResultActions({
 }: CadResultActionsProps) {
   const showImprove = Boolean(latestVersionLabel && onImproveFromVersion);
   const press = onFixMyCad ?? onImproveFromVersion;
-  const PressIcon = Sparkles;
 
   if (layout === 'row') {
     const width = 'pointer-events-auto w-full min-w-0';
@@ -123,11 +122,11 @@ export function CadResultActions({
             type="button"
             onClick={press}
             disabled={improveDisabled || improveExhausted || improveRetired}
-            title={improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? 'Revise My CAD' : `Improve from ${latestVersionLabel}`}
+            title={improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? undefined : `Improve from ${latestVersionLabel}`}
             className={cn(width, IMPROVE_BASE, CAD_RESULT_ACTION_ROW_SIZE)}
           >
-            <PressIcon className="h-4 w-4 shrink-0" />
-            <span className="truncate">{improveExhausted || improveRetired ? "Can't improve" : onFixMyCad ? 'Revise My CAD' : `Improve ${latestVersionLabel}`}</span>
+            {!onFixMyCad && <Sparkles className="h-4 w-4 shrink-0" />}
+            <span className="truncate">{improveExhausted || improveRetired ? "Can't improve" : onFixMyCad ? FIX_MY_CAD_LABEL : `Improve ${latestVersionLabel}`}</span>
             {onFixMyCad && fixMyCadDraft && !improveExhausted && !improveRetired && (
               <span className="shrink-0 border border-current px-1.5 font-mono text-[10px] uppercase leading-4 tracking-wider">Draft</span>
             )}
@@ -163,8 +162,11 @@ export function CadResultActions({
           title={improveDisabled && !improveExhausted && !improveRetired ? 'This version cannot be improved' : undefined}
           className={cn('pointer-events-auto', CAD_RESULT_ACTION_WIDTH, IMPROVE_BASE, CAD_RESULT_ACTION_SIZE)}
         >
-          <PressIcon className="h-[18px] w-[18px] shrink-0" />
-          {improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? 'Revise My CAD' : `Improve from ${latestVersionLabel}`}
+          {!onFixMyCad && <Sparkles className="h-[18px] w-[18px] shrink-0" />}
+          {improveExhausted || improveRetired ? "Can't be improved" : onFixMyCad ? FIX_MY_CAD_LABEL : `Improve from ${latestVersionLabel}`}
+          {onFixMyCad && fixMyCadDraft && !improveExhausted && !improveRetired && (
+            <span className="shrink-0 border border-current px-1.5 font-mono text-[10px] uppercase leading-4 tracking-wider">Draft</span>
+          )}
         </button>
       )}
       <CadDownloadMenu
