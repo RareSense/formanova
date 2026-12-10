@@ -138,6 +138,10 @@ export function SendConfirm({ assetId, draft, originalWords = '', send, sent, se
           <p className="text-base font-semibold">
             Submit {count === 1 ? '1 change' : `${count} changes`} to improve your CAD for {price} credits?
           </p>
+          <ol aria-label="Your changes" className="mt-3 flex max-h-40 list-decimal flex-col gap-1 overflow-y-auto border border-border py-2 pl-8 pr-3 text-sm">
+            {draft.changes.map((change) => <li key={change.id} className="break-words">{change.text}</li>)}
+            {(draft.removedPhotos ?? []).map((n) => <li key={`removed-${n}`}>Removed photo {n + 1}</li>)}
+          </ol>
           <p className="mt-2 text-sm text-muted-foreground">
             You have {send.creditsAvailable ?? 'an unknown number of'} credits. Nothing is charged until you press Yes, submit.
           </p>

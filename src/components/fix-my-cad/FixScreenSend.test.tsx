@@ -4,7 +4,7 @@
  * cannot be improved never reaches the server, and only a started improve
  * counts as sent.
  */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { forwardRef, useEffect } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -92,6 +92,9 @@ describe('Submit my changes, send switched on', () => {
     await press('Submit my changes');
     expect(sheet().textContent).toMatch(/140 credits/);
     expect(sheet().textContent).toMatch(/300 credits/);
+    // Owner 2026-12-10: the changes are summed up before Yes, submit.
+    const list = within(sheet()).getByRole('list', { name: 'Your changes' });
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/make the band thinner/i)]);
     expect(sheet().textContent).toMatch(/Nothing is charged until you press/);
     expect(startImproveFromVersion).not.toHaveBeenCalled();
     await press('Not now');
