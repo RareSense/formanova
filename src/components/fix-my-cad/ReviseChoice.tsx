@@ -1,20 +1,14 @@
 /**
- * The Revise My CAD popup (owner 2026-12-10): one bold title, two stacked options
- * of exactly the same size and style. "Talk it through" opens the screen with
- * Ruby; "Mark it up" opens it with no call and no AI. Close (X, Escape, tap outside)
- * changes nothing.
+ * The Revise My CAD popup (owner 2026-12-10), in the style of the Done For You
+ * popup: accent border, display heading, the site's own large buttons. Two equal
+ * options: "Talk it through" opens the screen with Ruby; "Mark it up" opens it
+ * with no call and no AI. Close (X, Escape, tap outside) changes nothing.
  */
-import { useRef } from 'react';
 import { PenLine, Phone } from 'lucide-react';
-import { CAD_RESULT_ACTION_SIZE } from '@/components/downloads/CadDownloadMenu';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { cn } from '@/lib/utils';
 
 export type ReviseMode = 'call' | 'nocall';
-
-/** The CAD page's own button size (the Download / Revise bar), in the site's outline Button, with a dark border. */
-const OPTION = cn(CAD_RESULT_ACTION_SIZE, 'w-full rounded-none border-2 border-foreground bg-muted/40 font-bold text-foreground shadow-none hover:bg-muted focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:bg-muted');
 
 /** Every word of the popup, in one place, so the owner's wording can be swapped here. */
 const REVISE_WORDS = {
@@ -29,26 +23,33 @@ const OPTIONS = [
 ];
 
 export function ReviseChoice({ onPick, onClose }: { onPick: (mode: ReviseMode) => void; onClose: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
-        ref={box}
         aria-describedby={undefined}
-        // The dialog takes focus, not the first option: no ring on open.
-        onOpenAutoFocus={(e) => { e.preventDefault(); box.current?.focus(); }}
-        // Plain and flat (owner): no shadow, glow or ring; one dark border.
-        className="flex w-[min(420px,calc(100vw-32px))] max-w-none flex-col gap-6 rounded-none border-2 border-foreground p-6 shadow-none focus:outline-none sm:rounded-none"
+        // No focus ring on a button when it opens (as Done For You); Tab still shows it.
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="max-w-[420px] border-2 border-[hsl(var(--formanova-hero-accent))] p-8 text-center"
       >
-        <DialogTitle className="px-8 text-center font-body text-2xl font-bold normal-case leading-tight tracking-normal">{REVISE_WORDS.title}</DialogTitle>
-        <div className="flex flex-col gap-4">
+        <DialogTitle asChild>
+          <h2 className="font-display text-3xl leading-tight tracking-wide sm:text-4xl">{REVISE_WORDS.title}</h2>
+        </DialogTitle>
+        <div className="mt-4 flex flex-col gap-5">
           {OPTIONS.map(({ mode, Icon, label, line }) => (
-            <div key={mode} className="flex flex-col gap-1.5">
-              <Button type="button" variant="outline" data-option={mode} aria-describedby={`revise-${mode}`} onClick={() => onPick(mode)} className={OPTION}>
-                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <div key={mode} className="flex flex-col gap-2">
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                data-option={mode}
+                aria-describedby={`revise-${mode}`}
+                onClick={() => onPick(mode)}
+                className="w-full border-2 border-foreground"
+              >
+                <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
                 {label}
               </Button>
-              <p id={`revise-${mode}`} className="text-center text-sm text-muted-foreground">{line}</p>
+              <p id={`revise-${mode}`} className="text-sm text-muted-foreground">{line}</p>
             </div>
           ))}
         </div>

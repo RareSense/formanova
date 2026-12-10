@@ -64,10 +64,9 @@ describe('Revise My CAD entry', () => {
     expect(screen.getByText('Draw and write, no call.')).toBeTruthy();
     expect(dialog.querySelectorAll('p')).toHaveLength(2);
     expect(options[0].className).toBe(options[1].className);
-    // Plain and flat (owner): no shadow, glow or ring on the popup or its options.
-    expect(dialog.className).toContain('shadow-none');
-    expect(`${dialog.className} ${options[0].className}`).not.toMatch(/shadow-(?!none)|ring-[1-9]|blur|glow/);
-    expect(screen.getByRole('heading').className).toContain('normal-case');
+    // The Done For You popup's look: accent border, display heading.
+    expect(dialog.className).toContain('border-[hsl(var(--formanova-hero-accent))]');
+    expect(screen.getByRole('heading').className).toContain('font-display');
     expect(dialog.querySelector('select, [role="combobox"]')).toBeNull();
     expect(dialog.textContent).not.toMatch(/team/i);
     // The dialog takes focus on open, not an option (no ring on open).
