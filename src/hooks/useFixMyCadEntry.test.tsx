@@ -57,24 +57,28 @@ describe('Revise My CAD entry', () => {
     const dialog = screen.getByRole('dialog');
     expect(screen.getByRole('heading', { name: 'How do you want to revise?' })).toBeTruthy();
     const options = Array.from(dialog.querySelectorAll('button[data-option]'));
-    expect(options.map((b) => b.textContent)).toEqual(['Call AITalk and draw.', 'No callDraw and write.']);
+    expect(options.map((b) => b.textContent)).toEqual(['Talk it through', 'Mark it up']);
+    // The short line sits under each button and describes it.
+    expect(screen.getByRole('button', { name: 'Talk it through' }).getAttribute('aria-describedby')).toBeTruthy();
+    expect(screen.getByText('Call with AI and draw.')).toBeTruthy();
+    expect(screen.getByText('Draw and write, no call.')).toBeTruthy();
+    expect(dialog.querySelectorAll('p')).toHaveLength(2);
     expect(options[0].className).toBe(options[1].className);
     // Plain and flat (owner): no shadow, glow or ring on the popup or its options.
     expect(dialog.className).toContain('shadow-none');
-    expect(`${dialog.className} ${options[0].className}`).not.toMatch(/shadow-(?!none)|ring-|blur|glow/);
+    expect(`${dialog.className} ${options[0].className}`).not.toMatch(/shadow-(?!none)|ring-[1-9]|blur|glow/);
     expect(screen.getByRole('heading').className).toContain('normal-case');
-    expect(dialog.querySelectorAll('p')).toHaveLength(0);
     expect(dialog.querySelector('select, [role="combobox"]')).toBeNull();
     expect(dialog.textContent).not.toMatch(/team/i);
     // The dialog takes focus on open, not an option (no ring on open).
     expect(options).not.toContain(document.activeElement);
   });
 
-  it.each([['Call AI', 'call'], ['No call', 'nocall']])('%s opens the screen over the page in %s mode, the page stays mounted', (label, mode) => {
+  it.each([['Talk it through', 'call'], ['Mark it up', 'nocall']])('%s opens the screen over the page in %s mode, the page stays mounted', (label, mode) => {
     vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
     view('/image-to-cad?tab=2');
     fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${label}`) }));
+    fireEvent.click(screen.getByRole('button', { name: label }));
     return waitFor(() => expect(screen.getByText(`overlay ${mode} a2`)).toBeTruthy()).then(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(overlay).toHaveBeenLastCalledWith(expect.objectContaining({ from: '/image-to-cad?tab=2' }));
@@ -86,7 +90,7 @@ describe('Revise My CAD entry', () => {
     vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
     view('/image-to-cad?tab=2');
     fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
-    fireEvent.click(screen.getByRole('button', { name: /^No call/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Mark it up/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'shut' }));
     expect(screen.queryByText(/overlay/)).toBeNull();
     expect(screen.getByTestId('at').textContent).toBe('/image-to-cad?tab=2');
@@ -107,7 +111,7 @@ describe('Revise My CAD entry', () => {
     vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
     view({ pathname: '/image-to-cad/fix/a7', state: { from: '/text-to-cad' } });
     expect(screen.getByTestId('at').textContent).toBe('/text-to-cad');
-    fireEvent.click(screen.getByRole('button', { name: /^Call AI/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Talk it through/ }));
     return waitFor(() => expect(screen.getByText('overlay call a7')).toBeTruthy());
   });
 
