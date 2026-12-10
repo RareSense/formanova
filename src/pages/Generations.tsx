@@ -145,13 +145,17 @@ export default function Generations() {
       if (!shown) setError('Request timed out. Please try again.');
     }, 45000);
     // Without a cache, show runs as their pages land instead of waiting for all of them.
-    // Shown once, with the first page: re-setting the list on every later page restarted the
-    // thumbnail loading each time, so cards stayed empty until everything had arrived.
+    // Runs are shown as they land, at most every 2 s. The newest 100 runs can hold only one
+    // visible card (calls and other hidden runs), so showing the first page alone looked like lost work.
+    let lastShown = 0;
     const onProgress = cached ? undefined : (soFar: WorkflowSummary[]) => {
-      if (controller.signal.aborted || shown) return;
+      if (controller.signal.aborted) return;
+      const now = Date.now();
+      if (shown && now - lastShown < 2000) return;
       const visibleSoFar = soFar.filter(w => w.source_type !== 'unknown' && isVisibleGeneration(w));
       if (!visibleSoFar.length) return;
       shown = true;
+      lastShown = now;
       setAllWorkflows(visibleSoFar.map(w => ({ ...w, ...(enrichedRef.current[w.workflow_id] ?? {}) })));
       setGlobalLoading(false);
     };
@@ -399,7 +403,8 @@ export default function Generations() {
         if (enrichedRef.current[w.workflow_id] === pending) delete enrichedRef.current[w.workflow_id];
       });
     };
-  }, [allWorkflows.length, shownIdsKey, globalLoading, resolveGeneratedAssetName]);
+    // Not keyed on the list length: more runs arriving must not restart (and re-request) the shown cards.
+  }, [shownIdsKey, globalLoading, resolveGeneratedAssetName]);
 
   // ── Step 3: Fetch credit audit — throttled, only visible page items first
   const auditFetchedRef = useRef<Set<string>>(new Set());
@@ -468,7 +473,7 @@ export default function Generations() {
         if (!audited.has(w.workflow_id)) auditFetchedRef.current.delete(w.workflow_id);
       });
     };
-  }, [allWorkflows.length, shownIdsKey, globalLoading]);
+  }, [shownIdsKey, globalLoading]);
 
   return (
     <>
