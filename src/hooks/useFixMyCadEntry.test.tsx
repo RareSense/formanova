@@ -16,6 +16,8 @@ vi.mock('@/components/fix-my-cad/FixMyCadOverlay', () => ({
     return <div>overlay {props.mode} {props.assetId}<button type="button" onClick={props.onClose}>shut</button></div>;
   },
 }));
+const admin = vi.hoisted(() => ({ on: false }));
+vi.mock('@/lib/admin-utils', () => ({ isAdminEmail: () => admin.on }));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'owner@example.com' } }) }));
 
 const mounts = vi.fn();
@@ -41,7 +43,7 @@ const view = (entry: string | { pathname: string; state: unknown } = '/image-to-
   </MemoryRouter>,
 );
 
-afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
+afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); admin.on = false; sessionStorage.clear(); });
 
 describe('Revise My CAD entry', () => {
   it('leaves the button off for people off the allow list', () => {
@@ -50,23 +52,81 @@ describe('Revise My CAD entry', () => {
     expect(screen.queryByRole('button', { name: 'Revise My CAD' })).toBeNull();
   });
 
-  it('opens a popup with exactly two options and their short lines, nothing else', () => {
+  it('with the no-call flag on, shows two cards (icon, title, line, button) and the footer, nothing else', () => {
+    vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
+    vi.stubEnv('VITE_FIX_MY_CAD_NO_CALL', 'true');
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
+    const dialog = screen.getByRole('dialog');
+    expect(screen.getByRole('heading', { name: 'How do you want to revise your CAD?' })).toBeTruthy();
+    const options = Array.from(dialog.querySelectorAll('button[data-option]'));
+    expect(options.map((b) => b.textContent)).toEqual(['Start AI call', 'Revise manually']);
+    for (const words of ['Talk to AI', 'Speak and draw on your CAD to explain changes.', 'Draw and write',
+      'Mark your CAD and write what needs to change.', 'Review your changes before submitting.']) {
+      expect(screen.getByText(words)).toBeTruthy();
+    }
+    expect(dialog.querySelectorAll('section svg')).toHaveLength(2);
+    // Thin borders, no shadow or glow; the site's display heading.
+    expect(dialog.className).toContain('shadow-none');
+    expect(dialog.className).not.toMatch(/shadow-(?!none)|blur|glow/);
+    expect(screen.getByRole('heading').className).toContain('font-display');
+    expect(dialog.querySelector('select, [role="combobox"]')).toBeNull();
+    expect(dialog.textContent).not.toMatch(/team/i);
+    // The dialog takes focus on open, not an option (no ring on open).
+    expect(options).not.toContain(document.activeElement);
+  });
+
+  // Owner 2026-12-10: "Mark it up" stays hidden until the second option is decided.
+  it('with the no-call flag off, offers only the Talk to AI card under "Revise your CAD"', () => {
     vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
     view();
     fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
     const dialog = screen.getByRole('dialog');
-    const options = Array.from(dialog.querySelectorAll('button')).filter((b) => !/close/i.test(b.textContent ?? ''));
-    expect(options.map((b) => b.textContent)).toEqual(['Call AITalk and draw.', 'No callDraw and write.']);
-    expect(dialog.querySelectorAll('p')).toHaveLength(0);
-    expect(dialog.querySelector('select, [role="combobox"]')).toBeNull();
-    expect(dialog.textContent).not.toMatch(/team/i);
+    expect(screen.getByRole('heading', { name: 'Revise your CAD' })).toBeTruthy();
+    expect(Array.from(dialog.querySelectorAll('button[data-option]')).map((b) => b.textContent)).toEqual(['Start AI call']);
+    expect(screen.getByText('Talk to AI')).toBeTruthy();
+    expect(screen.getByText('Speak and draw on your CAD to explain changes.')).toBeTruthy();
+    expect(dialog.textContent).not.toMatch(/draw and write|revise manually/i);
   });
 
-  it.each([['Call AI', 'call'], ['No call', 'nocall']])('%s opens the screen over the page in %s mode, the page stays mounted', (label, mode) => {
+  it('never shows the no-call link to someone who is not an admin', () => {
     vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
+    expect(screen.queryByRole('button', { name: 'Show no-call option' })).toBeNull();
+  });
+
+  it('an admin can show Draw and write with a small link; it stays shown for the tab', async () => {
+    vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
+    admin.on = true;
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show no-call option' }));
+    expect(screen.getByRole('heading', { name: 'How do you want to revise your CAD?' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show no-call option' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Revise manually' }));
+    await waitFor(() => expect(screen.getByText('overlay nocall a2')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'shut' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
+    expect(screen.getByRole('button', { name: 'Revise manually' })).toBeTruthy();
+  });
+
+  it('with the flag on, admins see both options and no link', () => {
+    vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
+    vi.stubEnv('VITE_FIX_MY_CAD_NO_CALL', 'true');
+    admin.on = true;
+    view();
+    fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
+    expect(screen.getByRole('button', { name: 'Revise manually' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show no-call option' })).toBeNull();
+  });
+
+  it.each([['Start AI call', 'call'], ['Revise manually', 'nocall']])('%s opens the screen over the page in %s mode, the page stays mounted', (label, mode) => {
+    vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
+    vi.stubEnv('VITE_FIX_MY_CAD_NO_CALL', 'true');
     view('/image-to-cad?tab=2');
     fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${label}`) }));
+    fireEvent.click(screen.getByRole('button', { name: label }));
     return waitFor(() => expect(screen.getByText(`overlay ${mode} a2`)).toBeTruthy()).then(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(overlay).toHaveBeenLastCalledWith(expect.objectContaining({ from: '/image-to-cad?tab=2' }));
@@ -76,9 +136,10 @@ describe('Revise My CAD entry', () => {
 
   it('closing the screen leaves the page as it was: same address, never remounted', async () => {
     vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
+    vi.stubEnv('VITE_FIX_MY_CAD_NO_CALL', 'true');
     view('/image-to-cad?tab=2');
     fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
-    fireEvent.click(screen.getByRole('button', { name: /^No call/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Revise manually' }));
     fireEvent.click(await screen.findByRole('button', { name: 'shut' }));
     expect(screen.queryByText(/overlay/)).toBeNull();
     expect(screen.getByTestId('at').textContent).toBe('/image-to-cad?tab=2');
@@ -99,7 +160,7 @@ describe('Revise My CAD entry', () => {
     vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
     view({ pathname: '/image-to-cad/fix/a7', state: { from: '/text-to-cad' } });
     expect(screen.getByTestId('at').textContent).toBe('/text-to-cad');
-    fireEvent.click(screen.getByRole('button', { name: /^Call AI/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start AI call' }));
     return waitFor(() => expect(screen.getByText('overlay call a7')).toBeTruthy());
   });
 

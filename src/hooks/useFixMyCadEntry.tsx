@@ -8,6 +8,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ReviseChoice, type ReviseMode } from '@/components/fix-my-cad/ReviseChoice';
+import { isAdminEmail } from '@/lib/admin-utils';
 import { isFixMyCadEnabled } from '@/lib/feature-flags';
 import { hasLocalDraft } from '@/lib/fix-my-cad/storage';
 
@@ -32,6 +33,7 @@ export function useFixMyCadEntry(
     <>
       {choosing && (
         <ReviseChoice
+          admin={isAdminEmail(email)}
           onClose={() => setChoosing(null)}
           onPick={(mode) => {
             setOpen({ assetId: choosing, mode, from: `${location.pathname}${location.search}` });
