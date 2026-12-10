@@ -128,7 +128,7 @@ describe('submitting on the call', () => {
     await addOne();
     expect(await tool('open_send_confirm')).toMatchObject({ ok: true, sending_available: true });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(card().textContent).toMatch(/1 change · 140 credits/);
+    expect(card().textContent).toMatch(/This revision · 140 credits/);
     expect(within(card()).getByRole('button', { name: 'Yes, submit' })).toBeTruthy();
     expect(within(card()).getByRole('button', { name: 'Not now' })).toBeTruthy();
     expect(startImproveFromVersion).not.toHaveBeenCalled();
@@ -167,7 +167,7 @@ describe('submitting on the call', () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(engine.end).not.toHaveBeenCalled();
     expect(popup().textContent).toMatch(/Submit your changes\?/);
-    expect(popup().textContent).toMatch(/1 change · 140 credits/);
+    expect(popup().textContent).toMatch(/This revision · 140 credits/);
     const buttons = within(popup()).getAllByRole('button').filter((b) => /Revise|No thanks/.test(b.textContent ?? ''));
     expect(buttons.map((b) => b.textContent)).toEqual(['Revise', 'No thanks']);
     expect(buttons[0].className).toContain('h-14');

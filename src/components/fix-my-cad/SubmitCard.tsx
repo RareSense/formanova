@@ -12,7 +12,8 @@ import { cn } from '@/lib/utils';
 import { SUBMIT_WORDS, changesLabel, type FixSubmit } from './useFixSubmit';
 
 /** "2 changes · 140 credits"; the cost only when the live price is known. */
-const costLine = (count: number, price: number | null) => (price === null ? changesLabel(count) : `${changesLabel(count)} · ${price} credits`);
+// Owner 2026-12-11: one price for this round of revision, not a count of changes.
+const costLine = (_count: number, price: number | null) => (price === null ? 'This revision' : `This revision · ${price} credits`);
 
 const BUBBLE = 'border border-border bg-muted px-3 py-2 text-base leading-snug text-foreground';
 const PAIR = 'h-11 w-full whitespace-normal rounded-none px-4';

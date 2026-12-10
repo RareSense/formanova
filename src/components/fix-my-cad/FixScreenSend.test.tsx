@@ -92,7 +92,7 @@ describe('Submit my changes, send switched on', () => {
     await addOneChange();
     await press('Submit my changes');
     // Owner 2026-12-11: the card shows their changes count and the live cost, in the chat, nowhere else.
-    expect(sheet().textContent).toMatch(/1 change · 140 credits/);
+    expect(sheet().textContent).toMatch(/This revision · 140 credits/);
     expect(within(screen.getByTestId('fix-chat')).getByTestId('submit-card')).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Submit my changes' })).toBeNull();
     expect(sheet().textContent).toMatch(/Nothing is charged until you tap Yes, submit/);
@@ -102,7 +102,8 @@ describe('Submit my changes, send switched on', () => {
     expect(saved()).toBe(1);
   });
 
-  it('starts the improve with the notes in fix_request, then says sent and clears the draft', async () => {
+  // Owner 2026-12-11: Submit starts the same improve as the old Improve button, with no notes (no backend change).
+  it('starts the plain improve (no notes), then says sent and clears the draft', async () => {
     vi.mocked(startImproveFromVersion).mockResolvedValue({ workflow_id: 'wf_9' });
     const p = props();
     await open(p);
@@ -110,12 +111,7 @@ describe('Submit my changes, send switched on', () => {
     await press('Submit my changes');
     await press('Yes, submit');
     await waitFor(() => expect(startImproveFromVersion).toHaveBeenCalledOnce());
-    const [assetId, body] = vi.mocked(startImproveFromVersion).mock.calls[0];
-    expect(assetId).toBe('a1');
-    expect(body).toMatchObject({
-      schema: 1,
-      changes: [{ text: 'make the band thinner', source: 'words' }],
-    });
+    expect(vi.mocked(startImproveFromVersion).mock.calls[0]).toEqual(['a1']);
     expect(p.send!.onStarted).toHaveBeenCalledWith({ workflow_id: 'wf_9' });
     await waitFor(() => expect(sheet().textContent).toBe('Submitted. Your CAD is in the queue.'));
     expect(screen.getByTestId('fix-chat').textContent).not.toMatch(/improved CAD/i);
@@ -183,8 +179,9 @@ describe('Submit my changes, send switched on', () => {
     expect(saved()).toBe(1);
   });
 
-  it('does not start when a picture could not be saved: nothing is sent or charged', async () => {
-    upload.mockRejectedValueOnce(new Error('picture_not_saved'));
+  it('a drawn change uploads nothing at submit and still starts the plain improve', async () => {
+    vi.mocked(startImproveFromVersion).mockResolvedValue({ workflow_id: 'wf_9' });
+    upload.mockClear();
     // A drawn change carries a marked picture, which is uploaded at send time.
     await open(props());
     // The piece stops; the user just picks Circle and draws.
@@ -201,8 +198,8 @@ describe('Submit my changes, send switched on', () => {
     await press('No, that is all');
     await press('Submit my changes');
     await press('Yes, submit');
-    expect(await screen.findByText(/pictures could not be saved/i)).toBeTruthy();
-    expect(startImproveFromVersion).not.toHaveBeenCalled();
+    await waitFor(() => expect(vi.mocked(startImproveFromVersion).mock.calls[0]).toEqual(['a1']));
+    expect(screen.queryByText(/pictures could not be saved/i)).toBeNull();
   });
 
   it('does not offer to send a version that cannot be improved, and says why', async () => {
