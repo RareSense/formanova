@@ -4,7 +4,7 @@ import { buildRequestFacts } from './facts';
 describe('fix-my-cad request facts', () => {
   it('leaves every missing value empty rather than guessing', () => {
     expect(buildRequestFacts({ jewelryType: null, prompt: null, version: { asset_id: 'a', position: 0 } })).toEqual({
-      words: '', pieceType: '', size: '', metal: '', weightAsked: '', weightMade: '',
+      words: '', pieceType: '', dimensions: '', metal: '', weightAsked: '', weightMade: '',
     });
   });
 
@@ -23,7 +23,12 @@ describe('fix-my-cad request facts', () => {
     expect(facts.metal).toMatch(/14K/i);
     expect(facts.weightAsked).toBe('6 g (+/- 10%)');
     expect(facts.weightMade).toMatch(/g/);
-    expect(facts.size).toBe('');
+    expect(facts.dimensions).toBe('');
+  });
+
+  it('prefills dimensions from sizes already in their words', () => {
+    const facts = buildRequestFacts({ jewelryType: 'ring', prompt: 'pear ring, US 7, band 2mm wide', version: { asset_id: 'a', position: 0 } });
+    expect(facts.dimensions).toBe('US 7, 2mm wide');
   });
 
   it('gives no delivered weight when the metal is not known', () => {

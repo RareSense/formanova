@@ -14,7 +14,7 @@ const fetchMock = vi.mocked(authenticatedFetch);
 const sentDraft = () => JSON.parse(JSON.parse(fetchMock.mock.calls.at(-1)![1]!.body as string).metadata.fix_draft);
 
 const draft: FixDraft = {
-  v: 1, rev: 3, updatedAt: 1000, edits: { size: '7' },
+  v: 1, rev: 3, updatedAt: 1000, edits: { dimensions: '7' },
   changes: [{ id: 'c1', text: 'thinner band', source: 'view', picture: 'data:image/jpeg;base64,AAAA',
     marks: [{ id: 'm1', tool: 'circle', colour: '#f00', thick: false, points: [{ x: 0.123456789, y: 0.5 }] }] }],
   pictures: [{ id: 'p1', note: 'like this', src: 'data:image/jpeg;base64,BBBB' }],
@@ -35,7 +35,7 @@ describe('the unsent fix in the account', () => {
     const body = fetchMock.mock.calls[0][1]!.body as string;
     expect(body).not.toContain('data:image');
     expect(sentDraft()).toMatchObject({
-      v: 1, rev: 3, updated_at: 1000, edits: { size: '7' },
+      v: 1, rev: 3, updated_at: 1000, edits: { dimensions: '7' },
       changes: [{ id: 'c1', text: 'thinner band', image: { asset_id: 'img-a', sha256: sha('a') } }],
       pictures: [{ id: 'p1', note: 'like this', image: { asset_id: 'img-b', sha256: sha('b') } }],
     });
@@ -50,7 +50,7 @@ describe('the unsent fix in the account', () => {
     expect(fetchMock).not.toHaveBeenCalled();
 
     fetchMock.mockResolvedValue(json({}, false, 500));
-    await expect(accountDraft.save('ver-1', { ...EMPTY_DRAFT, edits: { size: '7' } })).rejects.toThrow();
+    await expect(accountDraft.save('ver-1', { ...EMPTY_DRAFT, edits: { dimensions: '7' } })).rejects.toThrow();
 
     fetchMock.mockClear();
     const huge = { ...EMPTY_DRAFT, edits: { words: 'x'.repeat(DRAFT_MAX_BYTES) } };
@@ -80,9 +80,9 @@ describe('the unsent fix in the account', () => {
   });
 
   it('merges by id so a failed read never costs the other device its changes', () => {
-    const server: FixDraft = { ...EMPTY_DRAFT, changes: [{ id: 'old', text: 'a', marks: [], picture: null, source: 'words' }], edits: { size: '6' } };
+    const server: FixDraft = { ...EMPTY_DRAFT, changes: [{ id: 'old', text: 'a', marks: [], picture: null, source: 'words' }], edits: { dimensions: '6' } };
     const merged = mergeDrafts(server, draft);
     expect(merged.changes.map((c) => c.id)).toEqual(['old', 'c1']);
-    expect(merged.edits).toEqual({ size: '7' });
+    expect(merged.edits).toEqual({ dimensions: '7' });
   });
 });

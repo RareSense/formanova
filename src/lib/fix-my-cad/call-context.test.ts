@@ -4,7 +4,7 @@ import { buildCallContext, factsText, type CallContextInput } from './call-conte
 import { callLanguage } from './call-language';
 
 const input: CallContextInput = {
-  facts: { words: '', pieceType: '', size: '', metal: '', weightAsked: '', weightMade: '' },
+  facts: { words: '', pieceType: '', dimensions: '', metal: '', weightAsked: '', weightMade: '' },
   edits: {}, version: {}, versionName: 'V1', photos: [], pictures: [], changes: [], priceCredits: null, creditsAvailable: null,
 };
 
@@ -16,6 +16,10 @@ describe('call context', () => {
     }
     expect(context.spec_sheet).toBeNull();
     expect(Object.keys(context).some((k) => /size|dimension/.test(k))).toBe(false);
+  });
+
+  it('lists the only piece types Ruby may propose', () => {
+    expect(buildCallContext(input).piece_options).toEqual(['Ring', 'Necklace', 'Bracelet', 'Earring', 'Other']);
   });
 
   it('never says sending is available', () => {
@@ -49,6 +53,13 @@ describe('call context', () => {
   it('gives the claim guard the price Ruby may say', () => {
     expect(factsText(buildCallContext(input))).toContain('140 credits');
     expect(factsText(buildCallContext({ ...input, priceCredits: 150 }))).toContain('150 credits');
+  });
+
+  it('lists the site metals as the only ones Ruby may offer, and lets the guard hear them', () => {
+    const context = buildCallContext(input);
+    expect(context.metal_options).toContain('18K White Gold (nickel)');
+    expect(context.metal_options).not.toContain('Copper');
+    expect(factsText(context)).toContain('18K White Gold (nickel)');
   });
 
   it('picks a call language from the browser', () => {

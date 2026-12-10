@@ -30,6 +30,21 @@ describe('AdminFixRequestCard', () => {
     expect(screen.getByRole('row', { name: /Weight/ }).textContent).toContain('Not on record');
   });
 
+  it('shows an edited piece and dimensions as their own rows, original beside the edit', () => {
+    show({ payload: {
+      user_description: 'a pear ring, US 7', jewelry_type: 'ring',
+      fix_request: { schema: 1, changes: [{ text: 'Dimensions: US 7 -> US 8', source: 'words' }],
+        edited_request: { words: 'a pear ring, US 7\n\nPiece: Necklace\nDimensions: US 8, 2 mm wide' } },
+    } });
+    const dims = screen.getByRole('row', { name: /Dimensions/ });
+    expect(dims.textContent).toContain('US 7');
+    expect(dims.textContent).toContain('US 8, 2 mm wide');
+    const piece = screen.getByRole('row', { name: /Piece/ });
+    expect(piece.textContent).toContain('Ring');
+    expect(piece.textContent).toContain('Necklace');
+    expect(screen.queryByRole('row', { name: /^Words/ })).toBeNull();
+  });
+
   it('names the call it came from', () => {
     show(cadImproveRun().input_payload);
     expect(screen.getByText('fix-1')).toBeTruthy();

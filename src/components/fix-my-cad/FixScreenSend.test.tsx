@@ -51,7 +51,7 @@ const props = (over: Partial<FixScreenProps> = {}): FixScreenProps => ({
   glbUrl: '/ring.glb',
   versionName: 'V1',
   jewelryType: 'ring',
-  facts: { words: 'a pear ring', pieceType: 'Ring', size: '', metal: '', weightAsked: '', weightMade: '' },
+  facts: { words: 'a pear ring', pieceType: 'Ring', dimensions: '', metal: '', weightAsked: '', weightMade: '' },
   inputs: { status: 'ready', photos: [] },
   onClose: vi.fn(),
   send: send(),

@@ -1,8 +1,10 @@
 /**
  * Circle, Arrow, Point, Undo and Close. Everything else stays behind "More".
- * Always on screen (its place never changes, so the piece above keeps its size):
- * greyed while the piece turns, usable once it has stopped. Picking a tool draws
- * on the view the screen already holds; there is no step before it.
+ * Desktop: always on screen beside the piece, greyed while it turns. Phone
+ * (owner 2026-12-10): at the top, over the piece, hidden while it turns (only
+ * the short hint shows) and shown once it is still, so the piece gets the
+ * screen. Over the piece, so it never resizes it (a resize counts as moving).
+ * Picking a tool draws on the view the screen already holds.
  */
 import { ArrowUpRight, Circle, Eraser, MapPin, Minus, MoreHorizontal, Pencil, Type, Undo2, X } from 'lucide-react';
 import { MARK_COLOURS } from '@/lib/fix-my-cad/marks';
@@ -13,7 +15,7 @@ export interface MarkToolsProps {
   phone: boolean;
   /** False while the piece turns or loads: everything but Close is greyed. */
   enabled: boolean;
-  /** Said beside greyed tools, e.g. "Stop turning to draw". */
+  /** Said beside greyed tools, e.g. "Stop to draw". */
   hint?: string;
   /** A picture is being drawn on: Close puts it away. */
   drawing: boolean;
@@ -30,6 +32,9 @@ export interface MarkToolsProps {
   /** Clears the unsaved marks and turns back to the 3D piece. */
   onClose: () => void;
 }
+
+/** Phone: the tools' own strip above the piece. 56 px buttons + 2 x 8 px padding + 1 px border. */
+const PHONE_STRIP = 'relative z-20 flex h-[73px] shrink-0 border-b border-border bg-background p-2';
 
 const BASIC = [
   { id: 'circle', label: 'Circle', Icon: Circle },
@@ -60,6 +65,15 @@ export function MarkTools({
     </button>
   );
 
+  // Phone, while the piece turns: no tools, just the hint, in the same strip (same height, so the piece never resizes).
+  if (phone && off) {
+    return (
+      <div role="toolbar" aria-label="Drawing tools" aria-disabled className={cn(PHONE_STRIP, 'items-center justify-center')}>
+        {hint && <p className="px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{hint}</p>}
+      </div>
+    );
+  }
+
   return (
     <div
       role="toolbar"
@@ -67,20 +81,12 @@ export function MarkTools({
       aria-disabled={off || undefined}
       title={off ? hint : undefined}
       className={phone
-        ? 'relative flex shrink-0 flex-col gap-1 border-t border-border bg-background p-2'
+        ? cn(PHONE_STRIP, 'flex-col justify-center')
         : 'absolute left-3 top-1/2 z-20 flex -translate-y-1/2 items-center gap-2'}
     >
-      {/* On a phone the line keeps its place when hidden: the piece above must not change size (it would count as moving). */}
-      {(phone || (off && hint)) && (
-        <p
-          aria-hidden={!off || undefined}
-          className={cn(
-            'font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground',
-            phone ? 'text-center' : 'absolute -top-6 left-0 whitespace-nowrap bg-background/80 px-1',
-            !off && 'invisible',
-          )}
-        >
-          {hint || '\u00a0'}
+      {!phone && off && hint && (
+        <p className="absolute -top-6 left-0 whitespace-nowrap bg-background/80 px-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+          {hint}
         </p>
       )}
       <div className={group}>
@@ -99,8 +105,8 @@ export function MarkTools({
         </button>
       </div>
       {more && (
-        // On a phone it opens over the piece, so the piece does not change size under the marks.
-        <div className={cn('flex gap-2', phone ? 'absolute inset-x-0 bottom-full flex-col border-t border-border bg-background p-2' : 'items-center')}>
+        // On a phone it opens under the tools, over the piece, so the piece does not change size under the marks.
+        <div className={cn('flex gap-2', phone ? 'absolute inset-x-0 top-full flex-col border-b border-border bg-background p-2' : 'items-center')}>
           <div className={group}>
             {EXTRA.map(toolButton)}
             <button type="button" disabled={off} aria-pressed={thick} onClick={() => onThick(!thick)} className={button(thick)}>

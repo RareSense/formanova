@@ -7,6 +7,7 @@ import { Camera, ImagePlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuthenticatedImageState } from '@/hooks/useAuthenticatedImage';
 import type { RequestFacts } from '@/lib/fix-my-cad/facts';
+import { metalShown } from '@/lib/fix-my-cad/request-edit';
 import type { AddedPicture } from '@/lib/fix-my-cad/storage';
 import { FixSheet } from './FixSheet';
 
@@ -22,7 +23,6 @@ export interface RequestSheetProps {
   pictures: AddedPicture[];
   /** A phone or tablet, where a camera button makes sense. */
   touch: boolean;
-  onEdit: (field: keyof RequestFacts, value: string) => void;
   onAddFiles: (files: File[]) => void;
   onNote: (id: string, note: string) => void;
   onRemove: (id: string) => void;
@@ -33,9 +33,9 @@ export interface RequestSheetProps {
 
 const FIELDS: { key: keyof RequestFacts; label: string }[] = [
   { key: 'pieceType', label: 'Piece' },
-  { key: 'size', label: 'Size' },
+  { key: 'dimensions', label: 'Dimensions' },
   { key: 'metal', label: 'Metal' },
-  { key: 'weightAsked', label: 'Weight asked for' },
+  { key: 'weightAsked', label: 'Weight' },
 ];
 const INPUT = 'w-full border border-input bg-background px-3 text-base text-foreground';
 
@@ -51,13 +51,14 @@ export function RequestSheet(props: RequestSheetProps) {
   const { facts, edits, inputs, pictures, touch } = props;
   const file = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
-  const value = (key: keyof RequestFacts) => edits[key] ?? facts[key];
+  const shown = (key: keyof RequestFacts, text: string) => (key === 'metal' ? metalShown(text) : text);
+  const value = (key: keyof RequestFacts) => shown(key, edits[key] ?? facts[key]);
   // "Not given" is a statement about the request, so it waits until the request is in.
   const wordsEmpty = { loading: 'Loading...', failed: 'Could not load', ready: 'Not given' }[inputs.status];
   const original = (key: keyof RequestFacts) =>
     edits[key] !== undefined && edits[key] !== facts[key] && (
       <p className="mt-1 break-words text-xs text-muted-foreground">
-        {key === 'words' ? 'You first wrote' : 'Before'}: {facts[key] || 'Not given'}
+        {key === 'words' ? 'You first wrote' : 'Before'}: {shown(key, facts[key]) || 'Not given'}
       </p>
     );
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -72,37 +73,23 @@ export function RequestSheet(props: RequestSheetProps) {
 
   return (
     <FixSheet title="My request" onClose={props.onClose}>
-      <label className="block text-sm text-muted-foreground">
-        Your words
-        <textarea
-          rows={3}
-          aria-label="Your words"
-          placeholder={wordsEmpty}
-          value={value('words')}
-          onChange={(e) => props.onEdit('words', e.target.value)}
-          className={`${INPUT} mt-1 py-2`}
-        />
-      </label>
-      {original('words')}
-      <div className="mt-3 grid grid-cols-2 gap-3">
+      {/* Read here; changed only beside the piece (InputsColumn), where every value is checked and listed. */}
+      <dl className="grid grid-cols-2 gap-3">
+        <div className="col-span-2">
+          <dt className="text-sm text-muted-foreground">Your words</dt>
+          <dd className="mt-1 whitespace-pre-wrap break-words text-base">{value('words') || wordsEmpty}</dd>
+          {original('words')}
+        </div>
         {FIELDS.map(({ key, label }) => (
           <div key={key}>
-            <label className="block text-sm text-muted-foreground">
-              {label}
-              <input
-                aria-label={label}
-                placeholder="Not given"
-                value={value(key)}
-                onChange={(e) => props.onEdit(key, e.target.value)}
-                className={`${INPUT} mt-1 h-11`}
-              />
-            </label>
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="mt-1 break-words text-base">{value(key) || 'Not given'}</dd>
             {original(key)}
           </div>
         ))}
-      </div>
+      </dl>
       <p className="mt-3 text-sm">
-        <span className="text-muted-foreground">Estimated weight of this version: </span>
+        <span className="text-muted-foreground">Weight made: </span>
         {facts.weightMade || 'Not given'}
       </p>
       {props.onSpecSheet && (

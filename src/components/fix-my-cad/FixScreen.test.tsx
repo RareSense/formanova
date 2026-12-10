@@ -18,6 +18,8 @@ vi.mock('@/components/text-to-cad/CADCanvas', () => ({
   }),
 }));
 vi.mock('@/lib/gpu-detect', () => ({ getRefractionSupport: () => ({ safe: false }), recordRefractionCrash: vi.fn() }));
+// Each test mounts the whole screen (viewer, chat, inputs): ~1 s alone, past 5 s on a busy full run. Same budget as InputsColumn.test.
+vi.setConfig({ testTimeout: 15_000 });
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/lib/cad-versions-api', () => ({ startImproveFromVersion: vi.fn() }));
 vi.mock('@/lib/fix-my-cad/pictures', () => ({
@@ -31,7 +33,7 @@ const props: FixScreenProps = {
   glbUrl: '/ring.glb',
   versionName: 'V1',
   jewelryType: 'ring',
-  facts: { words: 'a pear ring', pieceType: 'Ring', size: '', metal: '', weightAsked: '', weightMade: '' },
+  facts: { words: 'a pear ring', pieceType: 'Ring', dimensions: '', metal: '', weightAsked: '', weightMade: '' },
   inputs: { status: 'ready', photos: ['data:image/png;base64,orig'] },
   onClose: vi.fn(),
 };
@@ -90,7 +92,7 @@ describe('FixScreen', () => {
     expect(screen.queryByTestId('mark-surface')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('region', { name: 'Call with Ruby' })).toBeTruthy();
-    expect(screen.getByText('Typed guide. Voice calls are not available yet.')).toBeTruthy();
+    expect(screen.getByText('Typed guide, no call.')).toBeTruthy();
     expect(container.ownerDocument.body.textContent).not.toMatch(/Improve My CAD ·|\p{Extended_Pictographic}/u);
     expect(screen.queryByRole('button', { name: /let me show|show you|mark this view|freeze/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^my changes/i })).toBeNull();
@@ -115,7 +117,7 @@ describe('FixScreen', () => {
     turn(false);
     await act(async () => {});
     expect(enabled('Circle')).toBe(false);
-    expect(screen.getByText('Stop turning to draw')).toBeTruthy();
+    expect(screen.getByText('Stop to draw')).toBeTruthy();
     // Held down: still turning, however long.
     await stop();
     expect(enabled('Circle')).toBe(false);
@@ -124,7 +126,7 @@ describe('FixScreen', () => {
     expect(enabled('Circle')).toBe(false);
     await stop();
     expect(enabled('Circle')).toBe(true);
-    expect(screen.queryByText('Stop turning to draw')).toBeNull();
+    expect(screen.queryByText('Stop to draw')).toBeNull();
     expect(vi.mocked(HTMLCanvasElement.prototype.toDataURL).mock.calls.length).toBe(shots + 1);
   });
 
@@ -206,17 +208,13 @@ describe('FixScreen', () => {
     }
   });
 
-  it('shows real values, Not given for the rest, and keeps the original beside an edit', async () => {
+  it('shows real values and Not given in My request, which only reads them; lines change beside the piece', async () => {
     await open();
     await openRequest();
-    expect((screen.getByLabelText('Your words') as HTMLTextAreaElement).value).toBe('a pear ring');
-    expect((screen.getByLabelText('Size') as HTMLInputElement).value).toBe('');
-    expect((screen.getByLabelText('Size') as HTMLInputElement).placeholder).toBe('Not given');
-    fireEvent.change(screen.getByLabelText('Size'), { target: { value: 'US 7' } });
-    fireEvent.change(screen.getByLabelText('Your words'), { target: { value: 'a pear ring, wider' } });
-    expect(screen.getByText('You first wrote: a pear ring')).toBeTruthy();
-    const stored = JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1')!);
-    expect(stored.edits).toEqual({ size: 'US 7', words: 'a pear ring, wider' });
+    const sheet = screen.getByRole('dialog', { name: 'My request' });
+    expect(within(sheet).getByText('a pear ring')).toBeTruthy();
+    expect(within(sheet).getAllByText('Not given').length).toBeGreaterThan(0);
+    expect(within(sheet).queryByRole('textbox')).toBeNull();
   });
 
   it('adds a pasted picture beside the originals, with a note and Remove', async () => {
@@ -268,5 +266,29 @@ describe('FixScreen', () => {
     await open({ onClose });
     await press('Close Improve My CAD');
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  // Owner 2026-12-10: the inspect side shows every picture in a row and their request, editable in place.
+  it('opens a picture from the row big in place of the piece', async () => {
+    await open();
+    await press('Open your photo 1');
+    expect((screen.getByAltText('The picture you are marking') as HTMLImageElement).dataset.fit).toBe('contain');
+  });
+
+  it('saves an edit to their words beside the piece, listed once as a change', async () => {
+    await open();
+    expect(screen.getByText('a pear ring')).toBeTruthy();
+    await press('Change words: a pear ring');
+    fireEvent.change(screen.getByLabelText('New words'), { target: { value: 'a pear ring, thicker band' } });
+    await press('Save');
+    expect(stored().edits.words).toBe('a pear ring, thicker band');
+    expect(stored().changes.map((c: { text: string }) => c.text)).toEqual(['Words: "a pear ring" -> "a pear ring, thicker band"']);
+    expect(screen.getByRole('button', { name: 'Change words: a pear ring, thicker band, was a pear ring' })).toBeTruthy();
+  });
+
+  it('keeps what the user typed to the guide in the chat', async () => {
+    await open();
+    await type('the band is too thin');
+    expect(screen.getByText('the band is too thin')).toBeTruthy();
   });
 });

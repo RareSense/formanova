@@ -13,6 +13,8 @@ export interface FixChange {
   /** The marked picture as a small JPEG data URL; null for a words-only change. */
   picture: string | null;
   source: 'view' | 'photo' | 'words';
+  /** Set when the change is an edit of one request line (request-edit.ts); removing it puts the line back. */
+  field?: 'pieceType' | 'metal' | 'dimensions' | 'weightAsked' | 'words';
 }
 
 export interface AddedPicture {

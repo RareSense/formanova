@@ -38,7 +38,7 @@ const micDenied = (callbacks: CallCallbacks) => ({
 
 const props: FixScreenProps = {
   userId: 'u1', assetId: 'a1', glbUrl: '/ring.glb', versionName: 'V1', jewelryType: 'ring',
-  facts: { words: 'a pear ring', pieceType: 'Ring', size: '', metal: '', weightAsked: '', weightMade: '' },
+  facts: { words: 'a pear ring', pieceType: 'Ring', dimensions: '', metal: '', weightAsked: '', weightMade: '' },
   inputs: { status: 'ready', photos: [] },
   onClose: vi.fn(),
   voice: { ready: true, language: 'en', version: { improvable: true }, priceCredits: 140, creditsAvailable: 300, createCall: micDenied, sendText: text },
@@ -110,7 +110,7 @@ describe('typing to Ruby with no microphone', () => {
     text.mockRejectedValue(new Error('down'));
     await open();
     await type('the stone sits crooked');
-    expect(screen.getByText('Ruby cannot answer right now. This is a scripted guide, not Ruby.')).toBeTruthy();
+    expect(screen.getByText('Scripted guide, not Ruby.')).toBeTruthy();
     expect(screen.getByText('Add this change: "the stone sits crooked"?')).toBeTruthy();
   });
 

@@ -68,7 +68,7 @@ describe('FixMyCAD route', () => {
       glbUrl: '/two.glb',
       versionName: 'V2',
       inputs: { status: 'ready', photos: ['/api/artifacts/x'] },
-      facts: expect.objectContaining({ words: 'a pear ring', size: '' }),
+      facts: expect.objectContaining({ words: 'a pear ring', dimensions: '' }),
     })));
   });
 

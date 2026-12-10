@@ -14,6 +14,7 @@ import { callAudioUploader } from '@/lib/ruby-call/sales-call-api';
 import { claimsOnScreen, falseScreenClaim, SCREEN_CLAIM_GRACE_MS, SCREEN_CLAIM_NOTE } from '@/lib/ruby-call/screen-claims';
 import { WebRTCCall, type CallCallbacks, type CallErrorCode, type CallTurn } from '@/lib/ruby-call/webrtc-call';
 import { factsText, type FixCallContext } from './call-context';
+import { mergeTyped, toMessages, type ChatMessage } from './chat';
 import { checkClaims, claimNote, splitSentences, type ClaimRuleId } from './claim-guard';
 import type { FixSession } from './call-record';
 import { startFixSession } from './fix-call-api';
@@ -65,6 +66,9 @@ export function useFixCall(options: FixCallOptions) {
   const [caption, setCaption] = useState('');
   const [warning, setWarning] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
+  /** The whole conversation so far, every call on this screen, for the chat. */
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const thread = useRef({ earlier: [] as ChatMessage[], shown: [] as ChatMessage[], times: [] as number[], calls: 0 });
   const latest = useRef(options);
   latest.current = options;
   const call = useRef<WebRTCCall | null>(null);
@@ -100,6 +104,14 @@ export function useFixCall(options: FixCallOptions) {
     turns: [] as CallTurn[], typed: [] as string[], checked: new Map<number, number>(), flagged: new Set<string>(),
     toolCalls: 0, claimFlags: 0, startedAt: 0, lastClientAt: 0, lastShownAt: 0, busy: false,
   });
+
+  /** Puts this call's turns, typed words included, after the earlier calls' in the chat. */
+  const showThread = useCallback(() => {
+    const state = book.current;
+    const t = thread.current;
+    t.shown = [...t.earlier, ...toMessages(mergeTyped(state.turns, state.typedAt), `call${t.calls}-`, t.times, Date.now())];
+    setMessages(t.shown);
+  }, []);
 
   /** What Ruby may repeat: the facts, and what the user said or typed. */
   const knownText = useCallback((turns: CallTurn[]) => [
@@ -143,10 +155,7 @@ export function useFixCall(options: FixCallOptions) {
   /** The call so far, with the typed messages where they were typed. */
   const snapshot = useCallback((reason: FixSession['reason'], heard?: CallTurn[]): FixSession | null => {
     const state = book.current;
-    const turns = [...(heard?.length ? heard : state.turns)];
-    [...state.typedAt].reverse().forEach(({ after, text }) => {
-      turns.splice(after, 0, { role: 'client', text, start_ms: null, end_ms: null });
-    });
+    const turns = mergeTyped(heard?.length ? heard : state.turns, state.typedAt);
     if (!call.current || !turns.length) return null;
     return {
       sessionId: state.sessionId, mode: 'voice', turns, startedAt: state.startedAt, reason, startIds: state.startIds,
@@ -162,6 +171,8 @@ export function useFixCall(options: FixCallOptions) {
       lastClientAt: 0, lastShownAt: 0, busy: false,
       sessionId: newId(), typedAt: [], startIds: new Set(latest.current.changeIds?.() ?? []),
     });
+    // A new call keeps the earlier calls' words in the chat.
+    Object.assign(thread.current, { earlier: thread.current.shown, times: [], calls: thread.current.calls + 1 });
     setStatus('connecting');
     setError(null);
     setCaption('');
@@ -223,6 +234,7 @@ export function useFixCall(options: FixCallOptions) {
           }
         }
         state.turns = turns;
+        showThread();
         guard(turns);
       },
       onMuteChange: setMuted,
@@ -278,7 +290,7 @@ export function useFixCall(options: FixCallOptions) {
         return output;
       },
     });
-  }, [guard, knownText, snapshot]);
+  }, [guard, knownText, snapshot, showThread, stopQuiet]);
 
   const end = useCallback(() => { stopQuiet(); void call.current?.end(); }, [stopQuiet]);
   useEffect(() => end, [end]);
@@ -290,9 +302,10 @@ export function useFixCall(options: FixCallOptions) {
       activeUser.current();
       book.current.typed.push(text.trim());
       book.current.typedAt.push({ after: book.current.turns.length, text: text.trim() });
+      showThread();
     }
     return sent;
-  }, []);
+  }, [showThread]);
 
   /** What the user did on screen, for Ruby ("[Screen] ..."). */
   const note = useCallback((text: string) => {
@@ -307,7 +320,7 @@ export function useFixCall(options: FixCallOptions) {
 
   const voiceLevel = useCallback(() => loudness.current(), []);
   return {
-    status, error, caption, warning, muted, start, end, say, note, snapshot, toggleMute, activity, voiceLevel,
+    status, error, caption, warning, muted, messages, start, end, say, note, snapshot, toggleMute, activity, voiceLevel,
     clearWarning: () => setWarning(null),
   };
 }

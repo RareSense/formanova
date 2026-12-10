@@ -1,5 +1,6 @@
 /** "My changes" and the Send step when sending is switched off. */
 import { Button } from '@/components/ui/button';
+import { metalShown } from '@/lib/fix-my-cad/request-edit';
 import type { FixChange } from '@/lib/fix-my-cad/storage';
 import { FixSheet } from './FixSheet';
 
@@ -20,7 +21,7 @@ export function ChangesSheet({ changes, status, onRemove, onSend, onClose }: {
             {change.picture
               ? <img src={change.picture} alt={`Marked picture for change ${i + 1}`} className="h-20 w-20 shrink-0 border border-border bg-black object-contain" />
               : <div className="flex h-20 w-20 shrink-0 items-center justify-center border border-border text-center text-xs text-muted-foreground">Words only</div>}
-            <p className="min-w-0 flex-1 break-words text-sm">{i + 1}. {change.text}</p>
+            <p className="min-w-0 flex-1 break-words text-sm">{i + 1}. {change.field === 'metal' ? metalShown(change.text) : change.text}</p>
             <Button type="button" variant="outline" className="h-11 px-4" onClick={() => onRemove(change.id)} aria-label={`Remove change ${i + 1}`}>
               Remove
             </Button>

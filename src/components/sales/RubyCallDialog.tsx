@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Captions, Mic, MicOff, PanelRight, PanelRightClose, Phone, PhoneOff } from 'lucide-react';
+import { ArrowLeft, PanelRight, PanelRightClose, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -17,8 +17,9 @@ import {
 } from '@/components/ui/select';
 import type { CallRecorder } from '@/lib/ruby-call/call-recorder';
 import { getLanguages, type CallLanguage } from '@/lib/ruby-call/sales-call-api';
-import { currentCaption, formatClock } from '@/lib/ruby-call/call-view';
+import { formatClock } from '@/lib/ruby-call/call-view';
 import type { CallCallbacks, CallErrorCode, WebRTCCall } from '@/lib/ruby-call/webrtc-call';
+import { RUBY_DESK_FRAME, RUBY_FRAME, RubyCallButtons, RubyLiveCaption } from './RubyCallParts';
 import { RubyOrb } from './RubyOrb';
 import { RubyStage } from './RubyPanels';
 import { useRubyCall } from './useRubyCall';
@@ -91,7 +92,6 @@ export function RubyCallDialog({ open, onOpenChange, createCall, createRecorder 
       ? 'Connecting…'
       : formatClock(seconds) +
         (reconnecting ? ' · Reconnecting…' : muted ? ' · Muted' : busy ? ' · Ruby is checking…' : '');
-  const caption = currentCaption(call.turns);
 
   // Ruby looking something up keeps the orb lively, so silence never looks like a drop.
   const orbLevel =
@@ -101,12 +101,9 @@ export function RubyCallDialog({ open, onOpenChange, createCall, createRecorder 
   // Eva's layout (owner, 2026-11-06): a phone-shaped call card; prices and uploads in their own card beside it.
   // On a phone, once a card is up, the call shrinks to a bar at the top and the card fills the screen below.
   const staged = showPanels;
-  const roundBtn = staged ? 'h-11 w-11 lg:h-12 lg:w-12' : 'h-[60px] w-[60px]';
-  const endBtn = staged ? 'h-11 w-14 lg:h-12' : 'h-[60px] w-[72px]';
-  // FormaNova look: square corners, black border and the same hard gold shadow as the Done For You card (owner, 2026-11-06).
-  const frame = 'border-2 border-foreground bg-background shadow-[4px_4px_0_hsl(var(--formanova-hero-accent)/0.6)]';
+  const frame = RUBY_FRAME;
   // On a phone, like Eva: the call bar keeps only a bottom line and the card fills the screen edge to edge below it.
-  const deskFrame = 'bg-background lg:border-2 lg:border-foreground lg:shadow-[4px_4px_0_hsl(var(--formanova-hero-accent)/0.6)]';
+  const deskFrame = RUBY_DESK_FRAME;
   const phoneFrame = staged ? `border-b-2 border-foreground ${deskFrame}` : frame;
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -191,63 +188,16 @@ export function RubyCallDialog({ open, onOpenChange, createCall, createRecorder 
             {inCall && (
               <div className={staged ? 'shrink-0 lg:mt-4 lg:w-full lg:space-y-6' : 'mt-4 w-full space-y-6'}>
                 {captionsOn && (
-                  <div
-                    aria-label="Live captions"
-                    aria-live="polite"
-                    className={`${staged ? 'hidden lg:flex' : 'flex'} h-28 flex-col justify-end overflow-hidden leading-relaxed ${
-                      textLarge ? 'text-lg sm:text-xl' : 'text-sm sm:text-base'
-                    }`}
-                    style={{
-                      maskImage: 'linear-gradient(to bottom, transparent, #000 45%)',
-                      WebkitMaskImage: 'linear-gradient(to bottom, transparent, #000 45%)',
-                    }}
-                  >
-                    {caption && (
-                      <p
-                        key={caption.index}
-                        className={`animate-fade-in break-words ${
-                          caption.turn.role === 'ruby' ? 'text-foreground' : 'text-muted-foreground'
-                        }`}
-                      >
-                        {caption.turn.text.trim()}
-                      </p>
-                    )}
-                  </div>
+                  <RubyLiveCaption turns={call.turns} large={textLarge} className={staged ? 'hidden lg:flex' : 'flex'} />
                 )}
-                {/* Eva's controls: round icon buttons, the end button a little wider. */}
-                <div className={`flex items-center justify-center ${staged ? 'gap-2' : 'gap-5'}`}>
-                  <Button
-                    variant="outline"
-                    title={muted ? 'Unmute' : 'Mute'}
-                    aria-label={muted ? 'Unmute' : 'Mute'}
-                    className={`${roundBtn} shrink-0 rounded-none p-0`}
-                    disabled={phase !== 'live'}
-                    aria-pressed={muted}
-                    onClick={call.toggleMute}
-                  >
-                    {muted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    title="Captions"
-                    aria-label="Captions"
-                    className={`${roundBtn} shrink-0 rounded-none p-0 ${staged ? 'hidden lg:inline-flex' : ''}`}
-                    disabled={phase !== 'live'}
-                    aria-pressed={captionsOn}
-                    onClick={call.toggleCaptions}
-                  >
-                    <Captions className="h-6 w-6" />
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    title="End call"
-                    aria-label="End call"
-                    className={`${endBtn} shrink-0 rounded-none p-0`}
-                    onClick={call.end}
-                  >
-                    <PhoneOff className="h-6 w-6" />
-                  </Button>
-                </div>
+                <RubyCallButtons
+                  staged={staged}
+                  live={phase === 'live'}
+                  muted={muted}
+                  onMute={call.toggleMute}
+                  onEnd={call.end}
+                  captions={{ on: captionsOn, toggle: call.toggleCaptions }}
+                />
                 {panel && (
                   <div className={`justify-center ${staged ? 'hidden lg:flex' : 'flex'}`}>
                     <Button

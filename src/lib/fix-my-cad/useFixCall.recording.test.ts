@@ -46,13 +46,13 @@ const engine = {
   appendInstruction: vi.fn(() => true), sendUserText: vi.fn(() => true), toggleMute: vi.fn(), endAfterGoodbye: vi.fn(),
 };
 const context = () => buildCallContext({
-  facts: { words: '', pieceType: '', size: '', metal: '', weightAsked: '', weightMade: '' },
+  facts: { words: '', pieceType: '', dimensions: '', metal: '', weightAsked: '', weightMade: '' },
   edits: {}, version: {}, versionName: 'V1', photos: [], pictures: [], changes: [], priceCredits: null, creditsAvailable: null,
 });
 const controls = {
   read: () => ({ tools_visible: [], tools_enabled: true, view_held: false, changes_count: 0, open_sheet: null, awaiting_tap: false, sent: false }),
   showView: () => true, showDrawingTools: () => true, holdView: () => 'held' as const, showExtraTool: () => true, showReference: () => true,
-  showImageUpload: () => {}, proposeChange: () => {}, openRequest: () => ({}), openSend: () => {}, openChanges: () => {}, rendered: async () => {},
+  showImageUpload: () => {}, proposeChange: () => {}, proposeEdit: () => ({ ok: false as const, error: 'x' }), openRequest: () => ({}), openSend: () => {}, openChanges: () => {}, rendered: async () => {},
 };
 
 const open = async (onRecord: (s: FixSession) => void) => {

@@ -7,7 +7,7 @@
  * for the user) and hands it up; any new movement hands up null first.
  */
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import CADCanvas, { type GemMode } from '@/components/text-to-cad/CADCanvas';
+import CADCanvas, { type CADCanvasHandle, type CanvasSnapshot, type GemMode } from '@/components/text-to-cad/CADCanvas';
 import CADRuntimeErrorBoundary from '@/components/cad/CADRuntimeErrorBoundary';
 import { getRefractionSupport, recordRefractionCrash } from '@/lib/gpu-detect';
 import type { FixView } from '@/lib/fix-my-cad/fix-tools';
@@ -46,14 +46,20 @@ export interface FixStageProps {
   onReady: () => void;
   /** null while the piece is turning (or loading); the still of the view once it has stopped. */
   onMotion?: (still: Still | null) => void;
+  /** The metal look to show (a pending or accepted metal edit); null = the piece as it was made. */
+  metalLook?: string | null;
 }
 
 const orbitOf = (box: HTMLDivElement | null) =>
   (box?.querySelector('canvas') as { __orbitControls?: Orbit } | null)?.__orbitControls ?? null;
 
 export const FixStage = forwardRef<FixStageHandle, FixStageProps>(
-  function FixStage({ glbUrl, onReady, onMotion }, ref) {
+  function FixStage({ glbUrl, onReady, onMotion, metalLook = null }, ref) {
     const box = useRef<HTMLDivElement>(null);
+    const viewer = useRef<CADCanvasHandle>(null);
+    /** The parts as loaded, kept while another metal is shown. */
+    const asMade = useRef<CanvasSnapshot | null>(null);
+    const [modelReady, setModelReady] = useState(false);
     const [gemMode, setGemMode] = useState<GemMode>(() => (getRefractionSupport().safe ? 'refraction' : 'simple'));
     const forced = useRef((mode: GemMode) => { recordRefractionCrash(); setGemMode(mode); }).current;
 
@@ -89,6 +95,7 @@ export const FixStage = forwardRef<FixStageHandle, FixStageProps>(
     }, [moved]);
     const ready = useCallback(() => {
       loaded.current = true;
+      setModelReady(true);
       watch();
       moved();
       onReady();
@@ -112,6 +119,22 @@ export const FixStage = forwardRef<FixStageHandle, FixStageProps>(
         watched.current?.removeEventListener?.('change', moved);
       };
     }, [moved]);
+
+    useEffect(() => {
+      const canvas = viewer.current;
+      if (!modelReady || !canvas?.applyMetalToAll) return;
+      if (metalLook) {
+        asMade.current ??= canvas.getSnapshot();
+        canvas.applyMetalToAll(metalLook);
+      } else if (asMade.current) {
+        canvas.restoreSnapshot(asMade.current);
+        asMade.current = null;
+      } else {
+        return;
+      }
+      // The held still shows the old colour: take a new one.
+      moved();
+    }, [metalLook, modelReady, moved]);
 
     useImperativeHandle(ref, () => ({
       showView: (view) => {
@@ -138,6 +161,7 @@ export const FixStage = forwardRef<FixStageHandle, FixStageProps>(
       >
         <CADRuntimeErrorBoundary resetKeys={[glbUrl]}>
           <CADCanvas
+            ref={viewer}
             hasModel
             glbUrl={glbUrl}
             selectedMeshNames={NONE}
