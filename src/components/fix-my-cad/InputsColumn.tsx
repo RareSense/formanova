@@ -64,7 +64,9 @@ function Thumb({ url, label, open, onOpen, removed = false }: {
   );
 }
 
-const CORNER = 'absolute right-0 top-0 flex h-9 items-center justify-center border border-border bg-background/90 text-foreground';
+// A small round mark in the corner; the transparent button around it keeps a 36 px touch area without covering the photo.
+const CORNER = 'absolute right-0 top-0 flex h-9 items-center justify-center text-foreground';
+const DOT = 'flex h-6 min-w-6 items-center justify-center gap-1 rounded-full bg-background/90 px-1 shadow-sm';
 
 const EDITABLE: EditField[] = ['pieceType', 'metal', 'dimensions', 'weightAsked', 'words'];
 /** What a line shows: metal names without "(nickel)". */
@@ -117,14 +119,16 @@ export function InputsColumn(props: InputsColumnProps) {
               {gone ? (
                 <>
                   <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/90 py-0.5 text-center text-xs font-semibold line-through">Removed</span>
-                  <button type="button" aria-label={`Undo remove photo ${i + 1}`} title="Undo" onClick={() => props.onUndoRemove?.(i)} className={`${CORNER} gap-1 px-2 text-xs`}>
-                    <Undo2 className="h-4 w-4" aria-hidden="true" />
-                    <span className="hidden lg:inline">Undo</span>
+                  <button type="button" aria-label={`Undo remove photo ${i + 1}`} title="Undo" onClick={() => props.onUndoRemove?.(i)} className={`${CORNER} px-1 text-xs`}>
+                    <span className={DOT}>
+                      <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="hidden pr-1 lg:inline">Undo</span>
+                    </span>
                   </button>
                 </>
               ) : props.onRemove && (
                 <button type="button" aria-label={`Remove photo ${i + 1}`} title="Remove (not deleted)" onClick={() => props.onRemove?.(i)} className={`${CORNER} w-9`}>
-                  <X className="h-4 w-4" aria-hidden="true" />
+                  <span className={DOT}><X className="h-3.5 w-3.5" aria-hidden="true" /></span>
                 </button>
               )}
             </div>
