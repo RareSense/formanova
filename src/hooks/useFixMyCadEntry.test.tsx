@@ -64,6 +64,7 @@ describe('Revise My CAD entry', () => {
     expect(screen.getByRole('heading', { name: 'Talk to AI' })).toBeTruthy();
     expect(screen.getByText('Speak with AI while you mark problems on your CAD.')).toBeTruthy();
     expect(Array.from(dialog.querySelectorAll('button[data-option]')).map((b) => b.textContent)).toEqual(['Start call']);
+    expect(screen.getByText('Uses your microphone.')).toBeTruthy();
     expect(dialog.textContent).not.toMatch(/draw and write|submit|no-call|revise manually/i);
     fireEvent.click(screen.getByRole('button', { name: 'Start call' }));
     expect(screen.queryByRole('dialog')).toBeNull();
