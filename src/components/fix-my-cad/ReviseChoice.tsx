@@ -14,7 +14,7 @@ export type ReviseMode = 'call' | 'nocall' | 'direct';
 /** Every word of the popup, in one place (owner 2026-12-10: one call popup, orb, bold title, one short line). */
 const REVISE_WORDS = {
   title: 'Talk to AI',
-  line: 'Speak with AI while you turn and draw on your 3D design.',
+  line: 'Speak with AI while you mark problems on your CAD.',
   button: 'Start call',
 } as const;
 
