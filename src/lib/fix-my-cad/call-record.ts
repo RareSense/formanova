@@ -9,7 +9,8 @@ import type { RecordingSummary } from '@/lib/ruby-call/call-recorder';
 import { retryUnsavedCalls, saveCallRecord, saveOnPageHide, type SaveDeps } from '@/lib/ruby-call/post-call-save';
 import { isRubyDevMode } from '@/lib/ruby-call/sales-call-api';
 import type { CallEndReason, CallTurn } from '@/lib/ruby-call/webrtc-call';
-import type { FixChange } from './storage';
+import { knownReference } from './draft-api';
+import type { AddedPicture, FixChange } from './storage';
 
 export const FIX_POST_CALL_WORKFLOW = 'fix_cad_post_call';
 export const FIX_PURPOSE = 'cad_fix';
@@ -29,8 +30,19 @@ export interface FixSession {
 }
 
 export function buildFixCallRecord(
-  args: FixSession & { assetId: string; changes: FixChange[]; endedAt: number },
+  args: FixSession & {
+    assetId: string; changes: FixChange[]; endedAt: number;
+    /** The improve run Submit started in this call, if any (owner 2026-12-11: link the call to it). */
+    improveWorkflowId?: string | null;
+    edits?: Record<string, unknown>;
+    pictures?: AddedPicture[];
+    removedPhotos?: number[];
+  },
 ): Record<string, unknown> {
+  const image = (src: string | null | undefined) => {
+    const ref = knownReference(src);
+    return ref ? { asset_id: ref.asset_id || null, sha256: ref.sha256 } : null;
+  };
   return {
     purpose: FIX_PURPOSE,
     cad_asset_id: args.assetId,
@@ -43,10 +55,17 @@ export function buildFixCallRecord(
       .map((t) => ({ role: t.role, text: t.text.trim(), start_ms: t.start_ms, end_ms: t.end_ms })),
     // The audio's uploaded parts (hashes only), like a sales call record.
     recording: args.recording ?? null,
-    // Words and counts only: the pictures stay with the draft.
+    improve_workflow_id: args.improveWorkflowId ?? null,
+    // Pictures by reference only (already uploaded by the draft): a submit clears the draft, the call keeps them.
     changes: args.changes.map((c, i) => ({
       n: i + 1, text: c.text, source: c.source, marks: c.marks.length, added_in_this_call: !args.startIds.has(c.id),
+      ...(c.field ? { field: c.field } : {}),
+      ...(c.note ? { comment: c.note } : {}),
+      image: image(c.picture),
     })),
+    edits: args.edits ?? {},
+    pictures: (args.pictures ?? []).map((pic) => ({ note: pic.note, image: image(pic.src) })),
+    removed_photos: args.removedPhotos ?? [],
   };
 }
 

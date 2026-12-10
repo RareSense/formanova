@@ -64,7 +64,8 @@ export function useFixSubmit({ assetId, draft, originalWords = '', send, sent, s
   send?: FixSend;
   sent: boolean;
   sessionId: () => string | undefined;
-  onSent: () => void;
+  /** The improve started: its run and the draft that was submitted (the call record keeps both). */
+  onSent: (started: CadImproveStarted, submitted: FixDraft) => void;
 }) {
   const { checkCredits } = useCreditPreflight();
   const [busy, setBusy] = useState(false);
@@ -105,7 +106,7 @@ export function useFixSubmit({ assetId, draft, originalWords = '', send, sent, s
         setProblem(FAILURES[(error as CadImproveError).failure] ?? GENERIC);
         return;
       }
-      onSent();
+      onSent(started, draft);
       send.onStarted(started);
     } finally {
       pressed.current = false;

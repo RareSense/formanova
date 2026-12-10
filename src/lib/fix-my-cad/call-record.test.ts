@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
+import { uploadToAzure } from '@/lib/microservices-api';
 import {
   buildFixCallRecord, FIX_POST_CALL_WORKFLOW, fixCallSent, retryFixCalls, saveFixCall, saveFixCallOnPageHide,
 } from './call-record';
 
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: vi.fn() }));
+vi.mock('@/lib/microservices-api', () => ({ uploadToAzure: vi.fn() }));
 const fetchMock = vi.mocked(authenticatedFetch);
 
 const record = (sessionId = 's1') => buildFixCallRecord({
@@ -30,6 +32,28 @@ describe('saving a fix call', () => {
     });
     expect(JSON.stringify(record())).not.toContain('data:image');
     expect(record()).not.toHaveProperty('lead');
+  });
+
+  it('links the improve run Submit started, and keeps marked pictures, edits and added photos by reference only', async () => {
+    const { reference } = await import('./draft-api');
+    vi.mocked(uploadToAzure).mockResolvedValue({ asset_id: 'img-1', sas_url: `https://x/artifacts/${'a'.repeat(64)}` } as never);
+    await reference('data:image/jpeg;base64,x');
+    const out = buildFixCallRecord({
+      sessionId: 's9', assetId: 'ver-1', mode: 'voice', reason: 'user', startedAt: 0, endedAt: 1, turns: [], startIds: new Set(),
+      changes: [{ id: 'c', text: 'thinner prong', source: 'view', marks: [{} as never], picture: 'data:image/jpeg;base64,x', note: 'this one' }],
+      improveWorkflowId: 'state-improve-1', edits: { metal: '18K White Gold' },
+      pictures: [{ id: 'p', src: 'data:image/jpeg;base64,x', note: 'like this' }, { id: 'q', src: 'data:image/jpeg;base64,notsaved', note: '' }],
+      removedPhotos: [1],
+    });
+    expect(out).toMatchObject({
+      improve_workflow_id: 'state-improve-1',
+      changes: [{ text: 'thinner prong', comment: 'this one', image: { asset_id: 'img-1', sha256: 'a'.repeat(64) } }],
+      edits: { metal: '18K White Gold' },
+      pictures: [{ note: 'like this', image: { sha256: 'a'.repeat(64) } }, { note: '', image: null }],
+      removed_photos: [1],
+    });
+    expect(JSON.stringify(out)).not.toContain('data:image');
+    expect(record().improve_workflow_id).toBeNull();
   });
 
   it('carries the call recording like a sales call record, and null when there is none', () => {

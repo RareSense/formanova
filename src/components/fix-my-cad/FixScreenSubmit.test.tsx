@@ -5,7 +5,7 @@
  * path; after a submit the chat says "Submitted. Your CAD is in the queue.", Ruby
  * is told, and the draft is cleared so the button no longer says Draft.
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { hasLocalDraft } from '@/lib/fix-my-cad/storage';
 import { forwardRef, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -152,11 +152,17 @@ describe('submitting on the call', () => {
     expect(engine.notes.some((n) => n.includes('Submitted. Your CAD is in the queue.'))).toBe(true);
     expect(screen.getByTestId('fix-chat').textContent).not.toMatch(/improved CAD/i);
     expect(hasLocalDraft('u1', 'a1')).toBe(false);
+    act(() => { engine.says('client', 'thanks'); });
     // Nothing unsent is left: End asks nothing and the screen closes.
     await press('End call');
     await settle();
     expect(screen.queryByTestId('end-submit-popup')).toBeNull();
     expect(onClose).toHaveBeenCalledOnce();
+    // The saved call is linked to the improve run and still holds the submitted changes (the draft was cleared).
+    await waitFor(() => expect(saved).toHaveBeenCalled());
+    const rec = saved.mock.calls.at(-1)![1];
+    expect(rec.improve_workflow_id).toBe('wf_1');
+    expect((rec.changes as unknown[]).length).toBe(1);
   });
 
   it('End with unsent changes shows the popup (cost, Revise / No thanks); Revise submits through the same path', async () => {

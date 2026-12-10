@@ -52,11 +52,11 @@ export function isFixMyCadEnabled(email: string | undefined | null): boolean {
 }
 
 /**
- * Sending from Improve My CAD (price confirmation, credit hold, the notes in
- * `fix_request`). Owner: the FormaNova founder. Reason: it spends real credits
- * and needs the backend branch feat/improve-fix-notes live first, so it stays
- * OFF until then. Remove when the backend has shipped and sending has been
- * tested on staging. Off unless VITE_FIX_MY_CAD_SEND is exactly "true".
+ * Submit in Revise My CAD (price shown, Yes, submit). Owner: the FormaNova founder.
+ * Since 2026-12-11 Submit starts the same improve as the old Improve button, with
+ * no notes and no backend change. Reason: it spends real credits, so it is on
+ * only where the owner turns it on. Remove when Revise My CAD ships to everyone.
+ * Off unless VITE_FIX_MY_CAD_SEND is exactly "true".
  */
 export function isFixMyCadSendEnabled(): boolean {
   return import.meta.env.VITE_FIX_MY_CAD_SEND === 'true';

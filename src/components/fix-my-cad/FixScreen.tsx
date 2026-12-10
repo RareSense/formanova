@@ -1,4 +1,7 @@
 /**
+ * Size (AI_RULES §8): ~600 lines, over the 500 guide. It holds only screen state and wiring: API calls,
+ * polling, parsing and the call live in hooks/lib (useFixVoice, useFixSubmit, useFixDraft, screen-actions,
+ * call-record). Next split when it grows: the chat/side-column JSX into its own component.
  * Improve My CAD, as a call with Ruby. It opens at once on the sales call card
  * (orb, language, captions, call buttons); Ruby says what the call is for and
  * asks before the 3D view opens: nothing opens by itself (owner 2026-12-10).
@@ -16,6 +19,7 @@ import { newId } from '@/lib/fix-my-cad/id';
 import { guideLine, guideReduce, initialGuide, type GuideEvent } from '@/lib/fix-my-cad/guide';
 import { MARK_COLOURS, type Mark, type Size } from '@/lib/fix-my-cad/marks';
 import type { ActionResult, ScreenAction } from '@/lib/fix-my-cad/fix-tools';
+import { runScreenAction } from './screen-actions';
 import { composePicture, fileToPicture } from '@/lib/fix-my-cad/pictures';
 import { TO_SINGULAR } from '@/lib/jewelry-utils';
 import {
@@ -34,7 +38,7 @@ import { RUBY_DESK_FRAME } from '@/components/sales/RubyCallParts';
 import { mergeThreads, type ChatMessage } from '@/lib/fix-my-cad/chat';
 import { useCallLanguages } from '@/lib/ruby-call/call-languages';
 import bundledLanguages from '@/lib/ruby-call/languages.json';
-import { clearedDraft, type FixChange } from '@/lib/fix-my-cad/storage';
+import { clearedDraft, type FixChange, type FixDraft } from '@/lib/fix-my-cad/storage';
 import type { Annotation } from './AnnotationBubble';
 import { MarkSurface, type SurfaceTool } from './MarkSurface';
 import { MarkTools } from './MarkTools';
@@ -188,6 +192,8 @@ export function FixScreen(props: FixScreenProps) {
 
   /** The words Ruby could not answer; the scripted guide takes them. */
   const [unanswered, setUnanswered] = useState<string | null>(null);
+  /** What Submit sent in this call, for the saved call (the draft itself is cleared on submit). */
+  const [submitted, setSubmitted] = useState<{ workflowId: string | null; draft: FixDraft } | null>(null);
   const ruby = useFixVoice({
     voice: props.voice,
     userId: props.userId,
@@ -205,6 +211,7 @@ export function FixScreen(props: FixScreenProps) {
     sheet: sheet ?? (submitAt !== null && !sent ? 'send' : null),
     sendAvailable: Boolean(props.send?.improvable),
     sent,
+    submitted,
     setSheet: (next) => (next === 'send' ? openSubmit() : setSheet(next)),
     setMore,
     setTool,
@@ -242,7 +249,8 @@ export function FixScreen(props: FixScreenProps) {
     send: props.send,
     sent,
     sessionId: ruby.sessionId,
-    onSent: () => {
+    onSent: (started, sentDraft) => {
+      setSubmitted({ workflowId: started?.workflow_id ?? null, draft: sentDraft });
       setSent(true);
       openSubmit();
       // Submitted: nothing is left unsent, so the CAD's button no longer says Draft.
@@ -431,68 +439,13 @@ export function FixScreen(props: FixScreenProps) {
 
   const unsaved = { ok: false as const, error: 'They have marks not added yet. Ask them to add the change or close the tools first.' };
   const marked = (n: number | null) => (n === null ? undefined : annotations.find((a) => a.n === n));
-  doAction.current = (action, n) => {
-    if (action.startsWith('pick_')) {
-      if (!ready) return { ok: false, error: 'The piece is still loading.' };
-      setViewOpen(true);
-      const picked = action.slice(5) as SurfaceTool;
-      if (picked === 'pen' || picked === 'eraser') setMore(true);
-      pickTool(picked);
-      return { ok: true };
-    }
-    if (action.startsWith('colour_')) {
-      const wanted = MARK_COLOURS.find((c) => c.name.toLowerCase() === action.slice(7));
-      if (!wanted) return { ok: false, error: 'That colour is not on the list.' };
-      setColour(wanted.value);
-      setMore(true);
-      return { ok: true };
-    }
-    switch (action) {
-      case 'close_3d_view':
-        if (!viewOpen) return { ok: false, error: 'The 3D view is not open.' };
-        if (marking && marks.length) return unsaved;
-        startMarking(null);
-        setSheet(null);
-        setViewOpen(false);
-        return { ok: true };
-      case 'close_picture':
-        if (!marking) return { ok: false, error: 'No picture is open for drawing.' };
-        if (marks.length) return unsaved;
-        startMarking(null);
-        return { ok: true };
-      case 'close_panel':
-        if (sheet) setSheet(null);
-        else if (submitAt !== null && !sent) setSubmitAt(null);
-        else return { ok: false, error: 'No panel is open.' };
-        return { ok: true };
-      case 'close_big_picture':
-        if (!big) return { ok: false, error: 'No picture is shown big.' };
-        setBig(null);
-        return { ok: true };
-      case 'undo_mark':
-        if (history.length < 2) return { ok: false, error: 'There is no mark to undo.' };
-        undo();
-        return { ok: true };
-      case 'clear_marks':
-        if (!marks.length) return { ok: false, error: 'There are no marks to clear.' };
-        setHistory((h) => [...h, []]);
-        return { ok: true };
-      case 'enlarge_mark': {
-        const item = marked(n);
-        if (!item) return { ok: false, error: 'There is no marked picture with that number.' };
-        setBig(item.id);
-        return { ok: true };
-      }
-      case 'delete_mark': {
-        const item = marked(n);
-        if (!item) return { ok: false, error: 'There is no marked picture with that number.' };
-        deleteAnnotation(item.id);
-        return { ok: true };
-      }
-      default:
-        return { ok: false, error: 'That action is not on the list.' };
-    }
-  };
+  doAction.current = (action, n) => runScreenAction(action, n, {
+    ready, viewOpen, marking: Boolean(marking), markCount: marks.length, canUndo: history.length > 1, sheet: Boolean(sheet),
+    submitOpen: submitAt !== null && !sent, big: Boolean(big), unsaved, marked,
+    setViewOpen, setMore, pickTool, setColour, startMarking: () => startMarking(null), closeSheet: () => setSheet(null),
+    closeSubmit: () => setSubmitAt(null), closeBig: () => setBig(null), undo, clearMarks: () => setHistory((h) => [...h, []]),
+    enlarge: setBig, remove: deleteAnnotation,
+  });
 
   const tools = (
     <MarkTools
