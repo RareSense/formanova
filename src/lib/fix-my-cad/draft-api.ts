@@ -28,11 +28,13 @@ export async function reference(dataUrl: string): Promise<ImageRef> {
   const have = known.get(dataUrl);
   if (have) return have;
   const type = /^data:([^;,]+)/.exec(dataUrl)?.[1] ?? 'image/jpeg';
-  const done = await uploadToAzure(dataUrl, type, 'cad_fix_image');
+  // No asset type: the backend accepts only jewelry/model/inspiration photos and answered 422 to
+  // 'cad_fix_image' (2026-12-10, every marked picture failed on staging). The draft reads pictures
+  // back by their hash, so the id is only needed for a submit, which the backend must allow first.
+  const done = await uploadToAzure(dataUrl, type);
   const sha256 = /artifacts\/([a-f0-9]{64})/.exec(done.sas_url ?? '')?.[1];
-  // The server answers without an id when it could not record who owns the picture.
-  if (!done.asset_id || !sha256) throw new Error('picture_not_saved');
-  const ref = { asset_id: done.asset_id, sha256 };
+  if (!sha256) throw new Error('picture_not_saved');
+  const ref = { asset_id: done.asset_id ?? '', sha256 };
   known.set(dataUrl, ref);
   return ref;
 }

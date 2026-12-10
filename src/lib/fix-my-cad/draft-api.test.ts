@@ -31,7 +31,8 @@ describe('the unsent fix in the account', () => {
     await accountDraft.save('ver-1', draft);
     expect(fetchMock.mock.calls[0][0]).toBe('/api/assets/ver-1');
     expect(fetchMock.mock.calls[0][1]!.method).toBe('PATCH');
-    expect(upload.mock.calls.map((c) => c[2])).toEqual(['cad_fix_image', 'cad_fix_image']);
+    // No asset type: the backend refuses 'cad_fix_image' with 422 (staging, 2026-12-10).
+    expect(upload.mock.calls.map((c) => c[2])).toEqual([undefined, undefined]);
     const body = fetchMock.mock.calls[0][1]!.body as string;
     expect(body).not.toContain('data:image');
     expect(sentDraft()).toMatchObject({
@@ -43,8 +44,8 @@ describe('the unsent fix in the account', () => {
     expect(upload).toHaveBeenCalledTimes(2); // each picture is uploaded once
   });
 
-  it('is not saved when a picture got no asset id, the server refuses, or it is too big', async () => {
-    upload.mockResolvedValue({ asset_id: null, sas_url: `https://x/artifacts/${sha('c')}` });
+  it('is not saved when a picture got no stored file, the server refuses, or it is too big', async () => {
+    upload.mockResolvedValue({ asset_id: null, sas_url: 'https://x/not-an-artifact' });
     const other = { ...draft, changes: [], pictures: [{ id: 'p9', note: '', src: 'data:image/jpeg;base64,CCCC' }] };
     await expect(accountDraft.save('ver-1', other)).rejects.toThrow();
     expect(fetchMock).not.toHaveBeenCalled();
