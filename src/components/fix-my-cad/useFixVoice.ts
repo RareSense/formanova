@@ -85,7 +85,7 @@ const NO_CALL: Record<string, string> = {
   mic_denied: 'Microphone not allowed. Type to Ruby.',
   mic_missing: 'No microphone found. Type to Ruby.',
 };
-const SCRIPTED = 'Ruby cannot answer right now. This is a scripted guide, not Ruby.';
+const SCRIPTED = 'Scripted guide, not Ruby.';
 
 export function useFixVoice(screen: VoiceScreen) {
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -309,13 +309,13 @@ export function useFixVoice(screen: VoiceScreen) {
   // Like the sales call: only her words on screen. The one card is her Yes / No.
   const line: GuideLine = proposal
     ? {
-      say: proposal.edit ? `${proposal.text}. Add this change?` : `Add this change: "${proposal.text}"?`,
+      say: proposal.edit ? `${proposal.text.replace(' -> ', ' → ')}?` : `Add this change: "${proposal.text}"?`,
       choices: [{ id: 'yes', label: 'Yes, add it' }, { id: 'no', label: 'No' }],
     }
     : {
       say: live
         ? call.caption || 'Ruby is on the line.'
-        : text.status === 'thinking' ? 'Ruby is typing...' : text.caption || 'Type to me: what would you like to change?',
+        : text.status === 'thinking' ? 'Ruby is typing...' : text.caption || 'What should change?',
       choices: [],
     };
 
@@ -357,7 +357,7 @@ export function useFixVoice(screen: VoiceScreen) {
     : call.status === 'connecting'
       ? 'Calling Ruby'
       : typing
-        ? NO_CALL[call.error ?? ''] ?? (call.status === 'ended' ? 'Call ended. Type to Ruby.' : 'The call is not available. Type to Ruby.')
+        ? NO_CALL[call.error ?? ''] ?? (call.status === 'ended' ? 'Call ended. Type to Ruby.' : 'No call. Type to Ruby.')
         : noCall ? SCRIPTED : undefined;
 
   /** The id of the conversation so far (call or typed), for the team's request. */
@@ -374,7 +374,7 @@ export function useFixVoice(screen: VoiceScreen) {
     activity: call.activity,
     title: active ? 'Ruby' : noCall ? 'Scripted guide' : undefined,
     warning: live ? call.warning : text.warning,
-    waiting: queued ? 'Ruby will get that as soon as she answers.' : null,
+    waiting: queued ? 'Sent when Ruby answers.' : null,
     call: { ...call, start: startCall },
   };
 }

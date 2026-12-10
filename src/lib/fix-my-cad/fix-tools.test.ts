@@ -17,7 +17,7 @@ const controls = (over: Partial<FixScreenControls> = {}): FixScreenControls => (
   showImageUpload: vi.fn(),
   proposeChange: vi.fn(),
   proposeEdit: vi.fn((field, value) => (value === 'Copper'
-    ? { ok: false as const, error: 'That metal is not on the list.', options: ['14K Yellow Gold'] }
+    ? { ok: false as const, error: 'Not on the metal list.', options: ['14K Yellow Gold'] }
     : { ok: true as const, value, line: `Metal: 14K Yellow Gold -> ${value}` })),
   openRequest: vi.fn(() => ({ words: 'a ring' })),
   openSend: vi.fn(),
@@ -74,7 +74,7 @@ describe('fix tools', () => {
     expect(screen.proposeEdit).toHaveBeenLastCalledWith('weightAsked', '8');
 
     const refused = await run('propose_request_edit', { field: 'metal', value: 'Copper' });
-    expect(refused).toMatchObject({ ok: false, error: 'That metal is not on the list.', options: ['14K Yellow Gold'] });
+    expect(refused).toMatchObject({ ok: false, error: 'Not on the metal list.', options: ['14K Yellow Gold'] });
     expect(await run('propose_request_edit', { field: 'piece', value: 'necklace' })).toMatchObject({ ok: false });
     expect(await run('propose_request_edit', { field: 'constructor', value: 'x' })).toMatchObject({ ok: false });
     expect(screen.proposeEdit).toHaveBeenCalledTimes(3);

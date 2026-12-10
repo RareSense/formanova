@@ -15,7 +15,7 @@ export type EditField = 'metal' | 'size' | 'weightAsked' | 'words';
 export const EDIT_FIELDS: readonly EditField[] = ['metal', 'size', 'weightAsked', 'words'];
 
 export const FIELD_LABEL: Record<EditField, string> = {
-  metal: 'Metal', size: 'Size', weightAsked: 'Weight asked', words: 'Your words',
+  metal: 'Metal', size: 'Size', weightAsked: 'Weight', words: 'Words',
 };
 
 /** Ruby's field names (the service's propose_request_edit enum). */
@@ -44,17 +44,17 @@ export function readEdit(field: EditField, raw: string, facts: RequestFacts): Ed
   const text = (raw ?? '').trim();
   if (field === 'metal') {
     const alloy = metalNamed(text);
-    return alloy ? { ok: true, value: alloy.name } : { ok: false, error: 'That metal is not on the list.', options: METAL_OPTIONS };
+    return alloy ? { ok: true, value: alloy.name } : { ok: false, error: 'Not on the metal list.', options: METAL_OPTIONS };
   }
   if (field === 'weightAsked') {
     const match = /^(\d+(?:[.,]\d+)?)\s*(?:g|grams?)?$/i.exec(text);
     const grams = match ? Number(match[1].replace(',', '.')) : NaN;
-    if (!isTargetGrams(grams)) return { ok: false, error: 'The weight must be a number of grams, from 0.01 to 10000.' };
+    if (!isTargetGrams(grams)) return { ok: false, error: 'Grams, 0.01 to 10000.' };
     return { ok: true, value: `${grams} g${toleranceOf(facts.weightAsked)}` };
   }
   const max = field === 'size' ? MAX_SIZE : MAX_WORDS;
-  if (!text) return { ok: false, error: 'There is nothing to change it to.' };
-  if (text.length > max) return { ok: false, error: `That is longer than ${max} characters.` };
+  if (!text) return { ok: false, error: 'Nothing to save.' };
+  if (text.length > max) return { ok: false, error: `Max ${max} characters.` };
   return { ok: true, value: text };
 }
 

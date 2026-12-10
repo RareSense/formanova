@@ -110,7 +110,7 @@ describe('typing to Ruby with no microphone', () => {
     text.mockRejectedValue(new Error('down'));
     await open();
     await type('the stone sits crooked');
-    expect(screen.getByText('Ruby cannot answer right now. This is a scripted guide, not Ruby.')).toBeTruthy();
+    expect(screen.getByText('Scripted guide, not Ruby.')).toBeTruthy();
     expect(screen.getByText('Add this change: "the stone sits crooked"?')).toBeTruthy();
   });
 

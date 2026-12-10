@@ -123,8 +123,8 @@ describe('changing a line of the original request', () => {
   it('removing the edit from My changes puts the line back', async () => {
     await open(withCall());
     await act(async () => { engine.says("Hi, I'm Ruby. On this call we will look at your ring together."); });
-    await press('Change weight asked: 6 g (+/- 10%)');
-    fireEvent.change(screen.getByLabelText('New weight asked in grams'), { target: { value: '8' } });
+    await press('Change weight: 6 g (+/- 10%)');
+    fireEvent.change(screen.getByLabelText('New weight in grams'), { target: { value: '8' } });
     await press('Save');
     expect(stored().changes).toHaveLength(1);
     await act(async () => engine.run('open_my_changes', {}));
@@ -133,7 +133,7 @@ describe('changing a line of the original request', () => {
     await act(async () => { fireEvent.click(within(sheet).getAllByRole('button', { name: /remove/i })[0]); });
     expect(stored().changes).toEqual([]);
     expect(stored().edits).toEqual({});
-    expect(screen.getByRole('button', { name: 'Change weight asked: 6 g (+/- 10%)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Change weight: 6 g (+/- 10%)' })).toBeTruthy();
   });
 });
 
@@ -144,7 +144,7 @@ describe('Ruby proposing a request edit', () => {
     const shown = await act(async () => engine.run('propose_request_edit', { field: 'metal', value: '18K White Gold (nickel)' }));
     await settle();
     expect(shown).toMatchObject({ ok: true, changed: false, added: false });
-    expect(screen.getByText('Metal: 14K Yellow Gold -> 18K White Gold (nickel). Add this change?')).toBeTruthy();
+    expect(screen.getByText('Metal: 14K Yellow Gold → 18K White Gold (nickel)?')).toBeTruthy();
     expect(stored().changes).toEqual([]);
     expect(viewer.applyMetalToAll).toHaveBeenLastCalledWith('gold-white-polished');
     await press('No');
@@ -157,7 +157,7 @@ describe('Ruby proposing a request edit', () => {
     await act(async () => { engine.says("Hi, I'm Ruby. On this call we will look at your ring together."); });
     const refused = await act(async () => engine.run('propose_request_edit', { field: 'metal', value: 'white gold' }));
     await settle();
-    expect(refused).toMatchObject({ ok: false, error: 'That metal is not on the list.' });
+    expect(refused).toMatchObject({ ok: false, error: 'Not on the metal list.' });
     expect((refused as { options: string[] }).options).toContain('18K White Gold (nickel)');
     expect(screen.queryByRole('button', { name: 'Yes, add it' })).toBeNull();
   });
@@ -169,9 +169,9 @@ describe('Ruby proposing a request edit', () => {
     await settle();
     await press('Yes, add it');
     expect(stored().edits).toEqual({ weightAsked: '8 g (+/- 10%)' });
-    expect(stored().changes.map((c: { text: string }) => c.text)).toEqual(['Weight asked: 6 g (+/- 10%) -> 8 g (+/- 10%)']);
-    expect(screen.getByRole('button', { name: 'Change weight asked: 8 g (+/- 10%), was 6 g (+/- 10%)' })).toBeTruthy();
-    expect(engine.notes.some((n) => /changed their request\. Weight asked: 6 g/.test(n))).toBe(true);
+    expect(stored().changes.map((c: { text: string }) => c.text)).toEqual(['Weight: 6 g (+/- 10%) -> 8 g (+/- 10%)']);
+    expect(screen.getByRole('button', { name: 'Change weight: 8 g (+/- 10%), was 6 g (+/- 10%)' })).toBeTruthy();
+    expect(engine.notes.some((n) => /changed their request\. Weight: 6 g/.test(n))).toBe(true);
     expect(engine.notes.some((n) => /Change 1 was added/.test(n))).toBe(false);
   });
 });

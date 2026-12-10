@@ -94,9 +94,9 @@ export function InputsColumn(props: InputsColumnProps) {
     <aside
       aria-label="What you gave us"
       data-testid="inputs-column"
-      className="flex shrink-0 items-stretch gap-2 overflow-x-auto overscroll-x-contain border-t border-border bg-background p-2 lg:w-60 lg:flex-col lg:gap-3 lg:overflow-y-auto lg:overflow-x-hidden lg:border-l lg:border-t-0 lg:p-3"
+      className="flex shrink-0 items-stretch gap-3 overflow-x-auto overscroll-x-contain border-t border-border bg-background p-3 lg:w-60 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:overflow-x-hidden lg:border-l lg:border-t-0 lg:p-4"
     >
-      <div role="list" aria-label="Your pictures" className="flex shrink-0 gap-2 lg:flex-col">
+      <div role="list" aria-label="Your pictures" className="flex shrink-0 gap-3 lg:flex-col">
         {props.photos.map((url, i) => (
           <div role="listitem" key={url} className="shrink-0">
             <Thumb url={url} label={`Open your photo ${i + 1}`} open={props.openUrl === url} onOpen={() => props.onOpen(url)} />
@@ -126,9 +126,9 @@ export function InputsColumn(props: InputsColumnProps) {
         onChange={(e) => { props.onAddFiles(Array.from(e.target.files ?? [])); e.target.value = ''; }}
       />
 
-      <ul aria-label="Your request" className="flex shrink-0 gap-2 lg:flex-col lg:gap-0">
+      <ul aria-label="Your request" className="flex shrink-0 gap-3 lg:flex-col lg:gap-0">
         {facts.pieceType && (
-          <li className={`${ITEM} flex h-16 w-28 flex-col justify-center px-3 lg:h-auto lg:px-1 lg:py-2`}>
+          <li className={`${ITEM} flex h-16 w-28 flex-col justify-center px-3 lg:h-auto lg:px-1 lg:py-3`}>
             <span className={LABEL}>Piece</span>
             <span className="truncate text-sm">{facts.pieceType}</span>
           </li>
@@ -160,7 +160,7 @@ export function InputsColumn(props: InputsColumnProps) {
                 aria-label={name}
                 title={`Change ${label.toLowerCase()}`}
                 onClick={() => { if (editing === 'metal') props.onPreviewMetal(null); setEditing(field); }}
-                className="flex h-16 w-full min-w-0 items-center gap-2 px-3 text-left hover:bg-accent lg:h-auto lg:min-h-11 lg:px-1 lg:py-2"
+                className="flex h-16 w-full min-w-0 items-center gap-2 px-3 text-left hover:bg-accent lg:h-auto lg:min-h-11 lg:px-1 lg:py-3"
               >
                 <span className="min-w-0 flex-1">
                   <span className={LABEL}>{label}</span>

@@ -72,22 +72,22 @@ describe('their original inputs beside the piece', () => {
   it('edits a line in place; Save hands up the checked value, Cancel and Escape keep it as it was', () => {
     const props = base();
     render(<InputsColumn {...props} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Change weight asked: 6 g (+/- 10%)' }));
-    const input = screen.getByLabelText('New weight asked in grams');
+    fireEvent.click(screen.getByRole('button', { name: 'Change weight: 6 g (+/- 10%)' }));
+    const input = screen.getByLabelText('New weight in grams');
     expect((input as HTMLInputElement).value).toBe('6');
     fireEvent.change(input, { target: { value: 'heavy' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(screen.getByRole('alert').textContent).toMatch(/grams/);
+    expect(screen.getByRole('alert').textContent).toMatch(/Grams/);
     expect(props.onSave).not.toHaveBeenCalled();
     fireEvent.change(input, { target: { value: '8' } });
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
     expect(props.onSave).toHaveBeenCalledWith('weightAsked', '8 g (+/- 10%)');
     expect(screen.getByText('Saved!')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Change your words: a pear ring with a thin band' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change words: a pear ring with a thin band' }));
     fireEvent.change(screen.getByLabelText('New words'), { target: { value: 'other' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Change your words: a pear ring with a thin band' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change words: a pear ring with a thin band' }));
     fireEvent.keyDown(screen.getByLabelText('New words'), { key: 'Escape' });
     expect(props.onSave).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('request-line-editor')).toBeNull();

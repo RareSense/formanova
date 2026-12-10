@@ -86,7 +86,6 @@ export function RequestSheet(props: RequestSheetProps) {
           </div>
         ))}
       </dl>
-      <p className="mt-2 text-xs text-muted-foreground">To change a line, tap it beside your piece.</p>
       <p className="mt-3 text-sm">
         <span className="text-muted-foreground">Estimated weight of this version: </span>
         {facts.weightMade || 'Not given'}

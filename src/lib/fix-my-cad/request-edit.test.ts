@@ -45,7 +45,7 @@ describe('request edits: only real values', () => {
   it('says a change as was -> now, and as added when nothing was given', () => {
     expect(editLine('metal', '14K Yellow Gold', '18K White Gold (nickel)')).toBe('Metal: 14K Yellow Gold -> 18K White Gold (nickel)');
     expect(editLine('size', '', 'US 7')).toBe('Size: US 7 (added)');
-    expect(editLine('words', 'a pear ring', 'a thinner ring')).toBe('Your words: "a pear ring" -> "a thinner ring"');
+    expect(editLine('words', 'a pear ring', 'a thinner ring')).toBe('Words: "a pear ring" -> "a thinner ring"');
   });
 });
 

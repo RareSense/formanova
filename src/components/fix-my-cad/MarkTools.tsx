@@ -13,7 +13,7 @@ export interface MarkToolsProps {
   phone: boolean;
   /** False while the piece turns or loads: everything but Close is greyed. */
   enabled: boolean;
-  /** Said beside greyed tools, e.g. "Stop turning to draw". */
+  /** Said beside greyed tools, e.g. "Stop to draw". */
   hint?: string;
   /** A picture is being drawn on: Close puts it away. */
   drawing: boolean;

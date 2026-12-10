@@ -54,8 +54,8 @@ export interface FixScreenProps {
 export type { FixSend };
 
 /** What the typed guide says once the improve has started; the scripted lines never mention the queue before. */
-const SENT_LINE = { say: 'Your improvement request was sent to the team.', choices: [] as { id: never; label: string }[] };
-const TYPED_ONLY = 'Typed guide. Voice calls are not available yet.';
+const SENT_LINE = { say: 'Sent to the team.', choices: [] as { id: never; label: string }[] };
+const TYPED_ONLY = 'Typed guide, no call.';
 /** Only a problem with saving is worth a line under the call; "saved" lives in My changes. */
 const SAVE_PROBLEM = /^Not saved/;
 
@@ -338,7 +338,7 @@ export function FixScreen(props: FixScreenProps) {
             <MarkTools
               phone={phone}
               enabled={Boolean(marking || still)}
-              hint={ready ? 'Stop turning to draw' : 'Loading your piece'}
+              hint={ready ? 'Stop to draw' : 'Loading'}
               drawing={Boolean(marking)}
               tool={tool}
               onTool={pickTool}

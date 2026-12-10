@@ -57,7 +57,7 @@ export function RequestLineEditor({ field, current, facts, onSave, onCancel, onP
       {field === 'metal' && (
         <Select value={draft} onValueChange={pickMetal}>
           <SelectTrigger id={id} aria-label={`New ${label.toLowerCase()}`} className={FIELD}>
-            <SelectValue placeholder="Choose metal" />
+            <SelectValue placeholder="Metal" />
           </SelectTrigger>
           {/* Above the Improve screen's z-[100]. */}
           <SelectContent className="z-[200]">

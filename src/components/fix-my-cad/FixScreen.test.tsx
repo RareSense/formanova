@@ -90,7 +90,7 @@ describe('FixScreen', () => {
     expect(screen.queryByTestId('mark-surface')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('region', { name: 'Call with Ruby' })).toBeTruthy();
-    expect(screen.getByText('Typed guide. Voice calls are not available yet.')).toBeTruthy();
+    expect(screen.getByText('Typed guide, no call.')).toBeTruthy();
     expect(container.ownerDocument.body.textContent).not.toMatch(/Improve My CAD ·|\p{Extended_Pictographic}/u);
     expect(screen.queryByRole('button', { name: /let me show|show you|mark this view|freeze/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^my changes/i })).toBeNull();
@@ -115,7 +115,7 @@ describe('FixScreen', () => {
     turn(false);
     await act(async () => {});
     expect(enabled('Circle')).toBe(false);
-    expect(screen.getByText('Stop turning to draw')).toBeTruthy();
+    expect(screen.getByText('Stop to draw')).toBeTruthy();
     // Held down: still turning, however long.
     await stop();
     expect(enabled('Circle')).toBe(false);
@@ -124,7 +124,7 @@ describe('FixScreen', () => {
     expect(enabled('Circle')).toBe(false);
     await stop();
     expect(enabled('Circle')).toBe(true);
-    expect(screen.queryByText('Stop turning to draw')).toBeNull();
+    expect(screen.queryByText('Stop to draw')).toBeNull();
     expect(vi.mocked(HTMLCanvasElement.prototype.toDataURL).mock.calls.length).toBe(shots + 1);
   });
 
@@ -213,7 +213,6 @@ describe('FixScreen', () => {
     expect(within(sheet).getByText('a pear ring')).toBeTruthy();
     expect(within(sheet).getAllByText('Not given').length).toBeGreaterThan(0);
     expect(within(sheet).queryByRole('textbox')).toBeNull();
-    expect(within(sheet).getByText(/tap it beside your piece/i)).toBeTruthy();
   });
 
   it('adds a pasted picture beside the originals, with a note and Remove', async () => {
@@ -277,12 +276,12 @@ describe('FixScreen', () => {
   it('saves an edit to their words beside the piece, listed once as a change', async () => {
     await open();
     expect(screen.getByText('a pear ring')).toBeTruthy();
-    await press('Change your words: a pear ring');
+    await press('Change words: a pear ring');
     fireEvent.change(screen.getByLabelText('New words'), { target: { value: 'a pear ring, thicker band' } });
     await press('Save');
     expect(stored().edits.words).toBe('a pear ring, thicker band');
-    expect(stored().changes.map((c: { text: string }) => c.text)).toEqual(['Your words: "a pear ring" -> "a pear ring, thicker band"']);
-    expect(screen.getByRole('button', { name: 'Change your words: a pear ring, thicker band, was a pear ring' })).toBeTruthy();
+    expect(stored().changes.map((c: { text: string }) => c.text)).toEqual(['Words: "a pear ring" -> "a pear ring, thicker band"']);
+    expect(screen.getByRole('button', { name: 'Change words: a pear ring, thicker band, was a pear ring' })).toBeTruthy();
   });
 
   it('keeps what the user typed to the guide in the chat', async () => {
