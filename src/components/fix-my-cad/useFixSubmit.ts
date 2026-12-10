@@ -8,8 +8,7 @@
 import { useRef, useState } from 'react';
 import { useCreditPreflight } from '@/hooks/use-credit-preflight';
 import { startImproveFromVersion, type CadImproveError, type CadImproveStarted } from '@/lib/cad-versions-api';
-import { reference } from '@/lib/fix-my-cad/draft-api';
-import { buildFixRequest, sendLimitReason } from '@/lib/fix-my-cad/send-request';
+import { sendLimitReason } from '@/lib/fix-my-cad/send-request';
 import type { FixDraft } from '@/lib/fix-my-cad/storage';
 
 /** What the page knows about sending this version. Absent on the screen = sending is off. */
@@ -65,7 +64,8 @@ export function useFixSubmit({ assetId, draft, originalWords = '', send, sent, s
   send?: FixSend;
   sent: boolean;
   sessionId: () => string | undefined;
-  onSent: () => void;
+  /** The improve started: its run and the draft that was submitted (the call record keeps both). */
+  onSent: (started: CadImproveStarted, submitted: FixDraft) => void;
 }) {
   const { checkCredits } = useCreditPreflight();
   const [busy, setBusy] = useState(false);
@@ -97,21 +97,16 @@ export function useFixSubmit({ assetId, draft, originalWords = '', send, sent, s
         setProblem(`${SUBMIT_WORDS.short} ${AGAIN}`);
         return;
       }
-      let notes;
-      try {
-        notes = await buildFixRequest(draft, reference, sessionId(), originalWords);
-      } catch {
-        setProblem(`Your pictures could not be saved, so nothing was sent. ${AGAIN} Please try again.`);
-        return;
-      }
+      // Owner 2026-12-11: Submit starts the same improve as the old Improve button, with no notes,
+      // so it needs no backend change. Their changes stay in the saved call and draft for the team.
       let started: CadImproveStarted;
       try {
-        started = await startImproveFromVersion(assetId, notes);
+        started = await startImproveFromVersion(assetId);
       } catch (error) {
         setProblem(FAILURES[(error as CadImproveError).failure] ?? GENERIC);
         return;
       }
-      onSent();
+      onSent(started, draft);
       send.onStarted(started);
     } finally {
       pressed.current = false;

@@ -39,6 +39,17 @@ export async function reference(dataUrl: string): Promise<ImageRef> {
   return ref;
 }
 
+/** The saved reference of a picture already uploaded (by the draft), or null. Never uploads. */
+export function knownReference(dataUrl: string | null | undefined): ImageRef | null {
+  return dataUrl ? known.get(dataUrl) ?? null : null;
+}
+
+/** Uploads any picture not yet saved, at most `ms` long; failures are skipped (the call is saved without that link). */
+export async function warmReferences(dataUrls: string[], ms = 3000): Promise<void> {
+  const all = Promise.allSettled(dataUrls.filter((u) => u && !known.has(u)).map((u) => reference(u)));
+  await Promise.race([all, new Promise((resolve) => setTimeout(resolve, ms))]);
+}
+
 /** The picture as a data URL again; null when it no longer exists. */
 async function picture(ref: ImageRef): Promise<string | null> {
   if (!SHA256.test(ref?.sha256 ?? '')) return null;

@@ -16,6 +16,7 @@ import type { GuideChoiceId, GuideLine } from '@/lib/fix-my-cad/guide';
 import { mergeThreads } from '@/lib/fix-my-cad/chat';
 import { editLine, metalShown, readEdit, type EditField } from '@/lib/fix-my-cad/request-edit';
 import type { FixDraft } from '@/lib/fix-my-cad/storage';
+import { knownReference, warmReferences } from '@/lib/fix-my-cad/draft-api';
 import { useFixCall, type FixCallOptions } from '@/lib/fix-my-cad/useFixCall';
 import { useFixText, type FixTextOptions } from '@/lib/fix-my-cad/useFixText';
 import { trackFixCadChangeDeclined } from '@/lib/posthog-events';
@@ -54,6 +55,8 @@ export interface VoiceScreen {
   sendAvailable: boolean;
   /** The changes were really sent: a started improve, not a tap on a button. */
   sent: boolean;
+  /** What Submit sent in this call: the improve run and the draft as it was (the draft itself is cleared). */
+  submitted?: { workflowId: string | null; draft: FixDraft } | null;
   setSheet: (sheet: 'request' | 'changes' | 'send' | null) => void;
   setMore: (more: boolean) => void;
   setTool: (tool: SurfaceTool) => void;
@@ -211,10 +214,28 @@ export function useFixVoice(screen: VoiceScreen) {
     rendered: () => new Promise((resolve) => setTimeout(resolve, RENDER_WAIT_MS)),
   };
 
-  const recordOf = (session: FixSession) => buildFixCallRecord({
-    ...session, assetId: now.current.assetId, changes: now.current.draft.changes, endedAt: Date.now(),
-  });
-  const save = (session: FixSession) => { void saveFixCall(now.current.userId, recordOf(session)); };
+  /** The draft the call is about: the submitted one when Submit cleared it, else the current one. */
+  const callDraft = () => now.current.submitted?.draft ?? now.current.draft;
+  const recordOf = (session: FixSession) => {
+    const d = callDraft();
+    return buildFixCallRecord({
+      ...session, assetId: now.current.assetId, changes: d.changes, endedAt: Date.now(),
+      improveWorkflowId: now.current.submitted?.workflowId ?? null,
+      edits: d.edits, pictures: d.pictures, removedPhotos: d.removedPhotos,
+    });
+  };
+  /** The newest recordOf, for the page-hide listener (it reads only refs, so it never goes stale). */
+  const latestRecordOf = useRef(recordOf);
+  latestRecordOf.current = recordOf;
+  // Pictures are linked by reference: let any not yet uploaded finish (3 s at most), then save.
+  const save = (session: FixSession) => {
+    const d = callDraft();
+    const missing = [...d.changes.map((c) => c.picture), ...d.pictures.map((p) => p.src)]
+      .filter((src): src is string => Boolean(src) && !knownReference(src));
+    // Nothing to upload (the usual case: the draft already saved them): save at once, as before.
+    if (!missing.length) { void saveFixCall(now.current.userId, recordOf(session)); return; }
+    void warmReferences(missing).then(() => saveFixCall(now.current.userId, recordOf(session)));
+  };
   const changeIds = () => now.current.draft.changes.map((c) => c.id);
 
   const call = useFixCall({
@@ -252,7 +273,7 @@ export function useFixVoice(screen: VoiceScreen) {
   useEffect(() => {
     const onHide = () => {
       for (const session of [callSoFar('page_closed'), chatSoFar('page_closed')]) {
-        if (session) saveFixCallOnPageHide(now.current.userId, recordOf(session));
+        if (session) saveFixCallOnPageHide(now.current.userId, latestRecordOf.current(session));
       }
     };
     window.addEventListener('pagehide', onHide);
