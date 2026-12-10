@@ -59,6 +59,10 @@ describe('Revise My CAD entry', () => {
     const options = Array.from(dialog.querySelectorAll('button[data-option]'));
     expect(options.map((b) => b.textContent)).toEqual(['Call AITalk and draw.', 'No callDraw and write.']);
     expect(options[0].className).toBe(options[1].className);
+    // Plain and flat (owner): no shadow, glow or ring on the popup or its options.
+    expect(dialog.className).toContain('shadow-none');
+    expect(`${dialog.className} ${options[0].className}`).not.toMatch(/shadow-(?!none)|ring-|blur|glow/);
+    expect(screen.getByRole('heading').className).toContain('normal-case');
     expect(dialog.querySelectorAll('p')).toHaveLength(0);
     expect(dialog.querySelector('select, [role="combobox"]')).toBeNull();
     expect(dialog.textContent).not.toMatch(/team/i);
