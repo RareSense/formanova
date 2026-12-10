@@ -38,7 +38,7 @@ export function ReviseChoice({ onPick, onClose }: { onPick: (mode: ReviseMode) =
         // The dialog takes focus, not the first option: no ring on open.
         onOpenAutoFocus={(e) => { e.preventDefault(); box.current?.focus(); }}
         // Plain and flat (owner): no shadow, glow or ring; one dark border.
-        className="flex w-[min(380px,calc(100vw-32px))] max-w-none flex-col gap-6 rounded-none border-2 border-foreground p-6 shadow-none focus:outline-none sm:rounded-none"
+        className="flex w-[min(420px,calc(100vw-32px))] max-w-none flex-col gap-6 rounded-none border-2 border-foreground p-6 shadow-none focus:outline-none sm:rounded-none"
       >
         <DialogTitle className="px-8 text-center font-body text-2xl font-bold normal-case leading-tight tracking-normal">{REVISE_WORDS.title}</DialogTitle>
         <div className="flex flex-col gap-4">
