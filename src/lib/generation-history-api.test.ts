@@ -74,6 +74,34 @@ describe('generation-history-api URL shapes', () => {
     expect(most).toBeGreaterThan(1);
   });
 
+  it('a slow page is asked for again in pieces of 10: one heavy run no longer holds back the list', async () => {
+    const page = (start: number, n: number) => Array.from({ length: n }, (_, i) => (
+      { workflow_id: `w${start + i}`, name: 'jewelry_photoshoots_generator', status: 'completed', created_at: `2026-01-01T00:00:${String(9999 - start - i).padStart(4, '0')}` }
+    ));
+    const heavy = 805;
+    mockAuthFetch.mockImplementation(async (url: string, opts?: { signal?: AbortSignal }) => {
+      const limit = Number(/limit=(\d+)/.exec(url)?.[1]);
+      const offset = Number(/offset=(\d+)/.exec(url)?.[1]);
+      const total = 1200;
+      const rows = page(offset, Math.max(0, Math.min(limit, total - offset)));
+      // The 100-run page holding the heavy run never comes back by itself (until aborted).
+      if (limit === 100 && offset <= heavy && heavy < offset + 100) {
+        return new Promise((_, reject) => opts?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+      }
+      return okJson(rows);
+    });
+    const seen: number[] = [];
+    const workflows = await listAllMyWorkflows((soFar) => seen.push(soFar.length), 20);
+    expect(workflows).toHaveLength(1200);
+    expect(workflows.map((w) => w.workflow_id).slice(800, 810)).toEqual(Array.from({ length: 10 }, (_, i) => `w${800 + i}`));
+    expect(new Set(workflows.map((w) => w.workflow_id)).size).toBe(1200);
+    // The page asked for again as ten pieces of 10.
+    expect(mockAuthFetch.mock.calls.filter(([u]) => /limit=10&/.test(u as string))).toHaveLength(10);
+    // Progress came first with the first page, newest first, and grew.
+    expect(seen[0]).toBe(100);
+    expect(seen[seen.length - 1]).toBe(1200);
+  });
+
   it('listAllMyWorkflows stops after one request when the user has fewer than 100 runs', async () => {
     mockAuthFetch.mockReturnValueOnce(okJson([]));
     expect(await listAllMyWorkflows()).toEqual([]);

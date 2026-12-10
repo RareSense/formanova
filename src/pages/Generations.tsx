@@ -136,17 +136,29 @@ export default function Generations() {
 
     // Always fetch fresh in background
     const controller = new AbortController();
+    // Runs already on screen (from the cache or from the first pages): a slow page must not
+    // turn them into "Request timed out" (2026-12-10: one 6.9 MB page took 86 s).
+    let shown = Boolean(cached);
     const safetyTimeout = setTimeout(() => {
       console.warn('[Generations] Safety timeout — forcing loading off');
       setGlobalLoading(false);
-      if (!cached) setError('Request timed out. Please try again.');
-      controller.abort();
+      if (!shown) setError('Request timed out. Please try again.');
     }, 45000);
+    // Without a cache, show runs as their pages land instead of waiting for all of them.
+    const onProgress = cached ? undefined : (soFar: WorkflowSummary[]) => {
+      if (controller.signal.aborted) return;
+      const visibleSoFar = soFar.filter(w => w.source_type !== 'unknown' && isVisibleGeneration(w));
+      if (!visibleSoFar.length) return;
+      shown = true;
+      setAllWorkflows(visibleSoFar.map(w => ({ ...w, ...(enrichedRef.current[w.workflow_id] ?? {}) })));
+      setGlobalLoading(false);
+    };
 
     (async () => {
       try {
         if (!cached) setGlobalLoading(true);
-        const rawWorkflows = await listAllMyWorkflows();
+        const rawWorkflows = await listAllMyWorkflows(onProgress);
+        if (controller.signal.aborted) return;
         const visible = rawWorkflows.filter(w => w.source_type !== 'unknown' && isVisibleGeneration(w));
         // A ring and its improvements are separate runs, so they filled a row
         // each while all showing the same ring. The vault knows which belong
@@ -196,7 +208,7 @@ export default function Generations() {
         saveCache(merged, enrichedRef.current);
       } catch (err: any) {
         console.error('[Generations] fetch error:', err);
-        if (err.name !== 'AuthExpiredError' && !cached) {
+        if (err.name !== 'AuthExpiredError' && !shown) {
           setError('Could not load your generation history. Please try again.');
         }
       } finally {
