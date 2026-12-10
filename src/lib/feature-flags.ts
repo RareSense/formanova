@@ -48,6 +48,8 @@ export function isCadUploadEnabled(email: string | undefined | null): boolean {
  * works and the screen ships to everyone. Off when the variable is absent.
  */
 export function isFixMyCadEnabled(email: string | undefined | null): boolean {
+  // Owner 2026-12-11: "make it visible to all" -> the list may be just "*": every signed-in user.
+  if (email && getAllowlist('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS').includes('*')) return true;
   return isAllowlistedEmail(email, 'VITE_FIX_MY_CAD_ALLOWLIST_EMAILS');
 }
 
