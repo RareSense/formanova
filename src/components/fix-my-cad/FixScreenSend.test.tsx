@@ -117,8 +117,9 @@ describe('Submit my changes, send switched on', () => {
       changes: [{ text: 'make the band thinner', source: 'words' }],
     });
     expect(p.send!.onStarted).toHaveBeenCalledWith({ workflow_id: 'wf_9' });
-    await waitFor(() => expect(sheet().textContent).toMatch(/submitted to improve your CAD/i));
+    await waitFor(() => expect(sheet().textContent).toMatch(/Submitted\. Your improved CAD is in the queue\./));
     expect(sheet().textContent).toMatch(/140 credits were charged/);
+    expect(sheet().textContent).toMatch(/Close to see its progress on your CAD page/);
     expect(saved()).toBe(0);
   });
 
@@ -162,7 +163,7 @@ describe('Submit my changes, send switched on', () => {
     await press('Submit my changes');
     await press('Yes, submit');
     expect(await screen.findByText(/not enough credits/i)).toBeTruthy();
-    expect(screen.queryByText(/submitted to improve your CAD/i)).toBeNull();
+    expect(screen.queryByText(/Submitted\. Your improved CAD is in the queue\./)).toBeNull();
   });
 
   it.each([
@@ -179,7 +180,7 @@ describe('Submit my changes, send switched on', () => {
     await press('Submit my changes');
     await press('Yes, submit');
     expect(await screen.findByText(words)).toBeTruthy();
-    expect(screen.queryByText(/submitted to improve your CAD/i)).toBeNull();
+    expect(screen.queryByText(/Submitted\. Your improved CAD is in the queue\./)).toBeNull();
     expect(saved()).toBe(1);
   });
 

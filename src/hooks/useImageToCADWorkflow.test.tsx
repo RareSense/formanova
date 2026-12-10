@@ -309,6 +309,21 @@ describe('useImageToCADWorkflow supervised runs', () => {
     expect(result.current.generationFailed).toBe(false);
   });
 
+  // Improve My CAD hands back the new run's id on the URL; the page shows it exactly like an Improve press.
+  it('reopens the progress screen for an improve run submitted from Improve My CAD', async () => {
+    generationsState.generations = [{ workflowId: 'wf_9', kind: 'cad', status: 'running', generationStep: 'Analyzing your design...', label: 'Improve V2' }];
+    mockFetch.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) } as Response);
+    const { result } = renderWorkflow();
+    let restored: boolean | undefined;
+    await act(async () => { restored = await result.current.restoreCompletedWorkflow('wf_9', null); });
+
+    expect(restored).toBe(true);
+    expect(result.current.isGenerating).toBe(true);
+    expect(result.current.progressStep).toBe('building');
+    expect(result.current.isQueued).toBe(false);
+    expect(result.current.generationFailed).toBe(false);
+  });
+
   it('opens a waiting run as still in progress, not as a failure', async () => {
     mockFetch.mockResolvedValue({
       ok: false,

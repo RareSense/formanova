@@ -92,7 +92,7 @@ describe('FixScreen', () => {
     expect(screen.queryByTestId('mark-surface')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('region', { name: 'Call with Ruby' })).toBeTruthy();
-    expect(screen.getByText('Typed guide, no call.')).toBeTruthy();
+    expect(screen.getByText('No call')).toBeTruthy();
     expect(container.ownerDocument.body.textContent).not.toMatch(/Improve My CAD ·|\p{Extended_Pictographic}/u);
     expect(screen.queryByRole('button', { name: /let me show|show you|mark this view|freeze/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^my changes/i })).toBeNull();
@@ -264,7 +264,7 @@ describe('FixScreen', () => {
   it('closes from the one Back control', async () => {
     const onClose = vi.fn();
     await open({ onClose });
-    await press('Close Improve My CAD');
+    await press('Close Revise My CAD');
     expect(onClose).toHaveBeenCalledOnce();
   });
 

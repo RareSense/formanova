@@ -190,7 +190,7 @@ describe('CadResultActions', () => {
   });
 });
 
-describe('CadResultActions with Improve My CAD', () => {
+describe('CadResultActions with Revise My CAD', () => {
   const base = { onDownloadThreedm: vi.fn(), latestVersionLabel: 'V2', onImproveFromVersion: vi.fn() };
 
   it.each(['overlay', 'row'] as const)('keeps Improve as it was in the %s bar when the flag is off', (layout) => {
@@ -198,34 +198,36 @@ describe('CadResultActions with Improve My CAD', () => {
     const { container } = render(<CadResultActions {...base} onImproveFromVersion={onImprove} layout={layout} />);
     fireEvent.click(screen.getByRole('button', { name: /improve/i }));
     expect(onImprove).toHaveBeenCalledOnce();
-    expect(container.innerHTML).not.toMatch(/fix my cad|not quite right/i);
+    expect(container.innerHTML).not.toMatch(/fix my cad|revise my cad|not quite right/i);
   });
 
-  it.each(['overlay', 'row'] as const)('puts Improve My CAD in the Improve slot of the %s bar, never starting a run', (layout) => {
+  it.each(['overlay', 'row'] as const)('puts Revise My CAD in the Improve slot of the %s bar, never starting a run', (layout) => {
     const onFixMyCad = vi.fn();
     const onImprove = vi.fn();
     render(<CadResultActions {...base} onImproveFromVersion={onImprove} layout={layout} onFixMyCad={onFixMyCad} />);
-    expect(screen.queryByRole('button', { name: /^improve(?! my cad)/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /improve/i })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
     expect(onFixMyCad).toHaveBeenCalledOnce();
     expect(onImprove).not.toHaveBeenCalled();
   });
 
-  // Owner 2026-12-10: unsent changes wait as a draft; the button says so.
-  it('marks Improve My CAD with Draft when unsent changes wait, and not otherwise', () => {
-    const view = render(<CadResultActions {...base} layout="row" onFixMyCad={vi.fn()} fixMyCadDraft />);
-    expect(screen.getByRole('button', { name: /Revise My CAD/ }).textContent).toContain('Draft');
-    view.rerender(<CadResultActions {...base} layout="row" onFixMyCad={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /Revise My CAD/ }).textContent).not.toContain('Draft');
+  // Owner 2026-12-10 (v9): no hover tip, no phone icon.
+  it.each(['overlay', 'row'] as const)('has no hover tip and no call icon on Revise My CAD in the %s bar', (layout) => {
+    const { container } = render(<CadResultActions {...base} onFixMyCad={vi.fn()} layout={layout} />);
+    const button = screen.getByRole('button', { name: 'Revise My CAD' });
+    expect(button.getAttribute('title')).toBeNull();
+    expect(button.querySelector('svg.lucide-phone')).toBeNull();
+    expect(button.querySelector('svg.lucide-sparkles')).toBeTruthy();
+    expect(container.innerHTML).not.toMatch(/call with ai|want something changed/i);
+    expect(container.querySelectorAll('p')).toHaveLength(0);
   });
 
-  it.each(['overlay', 'row'] as const)('shows Revise My CAD with no call icon and no caption in the %s bar', (layout) => {
-    const { container } = render(<CadResultActions {...base} layout={layout} onFixMyCad={vi.fn()} />);
-    const button = screen.getByRole('button', { name: 'Revise My CAD' });
-    expect(button.querySelector('svg.lucide-phone')).toBeNull();
-    expect(button.querySelector('svg.lucide-pen-line')).toBeNull();
-    expect(container.innerHTML).not.toMatch(/want something changed/i);
-    expect(container.querySelectorAll('p')).toHaveLength(0);
+  // Owner 2026-12-10: unsent changes wait as a draft; the button says so.
+  it.each(['overlay', 'row'] as const)('marks Revise My CAD with Draft in the %s bar when unsent changes wait, and not otherwise', (layout) => {
+    const view = render(<CadResultActions {...base} layout={layout} onFixMyCad={vi.fn()} fixMyCadDraft />);
+    expect(screen.getByRole('button', { name: /Revise My CAD/ }).textContent).toContain('Draft');
+    view.rerender(<CadResultActions {...base} layout={layout} onFixMyCad={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /Revise My CAD/ }).textContent).not.toContain('Draft');
   });
 
   it('keeps the Improve rules for a version that cannot be improved', () => {

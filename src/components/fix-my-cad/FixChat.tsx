@@ -2,14 +2,14 @@
  * Ruby's side of Improve My CAD: the sales call card (same frame, orb, call
  * buttons, live caption and language picker, shared with the sales panel). At
  * the start it is the card alone, orb in the middle, her words as the live
- * caption (Captions button turns them off; Chat opens the thread and the type
- * box). Once the 3D view is open it moves to the side (desktop) or under the
+ * caption (Captions button turns them off; Chat, in the same row once the call
+ * is live, opens the thread and the type box). Once the 3D view is open it moves to the side (desktop) or under the
  * piece (phone): the thread like a messenger, her words on the left, theirs and
  * their marked pictures (with a comment box) on the right. No explainer text:
  * Ruby says what the call is for herself (owner 2026-12-10).
  */
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUp, Box, MessageSquare, Phone, Undo2 } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Box, Phone, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RUBY_DESK_FRAME, RUBY_FRAME, RubyCallButtons, RubyLanguageSelect, RubyLiveCaption } from '@/components/sales/RubyCallParts';
 import type { CallLanguage } from '@/lib/ruby-call/sales-call-api';
@@ -116,6 +116,8 @@ export function FixChat(props: FixChatProps) {
       onMute={call.toggleMute}
       onEnd={props.onEnd ?? call.end}
       captions={intro ? captions : undefined}
+      // Only on the card alone: beside the 3D view the thread is always open.
+      chat={intro ? { on: chatOpen, toggle: () => setChatOpen((on) => !on) } : undefined}
     />
   ) : call.status === 'failed' || call.status === 'ended' ? (
     <Button type="button" aria-label="Call Ruby" title="Call Ruby" className={intro ? 'h-[60px] w-[60px] rounded-none p-0' : 'h-11 w-11 shrink-0 rounded-none p-0'} onClick={() => void call.start()}>
@@ -139,7 +141,7 @@ export function FixChat(props: FixChatProps) {
           <Button
             type="button"
             variant="ghost"
-            aria-label="Close Improve My CAD"
+            aria-label="Close Revise My CAD"
             onClick={onBack}
             className="absolute left-2 top-2 h-11 rounded-none px-4 font-mono text-[10px] uppercase tracking-[0.2em]"
           >
@@ -152,21 +154,8 @@ export function FixChat(props: FixChatProps) {
             <RubyLanguageSelect languages={language.languages} value={language.value} onChange={language.onChange} className="h-11 w-48" />
           )}
           {captioned && (captions?.on ?? true) && <RubyLiveCaption turns={turns} className="flex w-full text-center" />}
-          <div className="flex items-center justify-center gap-5">
-            {buttons}
-            {/* Only beside the call buttons, never alone while connecting. */}
-            {buttons && <Button
-              type="button"
-              variant="outline"
-              aria-label="Chat"
-              title="Chat"
-              aria-pressed={chatOpen}
-              onClick={() => setChatOpen((on) => !on)}
-              className="h-[60px] w-[60px] shrink-0 rounded-none p-0"
-            >
-              <MessageSquare className="h-6 w-6" />
-            </Button>}
-          </div>
+          {/* Owner 2026-12-10: nothing under "Connecting…"; Chat sits in the call row once live. */}
+          {buttons}
           {props.onOpenView && (
             <Button type="button" className="h-11 rounded-none px-6" onClick={props.onOpenView}>
               <Box className="mr-2 h-5 w-5" aria-hidden="true" />
@@ -179,7 +168,7 @@ export function FixChat(props: FixChatProps) {
           <Button
             type="button"
             variant="ghost"
-            aria-label="Close Improve My CAD"
+            aria-label="Close Revise My CAD"
             title="Close"
             onClick={onBack}
             className="h-11 w-11 shrink-0 rounded-none p-0"
