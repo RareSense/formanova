@@ -5,13 +5,15 @@
  * dimensions, weight asked and their words. On a phone or tablet the same group
  * is one strip under the piece that swipes sideways.
  *
- * A tap on a picture opens it big in place of the piece, ready to draw on. A tap
+ * Each of their photos has an X that only MARKS it removed (owner 2026-12-10):
+ * nothing is deleted, it shows faded with "Removed" and Undo, and the request
+ * says not to use it. A tap on a picture opens it big in place of the piece, ready to draw on. A tap
  * on a line edits it in place (RequestLineEditor); a saved edit shows
  * "was -> now". A line with nothing given shows a one-word "Add", never
  * "unknown"; their words are shown only when they wrote some.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Check, Diamond, Pencil } from 'lucide-react';
+import { Check, Diamond, Pencil, Undo2, X } from 'lucide-react';
 import { useAuthenticatedImageState } from '@/hooks/useAuthenticatedImage';
 import type { RequestFacts } from '@/lib/fix-my-cad/facts';
 import { FIELD_LABEL, metalShown, type EditField } from '@/lib/fix-my-cad/request-edit';
@@ -25,6 +27,10 @@ export interface InputsColumnProps {
   openUrl: string | null;
   facts: RequestFacts;
   edits: Partial<RequestFacts>;
+  /** Their photos (0-based) marked removed. */
+  removed?: number[];
+  onRemove?: (index: number) => void;
+  onUndoRemove?: (index: number) => void;
   onOpen: (url: string) => void;
   onAddFiles: (files: File[]) => void;
   /** A checked value for one line (request-edit.ts readEdit). */
@@ -39,7 +45,9 @@ const LABEL = 'block font-mono text-[10px] uppercase tracking-[0.2em] text-muted
 const ITEM = 'shrink-0 border border-border bg-card lg:w-full lg:border-0 lg:border-b lg:bg-transparent';
 const TILE = 'h-16 w-16 shrink-0 overflow-hidden border-2 lg:h-auto lg:w-full lg:aspect-[4/3]';
 
-function Thumb({ url, label, open, onOpen }: { url: string; label: string; open: boolean; onOpen: () => void }) {
+function Thumb({ url, label, open, onOpen, removed = false }: {
+  url: string; label: string; open: boolean; onOpen: () => void; removed?: boolean;
+}) {
   const { src, failed } = useAuthenticatedImageState(url);
   return (
     <button
@@ -51,10 +59,12 @@ function Thumb({ url, label, open, onOpen }: { url: string; label: string; open:
     >
       {failed
         ? <span className="flex h-full w-full items-center justify-center text-[10px] text-white">Not loaded</span>
-        : <img src={src ?? undefined} alt="" className="h-full w-full object-cover" />}
+        : <img src={src ?? undefined} alt="" className={`h-full w-full object-cover ${removed ? 'opacity-30 grayscale' : ''}`} />}
     </button>
   );
 }
+
+const CORNER = 'absolute right-0 top-0 flex h-9 items-center justify-center border border-border bg-background/90 text-foreground';
 
 const EDITABLE: EditField[] = ['pieceType', 'metal', 'dimensions', 'weightAsked', 'words'];
 /** What a line shows: metal names without "(nickel)". */
@@ -99,11 +109,27 @@ export function InputsColumn(props: InputsColumnProps) {
       className="flex shrink-0 items-stretch gap-3 overflow-x-auto overscroll-x-contain border-t border-border bg-background p-3 lg:w-60 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:overflow-x-hidden lg:border-l lg:border-t-0 lg:p-4"
     >
       <div role="list" aria-label="Your pictures" className="flex shrink-0 gap-3 lg:flex-col">
-        {props.photos.map((url, i) => (
-          <div role="listitem" key={url} className="shrink-0">
-            <Thumb url={url} label={`Open your photo ${i + 1}`} open={props.openUrl === url} onOpen={() => props.onOpen(url)} />
-          </div>
-        ))}
+        {props.photos.map((url, i) => {
+          const gone = props.removed?.includes(i) ?? false;
+          return (
+            <div role="listitem" key={url} className="relative shrink-0">
+              <Thumb url={url} label={`Open your photo ${i + 1}`} open={props.openUrl === url} onOpen={() => props.onOpen(url)} removed={gone} />
+              {gone ? (
+                <>
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/90 py-0.5 text-center text-xs font-semibold line-through">Removed</span>
+                  <button type="button" aria-label={`Undo remove photo ${i + 1}`} title="Undo" onClick={() => props.onUndoRemove?.(i)} className={`${CORNER} gap-1 px-2 text-xs`}>
+                    <Undo2 className="h-4 w-4" aria-hidden="true" />
+                    <span className="hidden lg:inline">Undo</span>
+                  </button>
+                </>
+              ) : props.onRemove && (
+                <button type="button" aria-label={`Remove photo ${i + 1}`} title="Remove (not deleted)" onClick={() => props.onRemove?.(i)} className={`${CORNER} w-9`}>
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          );
+        })}
         {props.pictures.map((p, i) => (
           <div role="listitem" key={p.id} className="shrink-0">
             <Thumb url={p.src} label={`Open added picture ${i + 1}`} open={props.openUrl === p.src} onOpen={() => props.onOpen(p.src)} />
@@ -115,9 +141,10 @@ export function InputsColumn(props: InputsColumnProps) {
         aria-label="Upload a picture"
         title="Upload a picture"
         onClick={() => file.current?.click()}
-        className="flex h-16 w-16 shrink-0 items-center justify-center border-2 border-dashed border-border bg-card lg:w-full"
+        className="flex h-16 w-16 shrink-0 items-center justify-center gap-2 border-2 border-dashed border-border bg-card lg:w-full"
       >
         <Diamond className="h-9 w-9 text-primary" />
+        <span aria-hidden="true" className="text-2xl font-semibold leading-none text-primary">+</span>
       </button>
       <input
         type="file"

@@ -6,7 +6,7 @@
  */
 import rules from './claim_rules.json';
 
-export type ClaimRuleId = 'number' | 'sees_picture' | 'claims_added' | 'claims_sent' | 'date_promise' | 'free_or_refund';
+export type ClaimRuleId = 'number' | 'sees_picture' | 'denies_screen' | 'claims_added' | 'claims_sent' | 'date_promise' | 'free_or_refund';
 
 export interface ClaimState {
   changes?: number;

@@ -293,6 +293,13 @@ export function useFixCall(options: FixCallOptions) {
   }, [guard, knownText, snapshot, showThread, stopQuiet]);
 
   const end = useCallback(() => { stopQuiet(); void call.current?.end(); }, [stopQuiet]);
+  /** Ruby said goodbye (end_call): hangs up once she is quiet, like the sales call. False with no call. */
+  const endAfterGoodbye = useCallback((): boolean => {
+    if (!call.current) return false;
+    stopQuiet();
+    call.current.endAfterGoodbye();
+    return true;
+  }, [stopQuiet]);
   useEffect(() => end, [end]);
 
   /** A typed message. False when there is no live call to take it. */
@@ -320,7 +327,7 @@ export function useFixCall(options: FixCallOptions) {
 
   const voiceLevel = useCallback(() => loudness.current(), []);
   return {
-    status, error, caption, warning, muted, messages, start, end, say, note, snapshot, toggleMute, activity, voiceLevel,
+    status, error, caption, warning, muted, messages, start, end, endAfterGoodbye, say, note, snapshot, toggleMute, activity, voiceLevel,
     clearWarning: () => setWarning(null),
   };
 }

@@ -5,10 +5,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { createFixTools, type FixScreenControls } from './fix-tools';
 
 const state = {
+  view_open: false, captions_on: true, draft_saved: true,
   tools_visible: [] as string[], tools_enabled: true, view_held: false, changes_count: 0, open_sheet: null, awaiting_tap: false, sent: false,
 };
 const controls = (over: Partial<FixScreenControls> = {}): FixScreenControls => ({
   read: () => state,
+  openView: vi.fn(),
+  setCaptions: vi.fn(),
+  endCall: vi.fn(() => true),
+  screenAction: vi.fn(() => ({ ok: true as const })),
+  setLanguage: vi.fn((code: string) => (code === 'fr' ? { ok: true as const } : { ok: false as const, error: 'Not a language Ruby speaks.' })),
   showView: vi.fn(() => true),
   showDrawingTools: vi.fn(() => true),
   holdView: vi.fn(() => 'held' as const),
@@ -27,7 +33,37 @@ const controls = (over: Partial<FixScreenControls> = {}): FixScreenControls => (
 });
 
 describe('fix tools', () => {
-  it.each(['add_change', 'send', 'send_fix', 'edit_request', 'remove_change', 'send_payment_link', 'end_call'])(
+  it('runs a screen action only from the fixed list, with the picture number, and says when it did not happen', async () => {
+    const screen = controls();
+    const run = createFixTools(screen);
+    expect((await run('screen_action', { action: 'submit' })).ok).toBe(false);
+    expect((await run('screen_action', { action: 'add_change' })).ok).toBe(false);
+    expect(screen.screenAction).not.toHaveBeenCalled();
+    expect(await run('screen_action', { action: 'delete_mark', number: 2 })).toMatchObject({ ok: true, done: 'delete_mark' });
+    expect(screen.screenAction).toHaveBeenCalledWith('delete_mark', 2);
+    await run('screen_action', { action: 'close_panel', number: null });
+    expect(screen.screenAction).toHaveBeenLastCalledWith('close_panel', null);
+    const refusing = controls({ screenAction: vi.fn(() => ({ ok: false as const, error: 'No picture is open.' })) });
+    expect(await createFixTools(refusing)('screen_action', { action: 'close_picture' })).toMatchObject({ ok: false, error: 'No picture is open.' });
+    expect((await run('set_language', { code: 'FR' })).ok).toBe(true);
+    expect(await run('set_language', { code: 'xx' })).toMatchObject({ ok: false, error: 'Not a language Ruby speaks.' });
+  });
+
+  // Owner 2026-12-10: Ruby asks before the 3D view opens, turns captions off when asked, and can hang up.
+  it('opens the 3D view, sets captions and ends the call only through the screen', async () => {
+    const screen = controls();
+    const run = createFixTools(screen);
+    expect(await run('open_3d_view', {})).toMatchObject({ ok: true, you_can_see_it: false });
+    expect(screen.openView).toHaveBeenCalledOnce();
+    expect((await run('set_captions', { on: 'no' })).ok).toBe(false);
+    expect(await run('set_captions', { on: false })).toMatchObject({ ok: true });
+    expect(screen.setCaptions).toHaveBeenCalledWith(false);
+    expect(await run('end_call', { reason: 'bye' })).toMatchObject({ ok: true, ending: true });
+    const typed = controls({ endCall: vi.fn(() => false) });
+    expect((await createFixTools(typed)('end_call', {})).ok).toBe(false);
+  });
+
+  it.each(['add_change', 'send', 'send_fix', 'edit_request', 'remove_change', 'send_payment_link'])(
     'has no %s', async (name) => {
       expect(await createFixTools(controls())(name, {})).toEqual({ ok: false, error: `Unknown tool ${name}` });
     });

@@ -1,6 +1,6 @@
 /**
  * The Improve My CAD screen: progressive reveal, nothing added without a yes, and
- * no paid run from "Send my changes". The 3D canvas is replaced (jsdom has no WebGL).
+ * no paid run from "Submit my changes". The 3D canvas is replaced (jsdom has no WebGL).
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { forwardRef, useEffect } from 'react';
@@ -88,7 +88,7 @@ describe('FixScreen', () => {
     expect(screen.queryByRole('button', { name: 'My request' })).toBeNull();
     // Greyed, not hidden, until the piece has stood still.
     expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeTruthy();
-    for (const name of ['Circle', 'Arrow', 'Point', 'Undo', 'More', 'Close drawing tools']) expect(enabled(name)).toBe(false);
+    for (const name of ['Circle', 'Arrow', 'Point', 'Text', 'Undo', 'More', 'Close drawing tools']) expect(enabled(name)).toBe(false);
     expect(screen.queryByTestId('mark-surface')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByRole('region', { name: 'Call with Ruby' })).toBeTruthy();
@@ -96,17 +96,17 @@ describe('FixScreen', () => {
     expect(container.ownerDocument.body.textContent).not.toMatch(/Improve My CAD ·|\p{Extended_Pictographic}/u);
     expect(screen.queryByRole('button', { name: /let me show|show you|mark this view|freeze/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^my changes/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Send my changes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Submit my changes' })).toBeNull();
   });
 
-  it('wakes Circle, Arrow and Point when the piece stops, with extras only on More', async () => {
+  it('wakes Circle, Arrow, Point and Text when the piece stops, with Pen, Eraser and colours only on More', async () => {
     await open();
     await stop();
-    for (const name of ['Circle', 'Arrow', 'Point', 'More']) expect(enabled(name)).toBe(true);
+    for (const name of ['Circle', 'Arrow', 'Point', 'Text', 'More']) expect(enabled(name)).toBe(true);
     expect(enabled('Undo')).toBe(false);
     expect(screen.queryByRole('button', { name: 'Eraser' })).toBeNull();
     await press('More');
-    for (const name of ['Pen', 'Text', 'Eraser', 'Thick', 'Red']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    for (const name of ['Pen', 'Eraser', 'Thick', 'Red']) expect(screen.getByRole('button', { name })).toBeTruthy();
   });
 
   it('greys the tools while the piece turns and wakes them when it stops, on a fresh still of the view', async () => {
@@ -168,7 +168,7 @@ describe('FixScreen', () => {
     await press('Circle');
     drag([30, 30], [200, 120]);
     await type('band is too thin');
-    expect(screen.queryByRole('button', { name: 'Send my changes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Submit my changes' })).toBeNull();
     await press('Yes, add it');
     const draft = stored();
     expect(draft.changes[0]).toMatchObject({ text: 'band is too thin', source: 'view', picture: 'data:image/jpeg;base64,marked' });
@@ -177,7 +177,7 @@ describe('FixScreen', () => {
     const sheet = screen.getByRole('dialog', { name: 'My changes' });
     expect(within(sheet).getByText('1. band is too thin')).toBeTruthy();
     expect(within(sheet).getByText('Saving...')).toBeTruthy();
-    expect(within(sheet).getByRole('button', { name: 'Send my changes' })).toBeTruthy();
+    expect(within(sheet).getByRole('button', { name: 'Submit my changes' })).toBeTruthy();
   });
 
   it('keeps the changes when reopened and lets the user remove one', async () => {
@@ -192,15 +192,15 @@ describe('FixScreen', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('does not send or charge: Send says it is not available yet', async () => {
+  it('does not send or charge: Submit says it is not open yet', async () => {
     await open();
     await type('wider band');
     await press('Yes, add it');
     await press('No, that is all');
-    await press('Send my changes');
+    await press('Submit my changes');
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/not available yet/i)).toBeTruthy();
-    expect(within(dialog).getByText(/nothing was sent and nothing was charged/i)).toBeTruthy();
+    expect(within(dialog).getByText(/not open yet/i)).toBeTruthy();
+    expect(within(dialog).getByText(/nothing was charged/i)).toBeTruthy();
     expect(startImproveFromVersion).not.toHaveBeenCalled();
     // Reading and saving the unsent draft is all the screen may ask the server.
     for (const [url, init] of vi.mocked(authenticatedFetch).mock.calls) {

@@ -3,7 +3,7 @@
  * only show, a spoken or typed "yes" adds nothing, and without a call the
  * typed guide is there.
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { forwardRef, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,6 +14,8 @@ import type { CallCallbacks, StartOptions, WebRTCCall } from '@/lib/ruby-call/we
 import { FixScreen, type FixScreenProps } from './FixScreen';
 import { STILL_MS } from './FixStage';
 
+// Each test mounts the whole screen; slow on a busy full run.
+vi.setConfig({ testTimeout: 15_000 });
 vi.mock('@/components/text-to-cad/CADCanvas', () => ({
   default: forwardRef(function Canvas({ onModelReady }: { onModelReady?: () => void }, _ref) {
     useEffect(() => { onModelReady?.(); }, [onModelReady]);
@@ -23,7 +25,7 @@ vi.mock('@/components/text-to-cad/CADCanvas', () => ({
 vi.mock('@/lib/gpu-detect', () => ({ getRefractionSupport: () => ({ safe: false }), recordRefractionCrash: vi.fn() }));
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: vi.fn() }));
 vi.mock('@/lib/cad-versions-api', () => ({ startImproveFromVersion: vi.fn() }));
-vi.mock('@/lib/fix-my-cad/pictures', () => ({ composePicture: vi.fn(async () => null), fileToPicture: vi.fn(async () => null) }));
+vi.mock('@/lib/fix-my-cad/pictures', () => ({ composePicture: vi.fn(async () => 'data:image/jpeg;base64,marked'), fileToPicture: vi.fn(async () => null) }));
 const saved = vi.hoisted(() => vi.fn(async (_owner: string, _record: Record<string, unknown>) => true));
 vi.mock('@/lib/fix-my-cad/call-record', async (original) => ({
   ...(await original<typeof import('@/lib/fix-my-cad/call-record')>()),
@@ -47,6 +49,7 @@ function fakeEngine(callbacks: CallCallbacks, fail = false) {
     sendUserText: (text: string) => { fake.typed.push(text); return true; },
     toggleMute: vi.fn(),
     end: vi.fn(async () => { callbacks.onEnded?.({ turns: [], reason: 'user' }); }),
+    endAfterGoodbye: vi.fn(() => { callbacks.onEnded?.({ turns: [], reason: 'ruby_closed' }); }),
     says: (role: 'client' | 'ruby', text: string) => {
       turns.push({ role, text, start_ms: null, end_ms: null });
       callbacks.onTranscript?.([...turns]);
@@ -55,6 +58,9 @@ function fakeEngine(callbacks: CallCallbacks, fail = false) {
   return fake;
 }
 
+let onClose = vi.fn();
+const BASIC = ['circle', 'arrow', 'point', 'text', 'undo'];
+const ALL = [...BASIC, 'colour', 'pen', 'thick', 'eraser'];
 const props = (fail = false): FixScreenProps => ({
   userId: 'u1',
   assetId: 'a1',
@@ -63,20 +69,22 @@ const props = (fail = false): FixScreenProps => ({
   jewelryType: 'ring',
   facts: { words: 'a pear ring', pieceType: 'Ring', dimensions: '', metal: '', weightAsked: '', weightMade: '' },
   inputs: { status: 'ready', photos: ['data:image/png;base64,orig'] },
-  onClose: vi.fn(),
+  onClose,
   voice: {
-    ready: true, language: 'en', version: { improvable: true }, priceCredits: 140, creditsAvailable: 300,
+    ready: true, version: { improvable: true }, priceCredits: 140, creditsAvailable: 300,
     createCall: (callbacks) => { engine = fakeEngine(callbacks, fail); return engine as unknown as WebRTCCall; },
   },
 });
 
 const settle = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 80)); }); };
-const open = async (fail = false) => {
-  const view = render(<FixScreen {...props(fail)} />);
+/** Opens the screen; with `view`, Ruby has opened the 3D view (after their yes). */
+const open = async (fail = false, view = true) => {
+  const rendered = render(<FixScreen {...props(fail)} />);
   // Twice: act applies the loaded draft at its end, and only then is the call started.
   await settle();
   await settle();
-  return view;
+  if (view && !fail) await tool('open_3d_view');
+  return rendered;
 };
 const tool = async (name: string, args: Record<string, unknown> = {}) => {
   let result: unknown;
@@ -92,33 +100,164 @@ const press = async (name: string) => { await act(async () => { fireEvent.click(
 const changes = () => JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1') ?? '{"changes":[]}').changes.length;
 
 beforeEach(() => {
+  onClose = vi.fn();
   localStorage.clear();
   vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,view');
 });
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 
 describe('Improve My CAD on the call', () => {
-  it('opens straight on the call with only the piece, the drawing tools and the call bar', async () => {
-    await open();
+  // Owner 2026-12-10: the sales card at once, Ruby introduces the call and ASKS; nothing opens by itself.
+  it('opens at once on the call card alone: no 3D, no tools, no explainer text; Ruby asks and the 3D view opens on yes', async () => {
+    await open(false, false);
     expect(engine.start).toHaveBeenCalledOnce();
     expect(screen.getByText(/^Ruby · AI · 00:0\d$/)).toBeTruthy();
-    for (const name of ['Mute', 'End call', 'Say it', 'Close Improve My CAD']) expect(screen.getByRole('button', { name })).toBeTruthy();
-    // Owner 2026-12-10: first only Ruby's card while she says what the call is for, then the piece with the chat.
+    for (const name of ['Mute', 'Captions', 'Chat', 'End call', 'Close Improve My CAD']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeTruthy();
     expect(screen.queryByRole('toolbar', { name: 'Drawing tools' })).toBeNull();
-    await act(async () => { engine.says('ruby', "Hi, I'm FormaNova's AI assistant. On this call we will look at your ring together."); });
-    expect(screen.getByText(/On this call we will look at your ring together/)).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Your piece' })).toBeNull();
+    await act(async () => { engine.says('ruby', "Hi, I'm Ruby. On this call I'll get to know what you'd like changed. Shall I open the 3D view so you can look at it?"); });
+    await stop();
+    // Nothing opened by itself, however long it waits.
+    expect(screen.queryByRole('toolbar', { name: 'Drawing tools' })).toBeNull();
+    expect(screen.getByLabelText('Live captions').textContent).toMatch(/Shall I open the 3D view/);
+    expect(await tool('get_screen')).toMatchObject({ view_open: false, captions_on: true });
+    await press('Yes, open 3D');
     expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeTruthy();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    for (const name of [/my request/i, /my changes/i, /send my changes/i, /let me show you/i, /mark this view|freeze/i]) {
-      expect(screen.queryByRole('button', { name })).toBeNull();
-    }
+    expect(engine.notes).toContain('[Screen] The user tapped Yes, open 3D. The 3D view is open now.');
     expect(document.body.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
-    // The first render in this file loads every module: slow on a busy full run.
   }, 15000);
+
+  it('opens the 3D view when Ruby opens it after their spoken yes', async () => {
+    await open(false, false);
+    expect(await tool('open_3d_view')).toMatchObject({ ok: true, view_open: true });
+    expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Your piece' })).toBeTruthy();
+  });
+
+  it('turns captions off and on when Ruby is asked to', async () => {
+    await open(false, false);
+    await act(async () => { engine.says('ruby', 'Hello there.'); });
+    expect(await tool('set_captions', { on: false })).toMatchObject({ ok: true, captions_on: false });
+    expect(screen.queryByLabelText('Live captions')).toBeNull();
+    expect(await tool('set_captions', { on: true })).toMatchObject({ ok: true, captions_on: true });
+    expect(screen.getByLabelText('Live captions')).toBeTruthy();
+  });
+
+  it('tells Ruby when the user picks another language', async () => {
+    await open(false, false);
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Language' }), { key: 'Enter' });
+    await act(async () => { fireEvent.click(screen.getAllByRole('option').find((o) => o.textContent !== 'English')!); });
+    expect(engine.notes.some((n) => /^\[Screen\] The user picked \S.* as the call language\./.test(n))).toBe(true);
+  });
+
+  // Owner 2026-12-10: when the call ends, the 3D view closes too and they are back on the CAD page.
+  it('closes the screen when the call ends, by End or by Ruby hanging up', async () => {
+    await open();
+    await press('End call');
+    expect(onClose).toHaveBeenCalledOnce();
+    cleanup();
+    const view = await open();
+    expect(await tool('end_call', { reason: 'bye' })).toMatchObject({ ok: true, ending: true });
+    expect(engine.endAfterGoodbye).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(2);
+    // Back on the CAD page (the route unmounts the screen): no overlay left, the page scrolls again.
+    view.unmount();
+    expect(document.querySelector('[data-fix-screen]')).toBeNull();
+    expect(document.body.style.overflow).not.toBe('hidden');
+  });
+
+  it('asks once to submit before End with changes not submitted; Not now then ends, changes kept', async () => {
+    await open();
+    await tool('propose_change', { text: 'thinner band' });
+    await press('Yes, add it');
+    await settle();
+    await press('End call');
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Submit my changes' })).toBeTruthy();
+    expect(engine.notes.some((n) => n.includes('pressed End call with 1 change not submitted'))).toBe(true);
+    await press('OK');
+    await settle();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(changes()).toBe(1);
+  });
+
+  // Owner 2026-12-10: every marked picture shows in the chat as their bubble, with a comment, delete + Undo, enlarge.
+  it('shows a marked picture in the chat with a comment box that reaches Ruby, and Delete with Undo', async () => {
+    await open();
+    expect(await tool('hold_this_view')).toMatchObject({ ok: true });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      { left: 0, top: 0, width: 300, height: 150, right: 300, bottom: 150, x: 0, y: 0, toJSON: () => ({}) } as DOMRect,
+    );
+    const surface = screen.getByTestId('mark-surface');
+    const at = (kind: string, x: number, y: number) => fireEvent(surface, new MouseEvent(kind, { bubbles: true, clientX: x, clientY: y }));
+    at('pointerdown', 10, 10); at('pointermove', 100, 80); at('pointerup', 100, 80);
+    await settle();
+    expect(engine.notes).toContain('[Screen] The user drew a mark. You cannot see it; ask what is wrong there.');
+    await tool('propose_change', { text: 'thinner band here' });
+    await press('Yes, add it');
+    await settle();
+    const box = screen.getByLabelText('Comment on marked picture 1');
+    fireEvent.change(box, { target: { value: 'left side only' } });
+    fireEvent.blur(box);
+    await settle();
+    expect(engine.notes).toContain('[Screen] The user wrote a comment on marked picture 1: "left side only".');
+    expect(JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1')!).changes[0].note).toBe('left side only');
+    await press('See marked picture 1 big');
+    expect(screen.getByRole('dialog', { name: 'Marked picture 1' })).toBeTruthy();
+    await press('Close the big picture');
+    await press('Delete marked picture 1');
+    await settle();
+    expect(changes()).toBe(0);
+    await press('Undo delete');
+    await settle();
+    expect(changes()).toBe(1);
+    expect(screen.getByLabelText('Comment on marked picture 1')).toBeTruthy();
+    // The same by voice: Ruby shows it big, closes it, deletes it (Undo stays on screen).
+    expect(await tool('screen_action', { action: 'enlarge_mark', number: 1 })).toMatchObject({ ok: true });
+    expect(screen.getByRole('dialog', { name: 'Marked picture 1' })).toBeTruthy();
+    expect(await tool('screen_action', { action: 'close_big_picture', number: null })).toMatchObject({ ok: true });
+    expect(await tool('screen_action', { action: 'delete_mark', number: 1 })).toMatchObject({ ok: true, changes_count: 0 });
+    expect(screen.getByRole('button', { name: 'Undo delete' })).toBeTruthy();
+  });
+
+  // Owner 2026-12-10: "if they say close ... can she do that?" Simple screen actions by voice, each confirmed by the page.
+  it('does the simple screen actions they ask for and says when one did not happen', async () => {
+    await open();
+    expect(await tool('screen_action', { action: 'close_panel', number: null })).toMatchObject({ ok: false, error: 'No panel is open.' });
+    await tool('open_my_request');
+    expect(await tool('screen_action', { action: 'close_panel', number: null })).toMatchObject({ ok: true, open_sheet: null });
+    await stop();
+    expect(await tool('screen_action', { action: 'pick_text', number: null })).toMatchObject({ ok: true, view_held: true });
+    expect(screen.getByRole('button', { name: 'Text' }).getAttribute('aria-pressed')).toBe('true');
+    expect(await tool('screen_action', { action: 'colour_red', number: null })).toMatchObject({ ok: true, tools_visible: ALL });
+    expect(screen.getByRole('button', { name: 'Red' }).getAttribute('aria-pressed')).toBe('true');
+    expect(await tool('screen_action', { action: 'undo_mark', number: null })).toMatchObject({ ok: false });
+    expect(await tool('screen_action', { action: 'close_picture', number: null })).toMatchObject({ ok: true, view_held: false });
+    expect(await tool('screen_action', { action: 'enlarge_mark', number: 1 })).toMatchObject({ ok: false });
+    expect(await tool('screen_action', { action: 'close_3d_view', number: null })).toMatchObject({ ok: true, view_open: false });
+    expect(screen.queryByRole('toolbar', { name: 'Drawing tools' })).toBeNull();
+    expect(await tool('set_language', { code: 'zz' })).toMatchObject({ ok: false });
+    expect(await tool('set_language', { code: 'fr' })).toMatchObject({ ok: true });
+    expect(screen.getByRole('combobox', { name: 'Language' }).textContent).not.toBe('English');
+    expect(changes()).toBe(0);
+  });
+
+  it('marks one of their photos removed (nothing deleted), tells Ruby, and Undo puts it back', async () => {
+    await open();
+    await press('Remove photo 1');
+    await settle();
+    expect(JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1')!).removedPhotos).toEqual([0]);
+    expect(engine.notes).toContain('[Screen] The user marked their photo 1 as removed: it will not be used. Nothing was deleted.');
+    expect(screen.getByRole('button', { name: 'Open your photo 1' })).toBeTruthy();
+    await press('Undo remove photo 1');
+    await settle();
+    expect(JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1')!).removedPhotos).toEqual([]);
+  });
 
   it('opens each panel only when Ruby opens it, and the user can close it', async () => {
     await open();
-    expect(await tool('show_drawing_tools')).toMatchObject({ ok: true, tools_visible: ['circle', 'arrow', 'point', 'undo'] });
+    expect(await tool('show_drawing_tools')).toMatchObject({ ok: true, tools_visible: BASIC });
     expect(await tool('hold_this_view')).toMatchObject({ ok: true, view_held: true, tools_enabled: true, you_can_see_it: false });
     expect(screen.getByTestId('mark-surface')).toBeTruthy();
     await press('Close drawing tools');
@@ -136,17 +275,15 @@ describe('Improve My CAD on the call', () => {
     expect(await tool('open_my_changes')).toMatchObject({ ok: true, open_sheet: 'changes', changes_count: 1 });
     const mine = screen.getByRole('dialog', { name: 'My changes' });
     // On the call the send step is Ruby's to open, never a button of its own.
-    expect(within(mine).queryByRole('button', { name: 'Send my changes' })).toBeNull();
+    expect(within(mine).queryByRole('button', { name: 'Submit my changes' })).toBeNull();
     expect(await tool('open_send_confirm')).toMatchObject({ ok: true, open_sheet: 'send', sent: false });
-    expect(screen.getByRole('dialog', { name: 'Send my changes' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Submit my changes' })).toBeTruthy();
   });
 
   it('shows tools only when asked and reports the real screen', async () => {
     await open();
-    expect(await tool('get_screen')).toMatchObject({ ok: true, tools_visible: ['circle', 'arrow', 'point', 'undo'], changes_count: 0 });
-    expect(await tool('show_extra_tool', { tool: 'eraser' })).toMatchObject({
-      ok: true, tools_visible: ['circle', 'arrow', 'point', 'undo', 'colour', 'pen', 'text', 'thick', 'eraser'],
-    });
+    expect(await tool('get_screen')).toMatchObject({ ok: true, tools_visible: BASIC, changes_count: 0 });
+    expect(await tool('show_extra_tool', { tool: 'eraser' })).toMatchObject({ ok: true, tools_visible: ALL });
     expect(screen.getByRole('button', { name: 'Eraser' }).getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -215,13 +352,12 @@ describe('Improve My CAD on the call', () => {
     expect(await tool('propose_change', { text: 'make the band 2 mm' })).toMatchObject({ ok: true, awaiting_tap: true });
   });
 
-  it('drops an untapped card when the call ends', async () => {
+  it('drops an untapped card when the call ends, and the screen closes with it', async () => {
     await open();
     await tool('propose_change', { text: 'thinner band' });
     await press('End call');
-    await press('Call Ruby');
-    await settle();
     expect(screen.queryByRole('button', { name: 'Yes, add it' })).toBeNull();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('adds nothing on No', async () => {
@@ -264,6 +400,8 @@ describe('Improve My CAD on the call', () => {
     await press('Yes, add it');
     await settle();
     await press('End call');
+    await press('OK');
+    await settle();
     expect(saved).toHaveBeenCalledOnce();
     expect(saved.mock.calls[0][0]).toBe('u1');
     expect(saved.mock.calls[0][1]).toMatchObject({

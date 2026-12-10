@@ -73,6 +73,8 @@ export interface CadResultActionsProps {
    * screen. It follows the same disabled rules and starts no run.
    */
   onFixMyCad?: () => void;
+  /** Unsent Improve My CAD changes wait for this version: the button shows a small "Draft" marker. */
+  fixMyCadDraft?: boolean;
 }
 
 // Improve is where the eye should land, so it carries the filled treatment and
@@ -103,6 +105,7 @@ export function CadResultActions({
   layout = 'overlay',
   improveRetired = false,
   onFixMyCad,
+  fixMyCadDraft = false,
 }: CadResultActionsProps) {
   const showImprove = Boolean(latestVersionLabel && onImproveFromVersion);
   const press = onFixMyCad ?? onImproveFromVersion;
@@ -122,6 +125,9 @@ export function CadResultActions({
           >
             <PressIcon className="h-4 w-4 shrink-0" />
             <span className="truncate">{improveExhausted || improveRetired ? "Can't improve" : onFixMyCad ? 'Improve My CAD' : `Improve ${latestVersionLabel}`}</span>
+            {onFixMyCad && fixMyCadDraft && !improveExhausted && !improveRetired && (
+              <span className="shrink-0 border border-current px-1.5 font-mono text-[10px] uppercase leading-4 tracking-wider">Draft</span>
+            )}
           </button>
         )}
         <CadDownloadMenu

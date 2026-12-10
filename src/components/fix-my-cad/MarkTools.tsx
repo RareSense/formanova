@@ -1,5 +1,6 @@
 /**
- * Circle, Arrow, Point, Undo and Close. Everything else stays behind "More".
+ * Circle, Arrow, Point, Text, Undo, More and Close (owner 2026-12-10: Text on the
+ * main row). Pen, Eraser, Thick and the colours stay behind "More".
  * Desktop: always on screen beside the piece, greyed while it turns. Phone
  * (owner 2026-12-10): at the top, over the piece, hidden while it turns (only
  * the short hint shows) and shown once it is still, so the piece gets the
@@ -40,10 +41,10 @@ const BASIC = [
   { id: 'circle', label: 'Circle', Icon: Circle },
   { id: 'arrow', label: 'Arrow', Icon: ArrowUpRight },
   { id: 'point', label: 'Point', Icon: MapPin },
+  { id: 'text', label: 'Text', Icon: Type },
 ] as const;
 const EXTRA = [
   { id: 'pen', label: 'Pen', Icon: Pencil },
-  { id: 'text', label: 'Text', Icon: Type },
   { id: 'eraser', label: 'Eraser', Icon: Eraser },
 ] as const;
 

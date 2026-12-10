@@ -35,4 +35,23 @@ describe('fix-my-cad request facts', () => {
     const facts = buildRequestFacts({ jewelryType: 'ring', prompt: null, version: { asset_id: 'a', position: 0, metal_volume_mm3: 400 } });
     expect(facts.weightMade).toBe('');
   });
+
+  it('falls back to the run request for metal and weight when the version has none (real runs send material + weight_target)', () => {
+    const facts = buildRequestFacts({
+      jewelryType: 'ring', prompt: 'x', version: { asset_id: 'a', position: 0 } as never,
+      run: { material: { alloy: '18K White Gold (nickel)', density_g_cm3: 15.6 }, weightTarget: { grams: 6, tolerance_pct: 10 } },
+    });
+    expect(facts.metal).toBe('18K White Gold (nickel)');
+    expect(facts.weightAsked).toBe('6 g (+/- 10%)');
+  });
+
+  it('keeps the version values first when both are there', () => {
+    const facts = buildRequestFacts({
+      jewelryType: 'ring', prompt: 'x',
+      version: { asset_id: 'a', position: 0, weight_target: { grams: 4, alloy_id: 'au9y' } } as never,
+      run: { material: { alloy: '18K White Gold' }, weightTarget: { grams: 6 } },
+    });
+    expect(facts.metal).toBe('9K Yellow Gold');
+    expect(facts.weightAsked).toBe('4 g (+/- 5%)');
+  });
 });

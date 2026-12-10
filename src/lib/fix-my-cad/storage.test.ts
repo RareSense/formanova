@@ -23,3 +23,16 @@ describe('fix-my-cad draft storage', () => {
     await expect(loadDraft('u1', 'a1')).resolves.toEqual(EMPTY_DRAFT);
   });
 });
+
+describe('hasLocalDraft', () => {
+  it('is true only for a stored draft with something in it', async () => {
+    const { hasLocalDraft, saveDraft, EMPTY_DRAFT } = await import('./storage');
+    localStorage.clear();
+    expect(hasLocalDraft('u', 'a')).toBe(false);
+    await saveDraft('u', 'a', EMPTY_DRAFT);
+    expect(hasLocalDraft('u', 'a')).toBe(false);
+    await saveDraft('u', 'a', { ...EMPTY_DRAFT, removedPhotos: [0] });
+    expect(hasLocalDraft('u', 'a')).toBe(true);
+    expect(hasLocalDraft(null, 'a')).toBe(false);
+  });
+});

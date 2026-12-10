@@ -83,7 +83,7 @@ export function guideLine(state: GuideState, pieceType: string | null | undefine
       };
     case 'done':
       return {
-        say: 'Here are your changes. When they look right, press "Send my changes". To add one more, draw or type it.',
+        say: 'Here are your changes. When they look right, press "Submit my changes". To add one more, draw or type it.',
         choices: [mine],
       };
   }

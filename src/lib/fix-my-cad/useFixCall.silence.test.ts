@@ -33,7 +33,9 @@ const says = (role: 'client' | 'ruby', text: string) => {
 };
 
 const controls = {
-  read: () => ({ tools_visible: [], tools_enabled: false, view_held: false, changes_count: 0, open_sheet: null, awaiting_tap: false, sent: false }),
+  read: () => ({ view_open: true, captions_on: true, draft_saved: true, tools_visible: [], tools_enabled: false, view_held: false, changes_count: 0, open_sheet: null, awaiting_tap: false, sent: false }),
+  openView: () => {}, setCaptions: () => {}, endCall: () => false,
+  screenAction: () => ({ ok: true as const }), setLanguage: () => ({ ok: true as const }),
   showView: () => true, showDrawingTools: () => true, holdView: () => 'held' as const, showExtraTool: () => true, showReference: () => true,
   showImageUpload: () => {}, proposeChange: () => {}, proposeEdit: () => ({ ok: false as const, error: 'x' }), openRequest: () => ({}), openSend: () => {}, openChanges: () => {}, rendered: async () => {},
 };

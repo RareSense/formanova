@@ -12,7 +12,24 @@ export type FixView = (typeof VIEWS)[number];
 export const EXTRA_TOOLS = ['colour', 'pen', 'text', 'thick', 'eraser'] as const;
 export type ExtraTool = (typeof EXTRA_TOOLS)[number];
 
+/** Simple screen actions the customer asks for (owner 2026-12-10). Never adds a change, edits a value or submits. */
+export const SCREEN_ACTIONS = [
+  'close_3d_view', 'close_picture', 'close_panel', 'close_big_picture',
+  'pick_circle', 'pick_arrow', 'pick_point', 'pick_pen', 'pick_text', 'pick_eraser',
+  'colour_green', 'colour_red', 'colour_blue', 'colour_yellow', 'colour_white',
+  'undo_mark', 'clear_marks', 'enlarge_mark', 'delete_mark',
+] as const;
+export type ScreenAction = (typeof SCREEN_ACTIONS)[number];
+/** What a screen action did: done, or why not (shown to Ruby as is). */
+export type ActionResult = { ok: true } | { ok: false; error: string };
+
 export interface ScreenState {
+  /** The 3D view of their piece (with their photos and request) is open. Closed at the start: Ruby asks first. */
+  view_open: boolean;
+  /** Her words are written on screen as live captions. */
+  captions_on: boolean;
+  /** Their changes are saved as a draft (on the account or this device), so they can come back to them. */
+  draft_saved: boolean;
   tools_visible: string[];
   /** False while the piece turns or loads: the tools are on screen but greyed. */
   tools_enabled: boolean;
@@ -22,13 +39,22 @@ export interface ScreenState {
   open_sheet: 'request' | 'changes' | 'send' | null;
   /** A Yes / No card is waiting for the user's tap. */
   awaiting_tap: boolean;
-  /** The user's changes were really sent to the team (a started improve). */
+  /** The user's changes were really submitted (a started improve). */
   sent: boolean;
 }
 
 /** What the call may do to the page. Show-only by design: keep it that way. */
 export interface FixScreenControls {
   read(): ScreenState;
+  /** Opens the 3D view (only after they said yes). */
+  openView(): void;
+  setCaptions(on: boolean): void;
+  /** One simple action from SCREEN_ACTIONS; `number` names a marked picture for enlarge_mark / delete_mark. */
+  screenAction(action: ScreenAction, number: number | null): ActionResult;
+  /** Switches the call language on screen; refused for a language Ruby does not speak. */
+  setLanguage(code: string): ActionResult;
+  /** Hangs up once her goodbye has been heard. False when there is no call to end (typed chat). */
+  endCall(): boolean;
   /** False when the 3D view cannot be turned yet. */
   showView(view: FixView): boolean;
   /** False when the piece is still loading. */
@@ -62,6 +88,27 @@ export function createFixTools(screen: FixScreenControls): ToolRunner {
     switch (name) {
       case 'get_screen':
         return result(true);
+      case 'open_3d_view':
+        screen.openView();
+        return result(true, { you_can_see_it: false });
+      case 'set_captions': {
+        if (typeof args.on !== 'boolean') return refused('on must be true or false.');
+        screen.setCaptions(args.on);
+        return result(true);
+      }
+      case 'screen_action': {
+        const action = SCREEN_ACTIONS.find((a) => a === args.action);
+        if (!action) return refused('That action is not on the list.');
+        const n = typeof args.number === 'number' && Number.isInteger(args.number) ? args.number : null;
+        const done = screen.screenAction(action, n);
+        return done.ok ? result(true, { done: action }) : refused('error' in done ? done.error : 'It did not happen.');
+      }
+      case 'set_language': {
+        const done = screen.setLanguage(String(args.code ?? '').trim().toLowerCase());
+        return done.ok ? result(true) : refused('error' in done ? done.error : 'It did not happen.');
+      }
+      case 'end_call':
+        return screen.endCall() ? result(true, { ending: true }) : refused('There is no call to end; this is the typed chat.');
       case 'show_view': {
         const view = VIEWS.find((v) => v === args.view);
         if (!view) return refused('Only front, side, top or back.');

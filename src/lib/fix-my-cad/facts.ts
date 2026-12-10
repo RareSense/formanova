@@ -21,13 +21,17 @@ export interface RequestFacts {
   weightMade: string;
 }
 
-export function buildRequestFacts({ jewelryType, prompt, version }: {
+export function buildRequestFacts({ jewelryType, prompt, version, run }: {
   jewelryType: string | null | undefined;
   prompt: string | null | undefined;
   version: CadRingVersion;
+  /** The run's own request, for what the version record does not carry. */
+  run?: { material?: unknown; weightTarget?: unknown } | null;
 }): RequestFacts {
-  const target = readWeightTarget(version.weight_target);
-  const alloy = target?.alloyId ? METAL_ALLOYS.find((a) => a.id === target.alloyId) : undefined;
+  const target = readWeightTarget(version.weight_target) ?? readWeightTarget(run?.weightTarget);
+  const label = (run?.material as { alloy?: unknown } | null)?.alloy;
+  const alloy = (target?.alloyId ? METAL_ALLOYS.find((a) => a.id === target.alloyId) : undefined)
+    ?? (typeof label === 'string' ? METAL_ALLOYS.find((a) => a.label === label) : undefined);
   const made = alloy
     ? metalWeightLine(pickWeightSource({ versionVolumeMm3: version.metal_volume_mm3 }), alloy)
     : null;

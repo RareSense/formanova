@@ -1,6 +1,8 @@
 /**
- * Improve My CAD, as a call with Ruby: the piece, the drawing tools and the call
- * bar. The tools are greyed while the piece turns; when it stops the screen holds
+ * Improve My CAD, as a call with Ruby. It opens at once on the sales call card
+ * (orb, language, captions, call buttons); Ruby says what the call is for and
+ * asks before the 3D view opens: nothing opens by itself (owner 2026-12-10).
+ * Then: the piece, the drawing tools and their inputs beside it. The tools are greyed while the piece turns; when it stops the screen holds
  * that view by itself and the user just draws on it (no button for that). While
  * there are unsaved marks the piece does not turn. "My request", pictures,
  * "My changes" and the send step open only when Ruby opens them (or the typed
@@ -13,6 +15,7 @@ import type { RequestFacts } from '@/lib/fix-my-cad/facts';
 import { newId } from '@/lib/fix-my-cad/id';
 import { guideLine, guideReduce, initialGuide, type GuideEvent } from '@/lib/fix-my-cad/guide';
 import { MARK_COLOURS, type Mark, type Size } from '@/lib/fix-my-cad/marks';
+import type { ActionResult, ScreenAction } from '@/lib/fix-my-cad/fix-tools';
 import { composePicture, fileToPicture } from '@/lib/fix-my-cad/pictures';
 import { TO_SINGULAR } from '@/lib/jewelry-utils';
 import {
@@ -27,7 +30,11 @@ import { InputsColumn } from './InputsColumn';
 import { metalLookFor } from './metal-look';
 import { FIELD_LABEL, applyEdit, editLine, removeChange, type EditField } from '@/lib/fix-my-cad/request-edit';
 import { RUBY_DESK_FRAME } from '@/components/sales/RubyCallParts';
-import { INTRO_MAX_MS, introDone, mergeThreads, type ChatMessage } from '@/lib/fix-my-cad/chat';
+import { mergeThreads, type ChatMessage } from '@/lib/fix-my-cad/chat';
+import { useCallLanguages } from '@/lib/ruby-call/call-languages';
+import bundledLanguages from '@/lib/ruby-call/languages.json';
+import type { FixChange } from '@/lib/fix-my-cad/storage';
+import type { Annotation } from './AnnotationBubble';
 import { MarkSurface, type SurfaceTool } from './MarkSurface';
 import { MarkTools } from './MarkTools';
 import { RequestSheet, type FixInputs } from './RequestSheet';
@@ -37,7 +44,8 @@ import { useFixVoice, type FixVoice } from './useFixVoice';
 export interface FixScreenProps {
   userId: string;
   assetId: string;
-  glbUrl: string;
+  /** Null while the version is still being found: the call card shows at once regardless. */
+  glbUrl: string | null;
   /** e.g. "V2" */
   versionName: string;
   jewelryType: string | null | undefined;
@@ -47,14 +55,17 @@ export interface FixScreenProps {
   onClose: () => void;
   /** The live Ruby call; without it the screen is the typed guide only. */
   voice?: FixVoice;
-  /** Sending, when its build flag is on. Without it "Send my changes" says it is not available. */
+  /** Sending, when its build flag is on. Without it "Submit my changes" says it is not available. */
   send?: FixSend;
 }
 
 export type { FixSend };
 
 /** What the typed guide says once the improve has started; the scripted lines never mention the queue before. */
-const SENT_LINE = { say: 'Sent to the team.', choices: [] as { id: never; label: string }[] };
+const SENT_LINE = { say: 'Submitted to improve your CAD.', choices: [] as { id: never; label: string }[] };
+const LANGUAGES = bundledLanguages.map((l) => ({ code: l.code, name: l.name }));
+/** Her last line asks about the 3D view: the screen offers a Yes button too. */
+const ASKS_VIEW = /\b3\s?-?d\b[^?]*\?/i;
 const TYPED_ONLY = 'Typed guide, no call.';
 /** Only a problem with saving is worth a line under the call; "saved" lives in My changes. */
 const SAVE_PROBLEM = /^Not saved/;
@@ -118,7 +129,7 @@ export function FixScreen(props: FixScreenProps) {
     update((d) => ({
       ...d,
       changes: [...d.changes, {
-        id: newId(), text, picture, marks: drawn?.marks ?? [], source: drawn?.kind ?? 'words',
+        id: newId(), text, picture, marks: drawn?.marks ?? [], source: drawn?.kind ?? 'words', at: Date.now(),
       }],
     }));
   };
@@ -159,6 +170,20 @@ export function FixScreen(props: FixScreenProps) {
     tell({ type: 'typed', text });
   };
 
+  /** The 3D side (piece, tools, their inputs). Closed at first: Ruby asks; without a call it is open. */
+  const [viewOpen, setViewOpen] = useState(!props.voice);
+  const [captionsOn, setCaptionsOn] = useState(true);
+  const { languages, language, setLanguage } = useCallLanguages(true, LANGUAGES);
+  /** A marked picture shown big, and the last one deleted (for Undo). */
+  const [big, setBig] = useState<string | null>(null);
+  const [deleted, setDeleted] = useState<{ change: FixChange; index: number; n: number } | null>(null);
+  /** End was pressed with changes not submitted: the submit step is up; closing it ends the call. */
+  const [endAfterSheet, setEndAfterSheet] = useState(false);
+  const draftSaved = loaded && (status === null || /are saved/.test(status));
+
+  /** Ruby's screen actions; set further down, once every helper it uses exists. */
+  const doAction = useRef<(action: ScreenAction, number: number | null) => ActionResult>(() => ({ ok: false, error: 'Not ready.' }));
+
   /** The words Ruby could not answer; the scripted guide takes them. */
   const [unanswered, setUnanswered] = useState<string | null>(null);
   const ruby = useFixVoice({
@@ -181,6 +206,18 @@ export function FixScreen(props: FixScreenProps) {
     setMore,
     setTool,
     setThick,
+    language,
+    viewOpen,
+    openView: () => setViewOpen(true),
+    captionsOn,
+    setCaptions: setCaptionsOn,
+    draftSaved,
+    screenAction: (action, number) => doAction.current(action, number),
+    setLanguage: (code) => {
+      if (!languages.some((l) => l.code === code)) return { ok: false, error: 'Not a language on the list.' };
+      setLanguage(code);
+      return { ok: true };
+    },
     pieceReady: ready,
     still: Boolean(still),
     holdView,
@@ -269,33 +306,155 @@ export function FixScreen(props: FixScreenProps) {
 
   const count = draft.changes.length;
   const close = () => setSheet(null);
+  const left = useRef(false);
   const leave = () => {
+    if (left.current) return;
+    left.current = true;
     trackFixCadClosed({ changes: count, seconds: Math.round((Date.now() - openedAt.current) / 1000) });
     props.onClose();
   };
 
   const callStatus = ruby.call.status;
-  // The opening (owner 2026-12-10): Ruby's card alone while she says what the call is for and the piece loads behind; then the piece and the chat.
-  const [staged, setStaged] = useState(false);
-  // The longest wait counts from when the call is answered (or from opening, without a call), never from the ringing.
-  const [waitFrom, setWaitFrom] = useState<number | null>(props.voice ? null : openedAt.current);
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (waitFrom === null && callStatus !== 'idle' && callStatus !== 'connecting') setWaitFrom(Date.now());
-  }, [callStatus, waitFrom]);
-  useEffect(() => {
-    if (waitFrom === null) return;
-    const timer = setTimeout(() => setTick((n) => n + 1), Math.max(0, waitFrom + INTRO_MAX_MS - Date.now()));
-    return () => clearTimeout(timer);
-  }, [waitFrom]);
-  const opened = staged || introDone({
-    hasVoice: Boolean(props.voice), callStatus, messages: ruby.messages, pieceReady: ready,
-    waitedMs: waitFrom === null ? 0 : Date.now() - waitFrom,
-    showing: Boolean(sheet || marking || more),
-  });
-  useEffect(() => { if (opened && !staged) setStaged(true); }, [opened, staged]);
-  const intro = !opened;
+  // Anything Ruby (or the user) opens on the piece's side opens the 3D view with it.
+  const showing = Boolean(sheet || marking);
+  useEffect(() => { if (showing) setViewOpen(true); }, [showing]);
+  const intro = !viewOpen;
   const chat = guideSaid.length ? mergeThreads(ruby.messages, guideSaid) : ruby.messages;
+  const lastRuby = [...ruby.messages].reverse().find((m) => m.from === 'ruby');
+  // Her Yes button: when she asked about the 3D view, or when no call is going (nobody to ask).
+  const offerView = intro && (ASKS_VIEW.test(lastRuby?.text ?? '') || callStatus === 'failed' || callStatus === 'ended');
+
+  // The call ended after it was answered (End, or Ruby's goodbye): the screen closes with it, back to the CAD page.
+  const wasLive = useRef(false);
+  useEffect(() => {
+    if (callStatus === 'live') wasLive.current = true;
+    if (callStatus === 'ended' && wasLive.current && !left.current) leave();
+  });
+  // Closing the submit step that End opened ends the call (submitted or not).
+  useEffect(() => {
+    if (endAfterSheet && sheet !== 'send') {
+      setEndAfterSheet(false);
+      ruby.call.end();
+    }
+  }, [endAfterSheet, sheet, ruby.call]);
+  /** End: with changes not submitted, the submit step comes first (once); Ruby is told. */
+  const endCall = () => {
+    if (count && !sent && !endAfterSheet) {
+      setViewOpen(true);
+      setSheet('send');
+      setEndAfterSheet(true);
+      ruby.tell(`The user pressed End call with ${count} change${count === 1 ? '' : 's'} not submitted. The submit step is open. Ask once if they want to submit them; if not, they stay saved.`);
+      return;
+    }
+    ruby.call.end();
+  };
+
+  const pickLanguage = (code: string) => {
+    setLanguage(code);
+    const name = languages.find((l) => l.code === code)?.name ?? code;
+    ruby.tell(`The user picked ${name} as the call language. Speak ${name} from now on.`);
+  };
+
+  const annotations: Annotation[] = draft.changes.flatMap((c, i) => (c.picture
+    ? [{ id: c.id, n: i + 1, picture: c.picture, text: c.text, note: c.note ?? '', at: c.at ?? 0 }]
+    : []));
+  const comment = (id: string, note: string) => update((d) => ({ ...d, changes: d.changes.map((c) => (c.id === id ? { ...c, note } : c)) }));
+  const commentDone = (id: string) => {
+    const at = draft.changes.findIndex((c) => c.id === id);
+    const note = draft.changes[at]?.note?.trim();
+    if (note) ruby.tell(`The user wrote a comment on marked picture ${at + 1}: "${note}".`);
+  };
+  const deleteAnnotation = (id: string) => {
+    const index = draft.changes.findIndex((c) => c.id === id);
+    if (index < 0) return;
+    setDeleted({ change: draft.changes[index], index, n: index + 1 });
+    if (big === id) setBig(null);
+    update((d) => removeChange(d, id));
+  };
+  const undoDelete = () => {
+    if (!deleted) return;
+    update((d) => {
+      const changes = [...d.changes];
+      changes.splice(Math.min(deleted.index, changes.length), 0, deleted.change);
+      return { ...d, changes };
+    });
+    setDeleted(null);
+  };
+
+  const removed = draft.removedPhotos ?? [];
+  const markRemoved = (i: number, on: boolean) => {
+    update((d) => {
+      const list = (d.removedPhotos ?? []).filter((n) => n !== i);
+      return { ...d, removedPhotos: on ? [...list, i].sort((a, b) => a - b) : list };
+    });
+    ruby.tell(on
+      ? `The user marked their photo ${i + 1} as removed: it will not be used. Nothing was deleted.`
+      : `The user put their photo ${i + 1} back.`);
+  };
+
+  const unsaved = { ok: false as const, error: 'They have marks not added yet. Ask them to add the change or close the tools first.' };
+  const marked = (n: number | null) => (n === null ? undefined : annotations.find((a) => a.n === n));
+  doAction.current = (action, n) => {
+    if (action.startsWith('pick_')) {
+      if (!ready) return { ok: false, error: 'The piece is still loading.' };
+      setViewOpen(true);
+      const picked = action.slice(5) as SurfaceTool;
+      if (picked === 'pen' || picked === 'eraser') setMore(true);
+      pickTool(picked);
+      return { ok: true };
+    }
+    if (action.startsWith('colour_')) {
+      const wanted = MARK_COLOURS.find((c) => c.name.toLowerCase() === action.slice(7));
+      if (!wanted) return { ok: false, error: 'That colour is not on the list.' };
+      setColour(wanted.value);
+      setMore(true);
+      return { ok: true };
+    }
+    switch (action) {
+      case 'close_3d_view':
+        if (!viewOpen) return { ok: false, error: 'The 3D view is not open.' };
+        if (marking && marks.length) return unsaved;
+        startMarking(null);
+        setSheet(null);
+        setViewOpen(false);
+        return { ok: true };
+      case 'close_picture':
+        if (!marking) return { ok: false, error: 'No picture is open for drawing.' };
+        if (marks.length) return unsaved;
+        startMarking(null);
+        return { ok: true };
+      case 'close_panel':
+        if (!sheet) return { ok: false, error: 'No panel is open.' };
+        setSheet(null);
+        return { ok: true };
+      case 'close_big_picture':
+        if (!big) return { ok: false, error: 'No picture is shown big.' };
+        setBig(null);
+        return { ok: true };
+      case 'undo_mark':
+        if (history.length < 2) return { ok: false, error: 'There is no mark to undo.' };
+        undo();
+        return { ok: true };
+      case 'clear_marks':
+        if (!marks.length) return { ok: false, error: 'There are no marks to clear.' };
+        setHistory((h) => [...h, []]);
+        return { ok: true };
+      case 'enlarge_mark': {
+        const item = marked(n);
+        if (!item) return { ok: false, error: 'There is no marked picture with that number.' };
+        setBig(item.id);
+        return { ok: true };
+      }
+      case 'delete_mark': {
+        const item = marked(n);
+        if (!item) return { ok: false, error: 'There is no marked picture with that number.' };
+        deleteAnnotation(item.id);
+        return { ok: true };
+      }
+      default:
+        return { ok: false, error: 'That action is not on the list.' };
+    }
+  };
 
   const tools = (
     <MarkTools
@@ -342,7 +501,7 @@ export function FixScreen(props: FixScreenProps) {
             {/* Phone: the tools' own strip above the piece, never over it. Desktop: beside the piece, over it. */}
             {phone && tools}
             <div className="relative min-h-0 flex-1 bg-black">
-              <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} onMotion={onMotion} metalLook={metalLook} />
+              {props.glbUrl && <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} onMotion={onMotion} metalLook={metalLook} />}
               {marking && (
                 <MarkSurface
                   key={marking.url}
@@ -369,6 +528,9 @@ export function FixScreen(props: FixScreenProps) {
             openUrl={marking?.source === 'photo' ? marking.url : null}
             facts={props.facts}
             edits={draft.edits}
+            removed={removed}
+            onRemove={(i) => markRemoved(i, true)}
+            onUndoRemove={(i) => markRemoved(i, false)}
             onOpen={(url) => { if (!(marking && marks.length)) openPicture(url); }}
             onAddFiles={(files) => void addFiles(files)}
             onSave={saveEdit}
@@ -436,6 +598,21 @@ export function FixScreen(props: FixScreenProps) {
         tail={sent ? SENT_LINE : ruby.active ? ruby.tail : guideLine(guide, props.jewelryType, count)}
         notice={(ruby.active ? ruby.warning : ruby.waiting ?? notice) ?? (status && SAVE_PROBLEM.test(status) ? status : null)}
         call={props.voice && ruby.call}
+        onEnd={endCall}
+        captions={{ on: captionsOn, toggle: () => setCaptionsOn((on) => !on) }}
+        language={props.voice ? { languages, value: language, onChange: pickLanguage } : undefined}
+        onOpenView={offerView ? () => {
+          setViewOpen(true);
+          ruby.tell('The user tapped Yes, open 3D. The 3D view is open now.');
+        } : undefined}
+        annotations={annotations}
+        onComment={comment}
+        onCommentDone={commentDone}
+        onDelete={deleteAnnotation}
+        deleted={deleted && { n: deleted.n }}
+        onUndoDelete={undoDelete}
+        big={big}
+        onBig={setBig}
         onChoose={(id) => (ruby.active ? ruby.choose(id) : tell({ type: 'choose', id }))}
         onType={(text) => {
           const went = ruby.say(text);

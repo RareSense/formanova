@@ -51,7 +51,7 @@ const base: FixScreenProps = {
 const withCall = (): FixScreenProps => ({
   ...base,
   voice: {
-    ready: true, language: 'en', version: { improvable: true }, priceCredits: 140, creditsAvailable: 300,
+    ready: true, version: { improvable: true }, priceCredits: 140, creditsAvailable: 300,
     createCall: (callbacks: CallCallbacks) => {
       const fake = {
         run: null as unknown as ToolRunner,
@@ -74,6 +74,11 @@ const open = async (props: FixScreenProps = base) => {
   render(<FixScreen {...props} />);
   await settle();
   await settle();
+  // Ruby asks first; the 3D view (with the request beside it) opens on their yes.
+  if (props.voice) {
+    await act(async () => { await engine.run('open_3d_view', {}); });
+    await settle();
+  }
 };
 const press = async (name: string | RegExp) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name })); }); };
 const stored = () => JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1') ?? '{"changes":[],"edits":{}}');

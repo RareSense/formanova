@@ -4,7 +4,7 @@ import type { FixCallContext } from './call-context';
 import { checkClaims } from './claim-guard';
 
 /** Same words as the service's refusal line. */
-export const REFUSAL = "I don't have that for this piece. I can put it in your improvement request as a question for the team.";
+export const REFUSAL = "I don't have that for this piece. I can put it in your improvement request as a question.";
 
 /** The line shown on screen when Ruby says a number she was not given. */
 export function truthLine(sentence: string, context: FixCallContext): string {

@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { ArrowLeft, PanelRight, PanelRightClose, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -8,18 +7,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import type { CallRecorder } from '@/lib/ruby-call/call-recorder';
-import { getLanguages, type CallLanguage } from '@/lib/ruby-call/sales-call-api';
+import type { CallLanguage } from '@/lib/ruby-call/sales-call-api';
 import { formatClock } from '@/lib/ruby-call/call-view';
 import type { CallCallbacks, CallErrorCode, WebRTCCall } from '@/lib/ruby-call/webrtc-call';
-import { RUBY_DESK_FRAME, RUBY_FRAME, RubyCallButtons, RubyLiveCaption } from './RubyCallParts';
+import {
+  RUBY_DESK_FRAME, RUBY_FRAME, RubyCallButtons, RubyLanguageSelect, RubyLiveCaption,
+} from './RubyCallParts';
+import { pickDefaultLanguage, useCallLanguages } from '@/lib/ruby-call/call-languages';
 import { RubyOrb } from './RubyOrb';
 import { RubyStage } from './RubyPanels';
 import { useRubyCall } from './useRubyCall';
@@ -37,13 +32,7 @@ const ERROR_COPY: Record<CallErrorCode, string> = {
 };
 
 
-export function pickDefaultLanguage(languages: CallLanguage[], browserLang?: string): string {
-  const base = (browserLang || '').toLowerCase().split('-')[0];
-  const match = languages.find((l) => l.code.toLowerCase() === base);
-  if (match) return match.code;
-  return languages.find((l) => l.code === 'en')?.code ?? languages[0]?.code ?? 'en';
-}
-
+export { pickDefaultLanguage };
 
 interface RubyCallDialogProps {
   open: boolean;
@@ -55,28 +44,11 @@ interface RubyCallDialogProps {
 }
 
 export function RubyCallDialog({ open, onOpenChange, createCall, createRecorder }: RubyCallDialogProps) {
-  const [languages, setLanguages] = useState<CallLanguage[]>(FALLBACK_LANGUAGES);
-  const [language, setLanguage] = useState('en');
   const call = useRubyCall({ createCall, createRecorder });
   const { phase, muted, busy, reconnecting, seconds, panel, earlier, panelsHidden, captionsOn, textLarge, speaker } = call;
 
-  // Load languages each time the window opens.
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    getLanguages()
-      .then((list) => {
-        if (cancelled || !list.length) return;
-        setLanguages(list);
-        setLanguage(pickDefaultLanguage(list, navigator.language));
-      })
-      .catch(() => {
-        if (!cancelled) setLanguage(pickDefaultLanguage(FALLBACK_LANGUAGES, navigator.language));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
+  // Languages load each time the window opens.
+  const { languages, language, setLanguage } = useCallLanguages(open, FALLBACK_LANGUAGES);
 
   const handleOpenChange = (next: boolean) => {
     if (!next) call.close();
@@ -166,18 +138,7 @@ export function RubyCallDialog({ open, onOpenChange, createCall, createRecorder 
 
             {phase === 'idle' && (
               <div className="mt-8 flex w-full max-w-[16rem] flex-col items-stretch gap-4">
-                <Select value={language} onValueChange={setLanguage}>
-                  <SelectTrigger id="ruby-language" aria-label="Language" className="h-11">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {languages.map((l) => (
-                      <SelectItem key={l.code} value={l.code}>
-                        {l.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <RubyLanguageSelect languages={languages} value={language} onChange={setLanguage} />
                 <Button size="lg" className="h-14 w-full px-6 text-base" onClick={() => void call.startCall(language)}>
                   <Phone className="mr-2 h-5 w-5" aria-hidden="true" />
                   Start call

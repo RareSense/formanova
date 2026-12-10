@@ -1,5 +1,5 @@
 /**
- * "Send my changes" with sending switched on: the live price first, then one
+ * "Submit my changes" with sending switched on: the live price first, then one
  * press that checks credits, saves the pictures and starts the improve with the
  * notes. Only a started improve counts as sent. Whatever goes wrong, the draft
  * stays saved and the message says whether anything was charged.
@@ -65,8 +65,8 @@ export function SendConfirm({ assetId, draft, originalWords = '', send, sent, se
 
   if (sent) {
     return (
-      <FixSheet title="Send my changes" onClose={onFinish}>
-        <p className="text-base font-semibold">Your improvement request was sent to the team.</p>
+      <FixSheet title="Submit my changes" onClose={onFinish}>
+        <p className="text-base font-semibold">Your changes were submitted to improve your CAD.</p>
         <p className="mt-2 text-sm text-muted-foreground">
           {price !== null ? `${price} credits were charged for this improvement. ` : ''}
           You can follow it from your CAD page.
@@ -114,7 +114,7 @@ export function SendConfirm({ assetId, draft, originalWords = '', send, sent, se
   };
 
   return (
-    <FixSheet title="Send my changes" onClose={onClose}>
+    <FixSheet title="Submit my changes" onClose={onClose}>
       {blocked ? (
         <>
           <p className="text-base font-semibold">Your changes cannot be sent now.</p>
@@ -136,15 +136,15 @@ export function SendConfirm({ assetId, draft, originalWords = '', send, sent, se
       ) : (
         <>
           <p className="text-base font-semibold">
-            Send {count === 1 ? '1 change' : `${count} changes`} to the team for {price} credits?
+            Submit {count === 1 ? '1 change' : `${count} changes`} to improve your CAD for {price} credits?
           </p>
           <p className="mt-2 text-sm text-muted-foreground">
-            You have {send.creditsAvailable ?? 'an unknown number of'} credits. Nothing is charged until you press Send.
+            You have {send.creditsAvailable ?? 'an unknown number of'} credits. Nothing is charged until you press Yes, submit.
           </p>
           {problem && <p role="alert" className="mt-3 border border-border p-3 text-sm">{problem}</p>}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <Button type="button" className="h-11 w-full rounded-none px-4 sm:w-auto sm:flex-1" disabled={busy} onClick={() => void start()}>
-              {busy ? 'Sending...' : `Send and pay ${price} credits`}
+              {busy ? 'Submitting...' : 'Yes, submit'}
             </Button>
             <Button type="button" variant="outline" className="h-11 w-full rounded-none px-4 sm:w-auto sm:flex-1" disabled={busy} onClick={onClose}>Not now</Button>
           </div>

@@ -22,6 +22,18 @@ describe('AdminFixRequestCard', () => {
     expect(within(screen.getByRole('region', { name: 'Added pictures' })).getByText('like this')).toBeTruthy();
   });
 
+  // Owner 2026-12-10: their comment on a marked picture and a photo marked removed show on the card.
+  it('shows a comment under its change on its own line, and a photo marked removed', () => {
+    const payload = structuredClone(cadImproveRun().input_payload) as { payload: { fix_request: { changes: { text: string; source: string }[] } } };
+    payload.payload.fix_request.changes[0].text = 'thinner band\nComment: only the left side';
+    payload.payload.fix_request.changes.push({ text: 'Removed picture 2: do not use their photo 2.', source: 'words' });
+    show(payload);
+    const changes = within(screen.getByRole('region', { name: 'Changes' }));
+    const first = changes.getByText(/Comment: only the left side/);
+    expect(first.className).toMatch(/whitespace-pre-line/);
+    expect(changes.getByText(/Removed picture 2: do not use their photo 2\./)).toBeTruthy();
+  });
+
   it('puts the edited words beside the original ones', () => {
     show(cadImproveRun().input_payload);
     const row = screen.getByRole('row', { name: /Words/ });

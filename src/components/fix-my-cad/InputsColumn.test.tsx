@@ -143,3 +143,24 @@ describe('their original inputs beside the piece', () => {
     expect(props.onAddFiles).toHaveBeenCalledWith([file]);
   });
 });
+
+// Owner 2026-12-10: an X on their photo only marks it removed (nothing deleted), shown faded with Undo.
+describe('removing one of their photos', () => {
+  it('marks it removed with Undo and never deletes it', () => {
+    const props = base({ onRemove: vi.fn(), onUndoRemove: vi.fn() });
+    const view = render(<InputsColumn {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove photo 2' }));
+    expect(props.onRemove).toHaveBeenCalledWith(1);
+    view.rerender(<InputsColumn {...props} removed={[1]} />);
+    expect(screen.getByRole('button', { name: 'Open your photo 2' })).toBeTruthy();
+    expect(screen.getByText('Removed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove photo 2' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo remove photo 2' }));
+    expect(props.onUndoRemove).toHaveBeenCalledWith(1);
+  });
+
+  it('has no remove on pictures they added here (those have their own remove)', () => {
+    render(<InputsColumn {...base({ onRemove: vi.fn() })} />);
+    expect(screen.getAllByRole('button', { name: /^Remove photo/ })).toHaveLength(2);
+  });
+});

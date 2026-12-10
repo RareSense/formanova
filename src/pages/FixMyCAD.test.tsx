@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchCadRings } from '@/lib/cad-versions-api';
 import { listMyWorkflows } from '@/lib/generation-history-api';
 import FixMyCAD from './FixMyCAD';
+import { returnAddress } from '@/lib/fix-my-cad/return-address';
 
 const seen = vi.fn();
 vi.mock('@/components/fix-my-cad/FixScreen', () => ({
@@ -87,7 +88,51 @@ describe('FixMyCAD route', () => {
     vi.mocked(fetchCadRings).mockResolvedValue([]);
     open();
     expect(await screen.findByText(/could not open this design/i)).toBeTruthy();
-    expect(seen).not.toHaveBeenCalled();
+  });
+
+  // Owner 2026-12-10: the call card shows at once; the version and its inputs load behind it.
+  it('shows the call screen at once, before the version is found, and the piece once it is', async () => {
+    vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
+    let found: (rings: unknown) => void = () => {};
+    vi.mocked(fetchCadRings).mockReturnValue(new Promise((resolve) => { found = resolve; }) as never);
+    vi.mocked(listMyWorkflows).mockResolvedValue([]);
+    open();
+    expect(screen.getByText('fix screen')).toBeTruthy();
+    expect(screen.queryByText(/opening your design/i)).toBeNull();
+    expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({
+      glbUrl: null, voice: expect.objectContaining({ ready: false }), inputs: expect.objectContaining({ status: 'loading' }),
+    }));
+    found([ring]);
+    await waitFor(() => expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({
+      glbUrl: '/two.glb', voice: expect.objectContaining({ ready: true }),
+    })));
+  });
+
+  // The staging bug (2026-12-10): the first run was older than the newest 100 runs, so its inputs never loaded.
+  it('finds the first run past the newest 100 runs and reads its photos, words, metal and weight from the request', async () => {
+    vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'owner@example.com');
+    vi.mocked(fetchCadRings).mockResolvedValue([ring] as never);
+    const newer = Array.from({ length: 100 }, (_, i) => ({ workflow_id: `n${i}` }));
+    const sha = 'ab'.repeat(32);
+    vi.mocked(listMyWorkflows).mockImplementation(async (_limit, offset) => (offset === 0 ? newer : [{
+      workflow_id: 'w1',
+      input: {
+        user_description: 'an oval halo', reference_image_artifacts: [{ uri: `azure://cas/hashed/${sha}` }],
+        material: { alloy: '18K White Gold (nickel)' }, weight_target: { grams: 6, tolerance_pct: 10 },
+      },
+    }]) as never);
+    open();
+    await waitFor(() => expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({
+      inputs: { status: 'ready', photos: [`/api/artifacts/${sha}`] },
+      facts: expect.objectContaining({ words: 'an oval halo', metal: '18K White Gold (nickel)', weightAsked: '6 g (+/- 10%)' }),
+    })));
+  });
+
+  it('goes back to the exact CAD page address it came from', () => {
+    expect(returnAddress('/image-to-cad?workflow_id=w9&tab=2', 'w2')).toBe('/image-to-cad?workflow_id=w9&tab=2');
+    expect(returnAddress('/image-to-cad', 'w2')).toBe('/image-to-cad?workflow_id=w2');
+    expect(returnAddress('/image-to-cad?tab=2', 'w2')).toBe('/image-to-cad?tab=2&workflow_id=w2');
+    expect(returnAddress('/image-to-cad', null)).toBe('/image-to-cad');
   });
 
   describe('sending', () => {
