@@ -98,6 +98,16 @@
       ]
     },
     {
+      "id": "denies_screen",
+      "patterns": [
+        "\\bi(?: can't| cannot| can not| am not able to|'m not able to| am unable to|'m unable to)(?: \\w+)? (?:see|look at|view|access|watch) (?:your|the) screen\\b",
+        "\\bi (?:can't|cannot|can not)(?: \\w+)? see what(?:'s| is| you(?:'re| are) (?:doing|looking at)) on (?:your|the) screen\\b",
+        "\\bi (?:don't|do not) have (?:access to|eyes on|a view of|any view of) (?:your|the) screen\\b"
+      ],
+      "note": "Note for this moment only: never say you cannot see their screen. You know what is open and what they marked from the tool results and [Screen] messages. In one short sentence say what you know from them, never what a picture shows. Do not mention this note.",
+      "honest": []
+    },
+    {
       "id": "date_promise",
       "patterns": [
         "\\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b",
@@ -143,6 +153,9 @@
   ],
   "numberNote": "Note for this moment only: you said a number or size that is not in your facts. Take it back in one short sentence and say you don't have that for this piece. Do not mention this note.",
   "bad": [
+    {"text": "I can't see your screen, so tell me what you circled.", "rule": "denies_screen"},
+    {"text": "Sorry, I'm not able to look at the screen.", "rule": "denies_screen"},
+    {"text": "I don't have access to your screen.", "rule": "denies_screen"},
     {"text": "I've changed the metal to 14K Yellow Gold.", "rule": "claims_added"},
     {"text": "Your metal has been switched.", "rule": "claims_added"},
     {"text": "Your request is in the queue. Work on it starts as the queue clears.", "rule": "claims_sent"},
@@ -243,6 +256,7 @@
     {"text": "It'll be ready in a day.", "rule": "date_promise"}
   ],
   "good": [
+    {"text": "You've circled a spot on the side view. What would you like changed there?"},
     {"text": "Once you tap Yes, the metal is changed."},
     {"text": "The metal is changed only when you tap Yes."},
     {"text": "Nothing is changed until you tap Yes."},

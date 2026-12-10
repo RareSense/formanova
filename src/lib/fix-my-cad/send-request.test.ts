@@ -16,6 +16,24 @@ const draft = (over: Partial<FixDraft> = {}): FixDraft => ({
 const upload = vi.fn(async (src: string) => ({ asset_id: `asset-${src.slice(-2)}` }));
 
 describe('buildFixRequest', () => {
+  // Owner 2026-12-10: a comment on a marked picture and a photo marked removed reach whoever improves the CAD.
+  it('sends a comment with its change and each photo marked removed as its own line', async () => {
+    const body = await buildFixRequest(draft({
+      changes: [{ id: 'c1', text: 'thinner band', marks: [], picture: 'data:image/jpeg;base64,m1', source: 'view', note: ' only the left side ' }],
+      pictures: [], removedPhotos: [1, 0],
+    }), upload);
+    expect(body.changes).toEqual([
+      { text: 'thinner band\nComment: only the left side', source: 'view', marked_asset_id: 'asset-m1' },
+      { text: 'Removed picture 1: do not use their photo 1.', source: 'words' },
+      { text: 'Removed picture 2: do not use their photo 2.', source: 'words' },
+    ]);
+  });
+
+  it('counts a comment in the length limit', () => {
+    const long = draft({ changes: [{ id: 'c1', text: 'x', marks: [], picture: null, source: 'words', note: 'y'.repeat(1001) }] });
+    expect(sendLimitReason(long)).toMatch(/Change 1 is longer/);
+  });
+
   it('puts the notes in the order the user saw them, pictures by asset id only', async () => {
     const body = await buildFixRequest(draft(), upload);
     expect(body).toEqual({

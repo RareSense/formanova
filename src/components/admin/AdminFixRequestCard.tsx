@@ -30,7 +30,7 @@ export function AdminFixRequestCard({ inputPayload }: { inputPayload: unknown })
                   ? <ImageThumb url={change.marked.url} label={`Change ${change.n}: marked picture`} />
                   : <div className="flex min-h-24 items-center justify-center rounded-md border border-border text-xs text-muted-foreground">{WHERE.words}</div>}
                 <div className="min-w-0">
-                  <p className="text-sm"><span className="font-semibold">{change.n}.</span> {change.text}</p>
+                  <p className="whitespace-pre-line break-words text-sm"><span className="font-semibold">{change.n}.</span> {change.text}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{WHERE[change.source]}</p>
                 </div>
               </li>

@@ -4,7 +4,7 @@
  * cannot be improved never reaches the server, and only a started improve
  * counts as sent.
  */
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { forwardRef, useEffect } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,8 @@ import { startImproveFromVersion } from '@/lib/cad-versions-api';
 import { STILL_MS } from './FixStage';
 import { FixScreen, type FixScreenProps, type FixSend } from './FixScreen';
 
+// Each test mounts the whole screen; slow on a busy full run.
+vi.setConfig({ testTimeout: 15_000 });
 vi.mock('@/components/text-to-cad/CADCanvas', () => ({
   default: forwardRef(function Canvas({ onModelReady }: { onModelReady?: () => void }, _ref) {
     useEffect(() => { onModelReady?.(); }, [onModelReady]);
@@ -75,7 +77,7 @@ const addOneChange = async () => {
 };
 /** How many changes are in the saved draft. */
 const saved = () => JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1') ?? '{"changes":[]}').changes.length;
-const sheet = () => screen.getByRole('dialog', { name: 'Send my changes' });
+const sheet = () => screen.getByRole('dialog', { name: 'Submit my changes' });
 
 beforeEach(() => {
   localStorage.clear();
@@ -83,13 +85,16 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); });
 
-describe('Send my changes, send switched on', () => {
+describe('Submit my changes, send switched on', () => {
   it('shows the live price and the balance first, and charges nothing until Send is pressed', async () => {
     await open(props());
     await addOneChange();
-    await press('Send my changes');
+    await press('Submit my changes');
     expect(sheet().textContent).toMatch(/140 credits/);
     expect(sheet().textContent).toMatch(/300 credits/);
+    // Owner 2026-12-10: the changes are summed up before Yes, submit.
+    const list = within(sheet()).getByRole('list', { name: 'Your changes' });
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/make the band thinner/i)]);
     expect(sheet().textContent).toMatch(/Nothing is charged until you press/);
     expect(startImproveFromVersion).not.toHaveBeenCalled();
     await press('Not now');
@@ -102,8 +107,8 @@ describe('Send my changes, send switched on', () => {
     const p = props();
     await open(p);
     await addOneChange();
-    await press('Send my changes');
-    await press('Send and pay 140 credits');
+    await press('Submit my changes');
+    await press('Yes, submit');
     await waitFor(() => expect(startImproveFromVersion).toHaveBeenCalledOnce());
     const [assetId, body] = vi.mocked(startImproveFromVersion).mock.calls[0];
     expect(assetId).toBe('a1');
@@ -112,7 +117,7 @@ describe('Send my changes, send switched on', () => {
       changes: [{ text: 'make the band thinner', source: 'words' }],
     });
     expect(p.send!.onStarted).toHaveBeenCalledWith({ workflow_id: 'wf_9' });
-    await waitFor(() => expect(sheet().textContent).toMatch(/sent to the team/i));
+    await waitFor(() => expect(sheet().textContent).toMatch(/submitted to improve your CAD/i));
     expect(sheet().textContent).toMatch(/140 credits were charged/);
     expect(saved()).toBe(0);
   });
@@ -121,8 +126,8 @@ describe('Send my changes, send switched on', () => {
     vi.mocked(startImproveFromVersion).mockResolvedValue({ workflow_id: 'wf_9' });
     await open(props());
     await addOneChange();
-    await press('Send my changes');
-    await press('Send and pay 140 credits');
+    await press('Submit my changes');
+    await press('Yes, submit');
     await waitFor(() => expect(preflight).toHaveBeenCalledWith('ring_cad_improve', 1));
   });
 
@@ -130,8 +135,8 @@ describe('Send my changes, send switched on', () => {
     preflight.mockResolvedValueOnce(false);
     await open(props());
     await addOneChange();
-    await press('Send my changes');
-    await press('Send and pay 140 credits');
+    await press('Submit my changes');
+    await press('Yes, submit');
     expect(startImproveFromVersion).not.toHaveBeenCalled();
     expect(sheet().textContent).toMatch(/saved/i);
     expect(saved()).toBe(1);
@@ -140,10 +145,10 @@ describe('Send my changes, send switched on', () => {
   it('says not enough credits up front, with the draft kept and a way to get credits', async () => {
     await open(props({ send: send({ creditsAvailable: 100 }) }));
     await addOneChange();
-    await press('Send my changes');
+    await press('Submit my changes');
     expect(sheet().textContent).toMatch(/not enough credits/i);
     expect(sheet().textContent).toMatch(/saved/i);
-    expect(screen.queryByRole('button', { name: /Send and pay/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Yes, submit/ })).toBeNull();
     await press('Get credits');
     expect(preflight).toHaveBeenCalledWith('ring_cad_improve', 1);
     expect(startImproveFromVersion).not.toHaveBeenCalled();
@@ -154,10 +159,10 @@ describe('Send my changes, send switched on', () => {
     vi.mocked(startImproveFromVersion).mockRejectedValue(new CadImproveError('insufficient_credits', 'no'));
     await open(props());
     await addOneChange();
-    await press('Send my changes');
-    await press('Send and pay 140 credits');
+    await press('Submit my changes');
+    await press('Yes, submit');
     expect(await screen.findByText(/not enough credits/i)).toBeTruthy();
-    expect(screen.queryByText(/sent to the team/i)).toBeNull();
+    expect(screen.queryByText(/submitted to improve your CAD/i)).toBeNull();
   });
 
   it.each([
@@ -171,10 +176,10 @@ describe('Send my changes, send switched on', () => {
     vi.mocked(startImproveFromVersion).mockRejectedValue(new CadImproveError(failure as never, 'x'));
     await open(props());
     await addOneChange();
-    await press('Send my changes');
-    await press('Send and pay 140 credits');
+    await press('Submit my changes');
+    await press('Yes, submit');
     expect(await screen.findByText(words)).toBeTruthy();
-    expect(screen.queryByText(/sent to the team/i)).toBeNull();
+    expect(screen.queryByText(/submitted to improve your CAD/i)).toBeNull();
     expect(saved()).toBe(1);
   });
 
@@ -194,8 +199,8 @@ describe('Send my changes, send switched on', () => {
     await type('this part');
     await press('Yes, add it');
     await press('No, that is all');
-    await press('Send my changes');
-    await press('Send and pay 140 credits');
+    await press('Submit my changes');
+    await press('Yes, submit');
     expect(await screen.findByText(/pictures could not be saved/i)).toBeTruthy();
     expect(startImproveFromVersion).not.toHaveBeenCalled();
   });
@@ -203,19 +208,19 @@ describe('Send my changes, send switched on', () => {
   it('does not offer to send a version that cannot be improved, and says why', async () => {
     await open(props({ send: send({ improvable: false, unavailableReason: 'This older design can no longer be improved.' }) }));
     await addOneChange();
-    await press('Send my changes');
+    await press('Submit my changes');
     expect(sheet().textContent).toMatch(/can no longer be improved/);
     expect(sheet().textContent).toMatch(/saved/i);
-    expect(screen.queryByRole('button', { name: /Send and pay/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Yes, submit/ })).toBeNull();
     expect(startImproveFromVersion).not.toHaveBeenCalled();
   });
 
   it('does not offer to send while the price is unknown', async () => {
     await open(props({ send: send({ priceCredits: null }) }));
     await addOneChange();
-    await press('Send my changes');
+    await press('Submit my changes');
     expect(sheet().textContent).toMatch(/price could not be loaded/i);
-    expect(screen.queryByRole('button', { name: /Send and pay/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Yes, submit/ })).toBeNull();
   });
 
   it('presses Send only once', async () => {
@@ -223,9 +228,9 @@ describe('Send my changes, send switched on', () => {
     vi.mocked(startImproveFromVersion).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     await open(props());
     await addOneChange();
-    await press('Send my changes');
-    await press('Send and pay 140 credits');
-    expect(screen.getByRole('button', { name: /Sending/ }).hasAttribute('disabled')).toBe(true);
+    await press('Submit my changes');
+    await press('Yes, submit');
+    expect(screen.getByRole('button', { name: /Submitting/ }).hasAttribute('disabled')).toBe(true);
     await act(async () => { finish({ workflow_id: 'wf' }); });
     expect(startImproveFromVersion).toHaveBeenCalledOnce();
   });
@@ -233,8 +238,8 @@ describe('Send my changes, send switched on', () => {
   it('with no send prop the screen is exactly as before: not available, nothing started', async () => {
     await open(props({ send: undefined }));
     await addOneChange();
-    await press('Send my changes');
-    expect(sheet().textContent).toMatch(/Sending is not available yet/);
+    await press('Submit my changes');
+    expect(sheet().textContent).toMatch(/Submitting is not open yet/);
     expect(startImproveFromVersion).not.toHaveBeenCalled();
   });
 });

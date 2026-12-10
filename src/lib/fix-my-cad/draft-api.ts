@@ -62,7 +62,10 @@ async function serialize(draft: FixDraft): Promise<string> {
   const pictures = [];
   for (const { src, ...added } of draft.pictures) pictures.push({ ...added, image: await reference(src) });
   const text = JSON.stringify(
-    { v: 1, rev: draft.rev ?? 0, updated_at: draft.updatedAt ?? 0, changes, pictures, edits: draft.edits },
+    {
+      v: 1, rev: draft.rev ?? 0, updated_at: draft.updatedAt ?? 0, changes, pictures, edits: draft.edits,
+      ...(draft.removedPhotos?.length ? { removed_photos: draft.removedPhotos } : {}),
+    },
     // Mark points: a ten-thousandth of the picture is finer than any finger.
     (key, value) => ((key === 'x' || key === 'y') && typeof value === 'number' ? Math.round(value * 1e4) / 1e4 : value),
   );
@@ -90,7 +93,13 @@ export const accountDraft: DraftRemote = {
       const src = await picture(image);
       if (src) pictures.push({ ...added, src });
     }
-    return { v: 1, rev: stored.rev, updatedAt: stored.updated_at, changes, pictures, edits: stored.edits ?? {} };
+    const removed = Array.isArray(stored.removed_photos)
+      ? stored.removed_photos.filter((n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0)
+      : [];
+    return {
+      v: 1, rev: stored.rev, updatedAt: stored.updated_at, changes, pictures, edits: stored.edits ?? {},
+      ...(removed.length ? { removedPhotos: removed } : {}),
+    };
   },
 
   async save(assetId, draft) {
@@ -118,5 +127,6 @@ export function mergeDrafts(server: FixDraft, local: FixDraft): FixDraft {
     changes: byId(server.changes, local.changes),
     pictures: byId(server.pictures, local.pictures),
     edits: { ...server.edits, ...local.edits },
+    removedPhotos: local.removedPhotos ?? server.removedPhotos,
   };
 }

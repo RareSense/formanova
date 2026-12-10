@@ -29,7 +29,7 @@ export function ChangesSheet({ changes, status, onRemove, onSend, onClose }: {
         ))}
       </ol>
       {status && <p className="mt-3 text-xs text-muted-foreground">{status}</p>}
-      {onSend && <Button type="button" className="mt-4 h-11 w-full rounded-none px-4" onClick={onSend}>Send my changes</Button>}
+      {onSend && <Button type="button" className="mt-4 h-11 w-full rounded-none px-4" onClick={onSend}>Submit my changes</Button>}
     </FixSheet>
   );
 }
@@ -40,11 +40,10 @@ export function ChangesSheet({ changes, status, onRemove, onSend, onClose }: {
  */
 export function SendSheet({ count, onClose }: { count: number; onClose: () => void }) {
   return (
-    <FixSheet title="Send my changes" onClose={onClose}>
-      <p className="text-base font-semibold">Sending is not available yet.</p>
+    <FixSheet title="Submit my changes" onClose={onClose}>
+      <p className="text-base font-semibold">Submitting is not open yet.</p>
       <p className="mt-2 text-sm text-muted-foreground">
-        Nothing was sent and nothing was charged. Your {count === 1 ? '1 change is' : `${count} changes are`} saved, not sent.
-        When sending is switched on, you will see the price here before anything is sent.
+        Your {count === 1 ? '1 change is' : `${count} changes are`} saved. Nothing was charged.
       </p>
       <Button type="button" className="mt-4 h-11 w-full px-4" onClick={onClose}>OK</Button>
     </FixSheet>

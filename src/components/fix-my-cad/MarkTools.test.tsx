@@ -34,7 +34,7 @@ describe('MarkTools on a phone', () => {
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByText('Stop to draw')).toBeTruthy();
     view.rerender(<MarkTools {...props(true)} />);
-    for (const name of ['Circle', 'Arrow', 'Point', 'Undo', 'More']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    for (const name of ['Circle', 'Arrow', 'Point', 'Text', 'Undo', 'More']) expect(screen.getByRole('button', { name })).toBeTruthy();
     expect(screen.queryByText('Stop to draw')).toBeNull();
   });
 
@@ -49,5 +49,24 @@ describe('MarkTools on a desktop', () => {
   it('keeps the tools on screen, greyed while the piece turns', () => {
     render(<MarkTools {...props(false, false)} />);
     expect((screen.getByRole('button', { name: 'Circle' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+// Owner 2026-12-10: Text moves onto the main row; Pen, Eraser and the colours stay under More.
+describe('MarkTools: Text on the main row', () => {
+  it('shows Text without More, and Pen, Eraser and colours only under More', () => {
+    const view = render(<MarkTools {...props(true, false)} />);
+    expect(screen.getByRole('button', { name: 'Text' })).toBeTruthy();
+    for (const name of ['Pen', 'Eraser', 'Green']) expect(screen.queryByRole('button', { name })).toBeNull();
+    view.rerender(<MarkTools {...props(true, false)} more />);
+    for (const name of ['Pen', 'Eraser', 'Thick', 'Green']) expect(screen.getByRole('button', { name })).toBeTruthy();
+  });
+
+  it('keeps the phone row to seven buttons that share the width (no swiping)', () => {
+    render(<MarkTools {...props(true)} />);
+    const row = screen.getByRole('button', { name: 'Text' }).parentElement!;
+    expect(row.querySelectorAll('button')).toHaveLength(7);
+    expect(row.className).not.toMatch(/overflow-x-auto/);
+    expect(screen.getByRole('button', { name: 'Text' }).className).toMatch(/flex-1/);
   });
 });

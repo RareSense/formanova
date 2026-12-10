@@ -15,6 +15,10 @@ export interface FixChange {
   source: 'view' | 'photo' | 'words';
   /** Set when the change is an edit of one request line (request-edit.ts); removing it puts the line back. */
   field?: 'pieceType' | 'metal' | 'dimensions' | 'weightAsked' | 'words';
+  /** When it was added (ms), to show a marked picture in the chat where it happened. */
+  at?: number;
+  /** Their comment on a marked picture, typed under it in the chat. */
+  note?: string;
 }
 
 export interface AddedPicture {
@@ -29,6 +33,11 @@ export interface FixDraft {
   pictures: AddedPicture[];
   /** Only the request fields the user edited; the originals stay untouched. */
   edits: Partial<RequestFacts>;
+  /**
+   * Their original photos (0-based) they marked as removed: nothing is deleted,
+   * it only tells whoever improves the CAD not to use them.
+   */
+  removedPhotos?: number[];
   /** Count and time of the last edit, to tell which of two copies is newer. */
   rev?: number;
   updatedAt?: number;
@@ -48,6 +57,18 @@ export async function loadDraft(userId: string, assetId: string): Promise<FixDra
     // Unreadable or blocked storage: start empty.
   }
   return EMPTY_DRAFT;
+}
+
+/** True when this device keeps an unsent draft for this version (changes, pictures, edits or photos marked removed). */
+export function hasLocalDraft(userId: string | null | undefined, assetId: string | null | undefined): boolean {
+  if (!userId || !assetId) return false;
+  try {
+    const d = JSON.parse(localStorage.getItem(key(userId, assetId)) ?? 'null');
+    if (d?.v !== 1) return false;
+    return Boolean(d.changes?.length || d.pictures?.length || Object.keys(d.edits ?? {}).length || d.removedPhotos?.length);
+  } catch {
+    return false;
+  }
 }
 
 /** False when the device would not keep it (storage full or blocked). */

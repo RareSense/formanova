@@ -72,6 +72,23 @@ describe('the unsent fix in the account', () => {
     expect(read).toMatchObject({ rev: 4, updatedAt: 2000, changes: [{ id: 'c1', picture: expect.stringMatching(/^data:image\/jpeg;base64,/) }] });
   });
 
+  // Owner 2026-12-10: a comment on a marked picture and a photo marked removed travel with the draft.
+  it('keeps comments, times and photos marked removed through a save and a read', async () => {
+    upload.mockResolvedValue({ asset_id: 'img-a', sas_url: `https://x/artifacts/${sha('a')}` });
+    fetchMock.mockResolvedValue(json({}));
+    const withNotes: FixDraft = {
+      ...draft, pictures: [], removedPhotos: [1],
+      changes: [{ ...draft.changes[0], at: 5, note: 'the left side only' }],
+    };
+    await accountDraft.save('ver-1', withNotes);
+    const saved = sentDraft();
+    expect(saved).toMatchObject({ removed_photos: [1], changes: [{ at: 5, note: 'the left side only' }] });
+    fetchMock.mockImplementation(async (url) => (String(url).includes('/artifacts/')
+      ? { ok: true, status: 200, blob: async () => new Blob(['hi'], { type: 'image/jpeg' }) } as Response
+      : json({ metadata: { fix_draft: JSON.stringify({ ...saved, removed_photos: [1, -1, 'x'] }) } })));
+    expect(await accountDraft.load('ver-1')).toMatchObject({ removedPhotos: [1], changes: [{ note: 'the left side only', at: 5 }] });
+  });
+
   it('knows "no draft" from "could not read"', async () => {
     fetchMock.mockResolvedValue(json({ metadata: null }));
     await expect(accountDraft.load('ver-1')).resolves.toBeNull();

@@ -1,12 +1,37 @@
 /**
  * The parts of Ruby's call card that the sales call and Improve My CAD share
  * (owner 2026-12-10: Improve opens "that same panel"): the card frame, the
- * live caption and the mute / captions / end buttons.
+ * live caption, the language picker and the mute / captions / end buttons.
  */
 import { Captions, Mic, MicOff, PhoneOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { currentCaption } from '@/lib/ruby-call/call-view';
+import type { CallLanguage } from '@/lib/ruby-call/sales-call-api';
 import type { CallTurn } from '@/lib/ruby-call/webrtc-call';
+
+/** The sales call's language picker. */
+export function RubyLanguageSelect({ languages, value, onChange, className = 'h-11' }: {
+  languages: CallLanguage[];
+  value: string;
+  onChange: (code: string) => void;
+  className?: string;
+}) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger id="ruby-language" aria-label="Language" className={className}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="z-[200]">
+        {languages.map((l) => (
+          <SelectItem key={l.code} value={l.code}>
+            {l.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 const FADE = 'linear-gradient(to bottom, transparent, #000 45%)';
 

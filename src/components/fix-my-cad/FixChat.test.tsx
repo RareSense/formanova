@@ -55,13 +55,16 @@ describe('the chat with Ruby', () => {
   // Owner 2026-12-10: while only Ruby's card shows, her words appear as the sales live caption; then in the thread.
   it('shows the sales live caption during the opening, with the Captions button, and the thread after', () => {
     const call = { status: 'live' as const, muted: false, toggleMute: vi.fn(), end: vi.fn(), start: vi.fn() };
-    const view = render(<FixChat {...base({ call, intro: true })} />);
+    let on = true;
+    const captions = { on, toggle: () => { on = !on; } };
+    const view = render(<FixChat {...base({ call, intro: true, captions })} />);
     const caption = screen.getByLabelText('Live captions');
     expect(caption.textContent).toBe('the band is thin');
     expect(screen.queryByText('On this call we will look at your ring together.')).toBeNull();
     const toggle = screen.getByRole('button', { name: 'Captions' });
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(toggle);
+    view.rerender(<FixChat {...base({ call, intro: true, captions: { on, toggle: captions.toggle } })} />);
     expect(screen.queryByLabelText('Live captions')).toBeNull();
     view.rerender(<FixChat {...base({ call, intro: false })} />);
     expect(screen.queryByLabelText('Live captions')).toBeNull();
@@ -72,5 +75,57 @@ describe('the chat with Ruby', () => {
     const call = { status: 'live' as const, muted: false, toggleMute: vi.fn(), end: vi.fn(), start: vi.fn() };
     render(<FixChat {...base({ call, intro: true, messages: [{ id: '1', from: 'ruby', text: "Hi, I'm Ruby. What would you like to change?", at: 1 }] })} />);
     expect(screen.getByLabelText('Live captions').textContent).toBe("Hi, I'm Ruby. What would you like to change?");
+  });
+
+  // Owner 2026-12-10: the card alone is the sales card: language picker, caption, call buttons, a Chat button. No explainer text.
+  it('shows the language picker and a Chat button that opens the thread and the type box', () => {
+    const call = { status: 'live' as const, muted: false, toggleMute: vi.fn(), end: vi.fn(), start: vi.fn() };
+    const onChange = vi.fn();
+    render(<FixChat {...base({ call, intro: true, language: { languages: [{ code: 'en', name: 'English' }, { code: 'fr', name: 'French' }], value: 'en', onChange } })} />);
+    expect(screen.getByRole('combobox', { name: 'Language' }).textContent).toContain('English');
+    expect(screen.queryByLabelText('Type to the guide')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+    expect(screen.getByLabelText('Type to the guide')).toBeTruthy();
+    expect(screen.getByText('On this call we will look at your ring together.')).toBeTruthy();
+  });
+
+  it('uses the given End handler and shows a Yes button to open the 3D view only when offered', () => {
+    const call = { status: 'live' as const, muted: false, toggleMute: vi.fn(), end: vi.fn(), start: vi.fn() };
+    const onEnd = vi.fn();
+    const view = render(<FixChat {...base({ call, intro: true, onEnd })} />);
+    expect(screen.queryByRole('button', { name: 'Yes, open 3D' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'End call' }));
+    expect(onEnd).toHaveBeenCalled();
+    expect(call.end).not.toHaveBeenCalled();
+    const onOpenView = vi.fn();
+    view.rerender(<FixChat {...base({ call, intro: true, onEnd, onOpenView })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, open 3D' }));
+    expect(onOpenView).toHaveBeenCalled();
+  });
+
+  // Owner 2026-12-10: each marked picture is their own bubble in the chat, with a comment box, Delete (+Undo) and tap to enlarge.
+  it('shows a marked picture as their bubble with a comment box, delete with Undo, and a big view', () => {
+    const onComment = vi.fn();
+    const onDelete = vi.fn();
+    const onBig = vi.fn();
+    const onUndoDelete = vi.fn();
+    const annotations = [{ id: 'c1', n: 1, picture: 'data:image/jpeg;base64,m', text: 'thinner band', note: '', at: 1.5 }];
+    const view = render(<FixChat {...base({ annotations, onComment, onDelete, onBig })} />);
+    const bubble = screen.getByTestId('annotation');
+    const ruby = screen.getByText('On this call we will look at your ring together.');
+    expect(ruby.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bubble.compareDocumentPosition(screen.getByText('the band is thin')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Comment on marked picture 1'), { target: { value: 'left side only' } });
+    expect(onComment).toHaveBeenCalledWith('c1', 'left side only');
+    fireEvent.click(screen.getByRole('button', { name: 'See marked picture 1 big' }));
+    expect(onBig).toHaveBeenCalledWith('c1');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete marked picture 1' }));
+    expect(onDelete).toHaveBeenCalledWith('c1');
+    view.rerender(<FixChat {...base({ annotations, onBig, big: 'c1', deleted: { n: 2 }, onUndoDelete })} />);
+    expect(screen.getByRole('dialog', { name: 'Marked picture 1' })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onBig).toHaveBeenLastCalledWith(null);
+    fireEvent.click(screen.getByRole('button', { name: 'Undo delete' }));
+    expect(onUndoDelete).toHaveBeenCalled();
   });
 });

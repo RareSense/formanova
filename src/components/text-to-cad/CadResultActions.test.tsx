@@ -211,6 +211,14 @@ describe('CadResultActions with Improve My CAD', () => {
     expect(onImprove).not.toHaveBeenCalled();
   });
 
+  // Owner 2026-12-10: unsent changes wait as a draft; the button says so.
+  it('marks Improve My CAD with Draft when unsent changes wait, and not otherwise', () => {
+    const view = render(<CadResultActions {...base} layout="row" onFixMyCad={vi.fn()} fixMyCadDraft />);
+    expect(screen.getByRole('button', { name: /Improve My CAD/ }).textContent).toContain('Draft');
+    view.rerender(<CadResultActions {...base} layout="row" onFixMyCad={vi.fn()} />);
+    expect(screen.getByRole('button', { name: /Improve My CAD/ }).textContent).not.toContain('Draft');
+  });
+
   it.each(['overlay', 'row'] as const)('shows Improve My CAD with the call icon and no caption in the %s bar', (layout) => {
     const { container } = render(<CadResultActions {...base} layout={layout} onFixMyCad={vi.fn()} />);
     const button = screen.getByRole('button', { name: 'Improve My CAD' });

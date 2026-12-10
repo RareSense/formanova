@@ -1,6 +1,8 @@
 /**
- * /image-to-cad/fix/:assetId: Improve My CAD for one saved CAD version. Loads the
- * version and what it was made from; the screen itself is FixScreen.
+ * /image-to-cad/fix/:assetId: Improve My CAD for one saved CAD version. The call
+ * card shows at once (owner 2026-12-10: no "opening" or "checking" screen first);
+ * the version, its price and what it was made from load behind it. The screen
+ * itself is FixScreen. Closing goes back to the CAD page address it came from.
  */
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -17,10 +19,13 @@ import {
 } from '@/lib/cad-versions-api';
 import { isFixMyCadEnabled, isFixMyCadSendEnabled } from '@/lib/feature-flags';
 import { buildRequestFacts } from '@/lib/fix-my-cad/facts';
-import { callLanguage } from '@/lib/fix-my-cad/call-language';
-import { listMyWorkflows } from '@/lib/generation-history-api';
+import type { RequestFacts } from '@/lib/fix-my-cad/facts';
+import { findRunInputs, type RunInputs } from '@/lib/fix-my-cad/run-inputs';
+import { returnAddress } from '@/lib/fix-my-cad/return-address';
 
 const PAGES_SEARCHED = 4;
+const EMPTY_FACTS: RequestFacts = { words: '', pieceType: '', dimensions: '', metal: '', weightAsked: '', weightMade: '' };
+
 
 async function findRing(assetId: string): Promise<CadRing | null> {
   for (let page = 0; page < PAGES_SEARCHED; page += 1) {
@@ -43,7 +48,9 @@ function FixMyCADVersion({ assetId, userId }: { assetId: string; userId: string 
   const navigate = useNavigate();
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/image-to-cad';
   const [ring, setRing] = useState<CadRing | null | undefined>(undefined);
-  const [inputs, setInputs] = useState<FixInputs & { prompt: string | null }>({ status: 'loading', photos: [], prompt: null });
+  const [inputs, setInputs] = useState<FixInputs & { prompt: string | null; run: RunInputs | null }>(
+    { status: 'loading', photos: [], prompt: null, run: null },
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -58,14 +65,15 @@ function FixMyCADVersion({ assetId, userId }: { assetId: string; userId: string 
   useEffect(() => {
     if (!ring) return;
     let cancelled = false;
-    const failed = () => { if (!cancelled) setInputs({ status: 'failed', photos: [], prompt: null }); };
-    listMyWorkflows(100, 0)
-      .then((rows) => {
-        const row = rows.find((r) => r.workflow_id === rootRun);
-        if (!row) return failed();
-        if (!cancelled) setInputs({ status: 'ready', photos: row.reference_image_urls ?? [], prompt: row.prompt ?? null });
+    // Walks the history pages until the run is found (it can be older than the newest 100 runs).
+    findRunInputs(rootRun)
+      .then((run) => {
+        if (cancelled) return;
+        setInputs(run
+          ? { status: 'ready', photos: run.photos, prompt: run.prompt, run }
+          : { status: 'failed', photos: [], prompt: null, run: null });
       })
-      .catch(failed);
+      .catch(() => { if (!cancelled) setInputs({ status: 'failed', photos: [], prompt: null, run: null }); });
     return () => { cancelled = true; };
   }, [ring, rootRun]);
 
@@ -75,14 +83,9 @@ function FixMyCADVersion({ assetId, userId }: { assetId: string; userId: string 
   const { available, refreshCredits } = useCredits();
   const { trackCadGeneration } = useGenerations();
   const sendOn = isFixMyCadSendEnabled();
-  const close = () => navigate(version?.source_workflow_id
-    ? `${from}?workflow_id=${encodeURIComponent(version.source_workflow_id)}`
-    : from);
+  const close = () => navigate(returnAddress(from, version?.source_workflow_id));
 
-  if (ring === undefined) {
-    return <p role="status" className="flex min-h-[60vh] items-center justify-center px-4 text-center text-muted-foreground">Opening your design...</p>;
-  }
-  if (!ring || !version?.glb_url) {
+  if (ring === null || (ring && !version?.glb_url)) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
         <p>Could not open this design. It may have been removed, or the connection failed.</p>
@@ -91,7 +94,7 @@ function FixMyCADVersion({ assetId, userId }: { assetId: string; userId: string 
     );
   }
 
-  const specSheet = version.downloads?.some((d) => d.kind === 'spec_sheet')
+  const specSheet = version?.downloads?.some((d) => d.kind === 'spec_sheet')
     ? async () => {
       try {
         const link = await fetchVersionDownloadLink(assetId, 'spec_sheet');
@@ -109,21 +112,23 @@ function FixMyCADVersion({ assetId, userId }: { assetId: string; userId: string 
     <FixScreen
       userId={userId}
       assetId={assetId}
-      glbUrl={version.glb_url}
-      versionName={versionLabel(version)}
-      jewelryType={ring.jewelry_type}
-      facts={buildRequestFacts({ jewelryType: ring.jewelry_type, prompt: inputs.prompt, version })}
+      glbUrl={version?.glb_url ?? null}
+      versionName={version ? versionLabel(version) : ''}
+      jewelryType={ring?.jewelry_type}
+      facts={version
+        ? buildRequestFacts({ jewelryType: ring.jewelry_type, prompt: inputs.prompt, version, run: inputs.run })
+        : EMPTY_FACTS}
       inputs={{ status: inputs.status, photos: inputs.photos }}
       onSpecSheet={specSheet}
       onClose={close}
       voice={{
-        ready: !price.loading,
-        language: callLanguage(navigator.language),
-        version,
+        // The call waits behind the card until the version and its price are in.
+        ready: Boolean(version) && !price.loading,
+        version: version ?? {},
         priceCredits: price.cost,
         creditsAvailable: available,
       }}
-      send={sendOn ? {
+      send={sendOn && ring && version ? {
         workflow: improveWorkflowFor(ring),
         priceCredits: price.loading ? null : price.cost,
         creditsAvailable: available,

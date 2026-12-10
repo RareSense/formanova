@@ -11,7 +11,7 @@ import {
   buildFixCallRecord, retryFixCalls, saveFixCall, saveFixCallOnPageHide, type FixSession,
 } from '@/lib/fix-my-cad/call-record';
 import type { RequestFacts } from '@/lib/fix-my-cad/facts';
-import { EXTRA_TOOLS, type FixScreenControls, type FixView } from '@/lib/fix-my-cad/fix-tools';
+import { EXTRA_TOOLS, type ActionResult, type FixScreenControls, type FixView, type ScreenAction } from '@/lib/fix-my-cad/fix-tools';
 import type { GuideChoiceId, GuideLine } from '@/lib/fix-my-cad/guide';
 import { mergeThreads } from '@/lib/fix-my-cad/chat';
 import { editLine, metalShown, readEdit, type EditField } from '@/lib/fix-my-cad/request-edit';
@@ -24,7 +24,6 @@ import type { SurfaceTool } from './MarkSurface';
 export interface FixVoice {
   /** False while the price is still loading: the call waits for its facts. */
   ready: boolean;
-  language: string;
   version: Partial<CadRingVersion>;
   priceCredits: number | null;
   creditsAvailable: number | null;
@@ -48,6 +47,7 @@ export interface VoiceScreen {
   draft: FixDraft;
   marking: boolean;
   markCount: number;
+  /** Pen, Eraser, Thick and the colours are shown (under More). */
   more: boolean;
   sheet: 'request' | 'changes' | 'send' | null;
   /** This screen can really send (build flag on and the version can be improved). */
@@ -58,6 +58,18 @@ export interface VoiceScreen {
   setMore: (more: boolean) => void;
   setTool: (tool: SurfaceTool) => void;
   setThick: (thick: boolean) => void;
+  /** The call's language, as picked (sales picker). */
+  language: string;
+  /** The 3D view is open; openView opens it (only after they said yes). */
+  viewOpen: boolean;
+  openView: () => void;
+  captionsOn: boolean;
+  setCaptions: (on: boolean) => void;
+  /** Their changes are saved as a draft. */
+  draftSaved: boolean;
+  /** A simple action they asked Ruby for (close, pick a tool, undo, enlarge or delete a mark...). */
+  screenAction: (action: ScreenAction, number: number | null) => ActionResult;
+  setLanguage: (code: string) => ActionResult;
   /** The piece is loaded. */
   pieceReady: boolean;
   /** The piece has stopped turning and the screen holds the view: the tools are usable. */
@@ -79,7 +91,9 @@ interface Proposal {
 }
 
 const RENDER_WAIT_MS = 60;
-const BASIC_TOOLS = ['circle', 'arrow', 'point', 'undo'];
+/** On the main row (owner 2026-12-10: Text moved out of More); the rest open under More. */
+const BASIC_TOOLS = ['circle', 'arrow', 'point', 'text', 'undo'];
+const MORE_TOOLS = EXTRA_TOOLS.filter((t) => t !== 'text');
 
 const NO_CALL: Record<string, string> = {
   mic_denied: 'Microphone not allowed. Type to Ruby.',
@@ -111,8 +125,11 @@ export function useFixVoice(screen: VoiceScreen) {
     read: () => {
       const s = now.current;
       return {
+        view_open: s.viewOpen,
+        captions_on: s.captionsOn,
+        draft_saved: s.draftSaved,
         // Always on screen; greyed while the piece turns.
-        tools_visible: [...BASIC_TOOLS, ...(s.more ? EXTRA_TOOLS : [])],
+        tools_visible: [...BASIC_TOOLS, ...(s.more ? MORE_TOOLS : [])],
         tools_enabled: s.marking || s.still,
         view_held: s.marking,
         changes_count: s.draft.changes.length,
@@ -121,6 +138,11 @@ export function useFixVoice(screen: VoiceScreen) {
         sent: s.sent,
       };
     },
+    openView: () => now.current.openView(),
+    setCaptions: (on) => now.current.setCaptions(on),
+    endCall: () => hangUp.current(),
+    screenAction: (action, number) => now.current.screenAction(action, number),
+    setLanguage: (code) => now.current.setLanguage(code),
     showView: (view) => {
       if (!free()) return false;
       now.current.setSheet(null);
@@ -140,7 +162,7 @@ export function useFixVoice(screen: VoiceScreen) {
     },
     showExtraTool: (tool) => {
       if (!controls.showDrawingTools()) return false;
-      now.current.setMore(true);
+      if (tool !== 'text') now.current.setMore(true);
       if (tool === 'thick') now.current.setThick(true);
       else if (tool !== 'colour') now.current.setTool(tool);
       return true;
@@ -196,7 +218,7 @@ export function useFixVoice(screen: VoiceScreen) {
   const changeIds = () => now.current.draft.changes.map((c) => c.id);
 
   const call = useFixCall({
-    language: screen.voice?.language ?? 'en',
+    language: screen.language,
     controls,
     getContext: context,
     changeIds,
@@ -205,7 +227,7 @@ export function useFixVoice(screen: VoiceScreen) {
     createSession: screen.voice?.createSession,
   });
   const text = useFixText({
-    language: screen.voice?.language ?? 'en',
+    language: screen.language,
     controls,
     getContext: context,
     changeIds,
@@ -215,6 +237,9 @@ export function useFixVoice(screen: VoiceScreen) {
   });
 
   const live = call.status === 'live';
+  /** Ruby's end_call: only a live call can be hung up (the typed chat has nothing to end). */
+  const hangUp = useRef<() => boolean>(() => false);
+  hangUp.current = () => (call.status === 'live' ? call.endAfterGoodbye() : false);
   const noCall = Boolean(screen.voice) && (call.status === 'failed' || call.status === 'ended');
   const typing = noCall && text.status !== 'failed';
   /** Ruby is answering, on the call or typed; otherwise it is the scripted guide. */
@@ -302,7 +327,7 @@ export function useFixVoice(screen: VoiceScreen) {
   // The one thing Ruby may say about the queue is told to her only after a real send.
   const wasSent = useRef(screen.sent);
   useEffect(() => {
-    if (screen.sent && !wasSent.current && active) note('The changes were sent to the team and the price was charged. The user tapped Send.');
+    if (screen.sent && !wasSent.current && active) note('The changes were submitted to improve their CAD and the price was charged. The user tapped Yes, submit.');
     wasSent.current = screen.sent;
   }, [screen.sent, active, note]);
 
@@ -366,8 +391,11 @@ export function useFixVoice(screen: VoiceScreen) {
   /** A request line the user changed (their Save or their Yes), told to Ruby as it now stands. */
   const noteEdit = (text: string) => { if (active) note(`The user changed their request. ${text}. Nothing was sent.`); };
 
+  /** Something the user did on screen, told to Ruby as it happened ("[Screen] ..."). */
+  const tell = (text: string) => { if (active) note(text); };
+
   return {
-    active, line, messages, tail, choose, closeTools, say, subtitle, sessionId, noteEdit,
+    active, line, messages, tail, choose, closeTools, say, subtitle, sessionId, noteEdit, tell,
     /** The request edit on Ruby's card, waiting for a tap (the piece previews a metal one). */
     proposedEdit: proposal?.edit ?? null,
     /** A tap, a key or a stroke on the screen: Ruby's quiet count starts over. */

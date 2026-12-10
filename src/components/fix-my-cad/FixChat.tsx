@@ -1,17 +1,19 @@
 /**
- * Ruby's side of Improve My CAD: the sales call card (same frame, orb and call
- * buttons, reused from the sales panel) with the conversation as a chat, like
- * WhatsApp: her words on the left, the user's on the right, a type box at the
- * bottom while the voice goes on. At the start it is the sales call card alone,
- * the orb big in the middle; once the piece shows it moves to the side (desktop)
- * or under the piece (phone) and the orb gets small. While the card is alone her
- * words show as the sales live caption (with its Captions button); once the
- * piece shows they continue in the thread (owner 2026-12-10).
+ * Ruby's side of Improve My CAD: the sales call card (same frame, orb, call
+ * buttons, live caption and language picker, shared with the sales panel). At
+ * the start it is the card alone, orb in the middle, her words as the live
+ * caption (Captions button turns them off; Chat opens the thread and the type
+ * box). Once the 3D view is open it moves to the side (desktop) or under the
+ * piece (phone): the thread like a messenger, her words on the left, theirs and
+ * their marked pictures (with a comment box) on the right. No explainer text:
+ * Ruby says what the call is for herself (owner 2026-12-10).
  */
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUp, Phone } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Box, MessageSquare, Phone, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { RUBY_DESK_FRAME, RUBY_FRAME, RubyCallButtons, RubyLiveCaption } from '@/components/sales/RubyCallParts';
+import { RUBY_DESK_FRAME, RUBY_FRAME, RubyCallButtons, RubyLanguageSelect, RubyLiveCaption } from '@/components/sales/RubyCallParts';
+import type { CallLanguage } from '@/lib/ruby-call/sales-call-api';
+import { AnnotationBubble, EnlargedPicture, type Annotation } from './AnnotationBubble';
 import { RubyOrb } from '@/components/sales/RubyOrb';
 import type { ChatMessage } from '@/lib/fix-my-cad/chat';
 import type { GuideChoiceId, GuideLine } from '@/lib/fix-my-cad/guide';
@@ -43,30 +45,53 @@ export interface FixChatProps {
   onChoose: (id: GuideChoiceId) => void;
   onType: (text: string) => void;
   onBack: () => void;
+  /** Her words as the live caption on the card alone; on by default. */
+  captions?: { on: boolean; toggle: () => void };
+  /** The sales language picker. */
+  language?: { languages: CallLanguage[]; value: string; onChange: (code: string) => void };
+  /** Shown when Ruby asked to open the 3D view (or there is no call): the user's Yes. */
+  onOpenView?: () => void;
+  /** The End button; defaults to the call's own end. */
+  onEnd?: () => void;
+  /** Their marked pictures, in the thread where they were added. */
+  annotations?: Annotation[];
+  onComment?: (id: string, text: string) => void;
+  onCommentDone?: (id: string) => void;
+  onDelete?: (id: string) => void;
+  /** The last deleted marked picture, until Undo or the next delete. */
+  deleted?: { n: number } | null;
+  onUndoDelete?: () => void;
+  /** A marked picture shown big (Ruby or the user opened it). */
+  big?: string | null;
+  onBig?: (id: string | null) => void;
 }
 
 const BUBBLE = 'max-w-[85%] whitespace-pre-wrap break-words px-3 py-2 text-base leading-snug';
 
-export function FixChat({ intro, label, messages, tail, notice, call, onChoose, onType, onBack }: FixChatProps) {
+export function FixChat(props: FixChatProps) {
+  const { intro, label, messages, tail, notice, call, onChoose, onType, onBack, captions, language } = props;
   const [text, setText] = useState('');
-  const [captionsOn, setCaptionsOn] = useState(true);
+  const [chatOpen, setChatOpen] = useState(false);
   const live = call?.status === 'live';
-  // The opening on a call: the caption instead of the thread (a Yes / No card still shows).
-  const captioned = intro && Boolean(call);
+  // The card alone on a call: the caption instead of the thread, unless they open the chat (a Yes / No card still shows).
+  const typedOnly = call?.status === 'failed' || call?.status === 'ended';
+  const captioned = intro && Boolean(call) && !chatOpen && !typedOnly;
+  const annotations = props.annotations ?? [];
+  const big = annotations.find((a) => a.id === props.big);
   const turns = messages.map((m) => ({ role: m.from === 'user' ? ('client' as const) : ('ruby' as const), text: m.text }));
   const seconds = useClock(live);
   const thread = useRef<HTMLDivElement>(null);
 
   const status = live
     ? `${label} · ${formatClock(seconds)}${call.muted ? ' · Muted' : ''}`
-    : call?.status === 'connecting' ? 'Connecting…' : label;
+    : call?.status === 'connecting' || call?.status === 'idle' ? 'Connecting…' : label;
 
   // The newest words are always in sight, like a messenger.
   const last = messages[messages.length - 1];
   useEffect(() => {
     const box = thread.current;
     if (box) box.scrollTop = box.scrollHeight;
-  }, [messages.length, last?.text, tail?.say, tail?.choices.length]);
+  }, [messages.length, last?.text, tail?.say, tail?.choices.length, annotations.length, chatOpen]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,7 +105,7 @@ export function FixChat({ intro, label, messages, tail, notice, call, onChoose, 
       level={live ? 0.3 : call.status === 'connecting' ? 0.15 : 0}
       calm={!live || call.muted}
       voice={call.voiceLevel}
-      className={intro ? 'w-40 sm:w-48' : 'w-10 shrink-0'}
+      className={intro ? (chatOpen ? 'w-20' : 'w-40 sm:w-48') : 'w-10 shrink-0'}
     />
   );
   const buttons = call && (live ? (
@@ -89,8 +114,8 @@ export function FixChat({ intro, label, messages, tail, notice, call, onChoose, 
       live
       muted={call.muted}
       onMute={call.toggleMute}
-      onEnd={call.end}
-      captions={intro ? { on: captionsOn, toggle: () => setCaptionsOn((on) => !on) } : undefined}
+      onEnd={props.onEnd ?? call.end}
+      captions={intro ? captions : undefined}
     />
   ) : call.status === 'failed' || call.status === 'ended' ? (
     <Button type="button" aria-label="Call Ruby" title="Call Ruby" className={intro ? 'h-[60px] w-[60px] rounded-none p-0' : 'h-11 w-11 shrink-0 rounded-none p-0'} onClick={() => void call.start()}>
@@ -110,7 +135,7 @@ export function FixChat({ intro, label, messages, tail, notice, call, onChoose, 
       )}
     >
       {intro ? (
-        <div className="flex shrink-0 flex-col items-center gap-4 px-6 pb-2 pt-14">
+        <div className={cn('flex flex-col items-center gap-4 px-6 pb-6 pt-14', captioned ? 'min-h-0 flex-1 justify-center' : 'shrink-0')}>
           <Button
             type="button"
             variant="ghost"
@@ -123,8 +148,30 @@ export function FixChat({ intro, label, messages, tail, notice, call, onChoose, 
           </Button>
           {orb}
           <p role="status" className="font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">{status}</p>
-          {captioned && captionsOn && <RubyLiveCaption turns={turns} className="flex w-full text-center" />}
-          {buttons}
+          {language && (
+            <RubyLanguageSelect languages={language.languages} value={language.value} onChange={language.onChange} className="h-11 w-48" />
+          )}
+          {captioned && (captions?.on ?? true) && <RubyLiveCaption turns={turns} className="flex w-full text-center" />}
+          <div className="flex items-center justify-center gap-5">
+            {buttons}
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="Chat"
+              title="Chat"
+              aria-pressed={chatOpen}
+              onClick={() => setChatOpen((on) => !on)}
+              className="h-[60px] w-[60px] shrink-0 rounded-none p-0"
+            >
+              <MessageSquare className="h-6 w-6" />
+            </Button>
+          </div>
+          {props.onOpenView && (
+            <Button type="button" className="h-11 rounded-none px-6" onClick={props.onOpenView}>
+              <Box className="mr-2 h-5 w-5" aria-hidden="true" />
+              Yes, open 3D
+            </Button>
+          )}
         </div>
       ) : (
         <div className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-2">
@@ -144,17 +191,35 @@ export function FixChat({ intro, label, messages, tail, notice, call, onChoose, 
         </div>
       )}
 
-      <div ref={thread} aria-live="polite" className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3 py-3">
-        {!captioned && messages.map((m) => (
+      <div ref={thread} aria-live="polite" className={cn('flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-3', captioned ? 'shrink-0 py-0' : 'flex-1 py-3')}>
+        {!captioned && inOrder(messages, annotations).map((item) => ('picture' in item ? (
+          <AnnotationBubble
+            key={item.id}
+            item={item}
+            onComment={(value) => props.onComment?.(item.id, value)}
+            onCommentDone={() => props.onCommentDone?.(item.id)}
+            onDelete={() => props.onDelete?.(item.id)}
+            onEnlarge={() => props.onBig?.(item.id)}
+          />
+        ) : (
           <p
-            key={m.id}
-            className={cn(BUBBLE, m.from === 'ruby'
+            key={item.id}
+            className={cn(BUBBLE, item.from === 'ruby'
               ? 'self-start border border-border bg-muted text-foreground'
               : 'self-end bg-foreground text-background')}
           >
-            {m.text}
+            {item.text}
           </p>
-        ))}
+        )))}
+        {!captioned && props.deleted && (
+          <p role="status" className="flex items-center gap-2 self-end text-sm text-muted-foreground">
+            Marked picture {props.deleted.n} deleted.
+            <Button type="button" variant="outline" aria-label="Undo delete" className="h-9 rounded-none px-4" onClick={props.onUndoDelete}>
+              <Undo2 className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Undo
+            </Button>
+          </p>
+        )}
         {tail && (!captioned || tail.choices.length > 0) && (
           <div className="flex max-w-[85%] flex-col gap-2 self-start">
             <p className={cn(BUBBLE, 'max-w-full border border-border bg-muted text-foreground')}>{tail.say}</p>
@@ -181,7 +246,7 @@ export function FixChat({ intro, label, messages, tail, notice, call, onChoose, 
       </div>
 
       {notice && <p role="status" className="shrink-0 px-3 pb-1 text-sm text-primary">{notice}</p>}
-      <form onSubmit={submit} className="flex shrink-0 gap-2 border-t border-border p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
+      {!captioned && <form onSubmit={submit} className="flex shrink-0 gap-2 border-t border-border p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))]">
         <input
           aria-label="Type to the guide"
           placeholder="Type a message"
@@ -193,9 +258,18 @@ export function FixChat({ intro, label, messages, tail, notice, call, onChoose, 
         <Button type="submit" aria-label="Say it" title="Say it" className="h-11 w-11 shrink-0 rounded-none p-0">
           <ArrowUp className="h-5 w-5" />
         </Button>
-      </form>
+      </form>}
+      {big && <EnlargedPicture src={big.picture} label={`Marked picture ${big.n}`} onClose={() => props.onBig?.(null)} />}
     </section>
   );
+}
+
+/** Her and their words with their marked pictures, oldest first. */
+function inOrder(messages: ChatMessage[], annotations: Annotation[]): (ChatMessage | Annotation)[] {
+  return [...messages, ...annotations]
+    .map((item, i) => ({ item, i }))
+    .sort((a, b) => a.item.at - b.item.at || a.i - b.i)
+    .map(({ item }) => item);
 }
 
 /** Seconds since the call went live, like the sales call clock. */

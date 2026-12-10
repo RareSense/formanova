@@ -54,6 +54,8 @@ export interface WorkflowSummary {
   reference_image_keys?: string[];
   /** The CAD flow that started the run (stored in the payload as client_flow). */
   client_flow?: "image" | "idea" | "inspiration" | null;
+  /** The run's request as the backend returned it (denormalised payload), for readers that need more than the fields above. */
+  input?: Record<string, unknown> | null;
 }
 
 export interface WorkflowStep {
@@ -212,6 +214,7 @@ export async function listMyWorkflows(
       reference_image_urls: referenceImageUrls,
       reference_image_keys: referenceImageKeys,
       client_flow: ["image", "idea", "inspiration"].includes(w.input?.client_flow) ? w.input.client_flow : null,
+      input: w.input && typeof w.input === 'object' && !Array.isArray(w.input) ? w.input : null,
     };
   });
   if (__DEV__) {

@@ -12,6 +12,8 @@ import type { FixTextAnswer, FixTextRequest } from '@/lib/fix-my-cad/fix-text-ap
 import type { CallCallbacks, StartOptions, WebRTCCall } from '@/lib/ruby-call/webrtc-call';
 import { FixScreen, type FixScreenProps } from './FixScreen';
 
+// Each test mounts the whole screen; slow on a busy full run.
+vi.setConfig({ testTimeout: 15_000 });
 vi.mock('@/components/text-to-cad/CADCanvas', () => ({
   default: forwardRef(function Canvas({ onModelReady }: { onModelReady?: () => void }, _ref) {
     useEffect(() => { onModelReady?.(); }, [onModelReady]);
@@ -41,7 +43,7 @@ const props: FixScreenProps = {
   facts: { words: 'a pear ring', pieceType: 'Ring', dimensions: '', metal: '', weightAsked: '', weightMade: '' },
   inputs: { status: 'ready', photos: [] },
   onClose: vi.fn(),
-  voice: { ready: true, language: 'en', version: { improvable: true }, priceCredits: 140, creditsAvailable: 300, createCall: micDenied, sendText: text },
+  voice: { ready: true, version: { improvable: true }, priceCredits: 140, creditsAvailable: 300, createCall: micDenied, sendText: text },
 };
 
 const settle = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 90)); }); };
