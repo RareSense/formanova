@@ -31,6 +31,13 @@ import {
   trackFixCadOpened,
   trackFixCadTextStarted, trackFixCadTextFailed, trackFixCadTextEnded, trackFixCadCallStarted,
   trackFixCadCallConnected,
+  trackSurveyCallStarted,
+  trackSurveyCallConnected,
+  trackSurveyCallFailed,
+  trackSurveyCallEnded,
+  trackSurveyLinkOpened,
+  trackSurveyCampaignSaved,
+  trackSurveyLinkCopied,
   trackFixCadCallFailed,
   trackFixCadCallEnded,
   trackFixCadClaimFlagged,
@@ -1121,6 +1128,29 @@ describe('Improve My CAD typed chat events', () => {
       ['fix_cad_text_started', undefined],
       ['fix_cad_text_failed', undefined],
       ['fix_cad_text_ended', { messages: 3, tool_calls: 1, claim_flags: 0 }],
+    ])
+  })
+})
+
+describe('survey call events', () => {
+  beforeEach(() => vi.mocked(posthog.capture).mockClear())
+
+  it('sends counts only: never the token, the words or a name', () => {
+    trackSurveyLinkOpened({ found: true })
+    trackSurveyCallStarted({ language: 'en' })
+    trackSurveyCallConnected({ connect_ms: 900 })
+    trackSurveyCallFailed({ code: 'mic_denied' })
+    trackSurveyCallEnded({ seconds: 300, tool_calls: 2, typed: 1 })
+    trackSurveyCampaignSaved({ questions: 5, invites: 2, is_new: true })
+    trackSurveyLinkCopied({ personal: true })
+    expect(vi.mocked(posthog.capture).mock.calls).toEqual([
+      ['survey_link_opened', { found: true }],
+      ['survey_call_started', { language: 'en' }],
+      ['survey_call_connected', { connect_ms: 900 }],
+      ['survey_call_failed', { code: 'mic_denied' }],
+      ['survey_call_ended', { seconds: 300, tool_calls: 2, typed: 1 }],
+      ['survey_campaign_saved', { questions: 5, invites: 2, is_new: true }],
+      ['survey_link_copied', { personal: true }],
     ])
   })
 })

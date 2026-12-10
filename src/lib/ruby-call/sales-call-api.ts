@@ -151,7 +151,7 @@ async function startRun(
 }
 
 /** Finds the first object carrying `key` anywhere in a run result. */
-function findWithKey(data: unknown, key: string, depth = 0): Record<string, unknown> | null {
+export function findWithKey(data: unknown, key: string, depth = 0): Record<string, unknown> | null {
   if (!data || typeof data !== 'object' || depth > 6) return null;
   const node = data as Record<string, unknown>;
   if (key in node) return node;

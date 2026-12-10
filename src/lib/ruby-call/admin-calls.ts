@@ -94,7 +94,7 @@ function extractedLead(detail: AdminGenerationDetail): Record<string, string> {
   return {};
 }
 
-function recordingOf(raw: unknown): RecordingRef | null {
+export function recordingOf(raw: unknown): RecordingRef | null {
   const rec = obj(raw);
   if (!Object.keys(rec).length) return null;
   const finalSha = typeof rec.final_sha256 === 'string' && SHA256.test(rec.final_sha256) ? rec.final_sha256 : null;
@@ -180,7 +180,7 @@ export function matchesSearch(row: RubyCallRow, query: string): boolean {
     .some((v) => (v as string).toLowerCase().includes(q));
 }
 
-async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+export async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out: R[] = [];
   for (let i = 0; i < items.length; i += size) out.push(...(await Promise.all(items.slice(i, i + size).map(fn))));
   return out;

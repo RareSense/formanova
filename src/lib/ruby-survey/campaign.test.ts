@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { addQuestion, blankCampaign, blankInvite, blankQuestion, campaignProblems, forSave, groupsOf, isToken, moveQuestion, newToken, talkLink } from './campaign';
+import { OWNER_EXAMPLES } from './examples';
+
+describe('survey campaign helpers', () => {
+  it('makes 43-character base64url tokens from 32 random bytes', () => {
+    const t = newToken();
+    expect(isToken(t)).toBe(true);
+    expect(newToken()).not.toBe(t);
+    expect(newToken(() => new Uint8Array(32).fill(255))).toBe('_'.repeat(42) + '8');
+  });
+
+  it('a new campaign has its own general link and no problems once named', () => {
+    const c = blankCampaign();
+    expect(isToken(c.link_token)).toBe(true);
+    expect(campaignProblems(c)).toEqual(['Add a name', 'Add a goal']);
+    expect(campaignProblems({ ...c, name: 'Q4', goal: 'learn' })).toEqual([]);
+  });
+
+  it('flags empty questions, a bad length and a broken link', () => {
+    const c = { ...blankCampaign(), name: 'Q4', goal: 'learn' };
+    expect(campaignProblems({ ...c, questions: [blankQuestion()] })).toEqual(['Fill or remove empty questions']);
+    expect(campaignProblems({ ...c, max_minutes: 45 })).toEqual(['Length 1-30 min']);
+    expect(campaignProblems({ ...c, invites: [{ ...blankInvite(), token: 'x' }] })).toEqual(['Broken link']);
+  });
+
+  it('trims for saving and drops empty extra questions', () => {
+    const inv = { ...blankInvite(), name: ' Sam ', extra_questions: [' a ', '  '] };
+    const saved = forSave({ ...blankCampaign(), name: ' Q4 ', invites: [inv] });
+    expect(saved.name).toBe('Q4');
+    expect(saved.invites[0]).toMatchObject({ name: 'Sam', extra_questions: ['a'], token: inv.token });
+  });
+
+  it('moves questions inside their group only', () => {
+    const [a, b, c] = [blankQuestion(1), blankQuestion(1), blankQuestion(2)];
+    expect(moveQuestion([a, b, c], 1, -1)).toEqual([b, a, c]);
+    expect(moveQuestion([a, b], 0, -1)).toEqual([a, b]);
+    const list = [a, b, c];
+    expect(moveQuestion(list, 1, 1)).toBe(list);
+  });
+
+  it('groups the owner examples as written and renumbers groups on save', () => {
+    const [cad, photo] = OWNER_EXAMPLES;
+    expect(groupsOf(cad.questions).map((g) => g.items.length)).toEqual([3, 1, 2, 4]);
+    expect(groupsOf(photo.questions).map((g) => g.items.length)).toEqual([9]);
+    expect(cad.questions[7].text).toBe('Did you notice the IMPROVE button? Did you use it? Why, or why not?');
+    const gap = [{ ...blankQuestion(2), text: 'a' }, { ...blankQuestion(5), text: 'b' }];
+    expect(forSave({ ...blankCampaign(), questions: gap }).questions.map((q) => q.group)).toEqual([1, 2]);
+    const added = addQuestion(cad.questions, 2);
+    expect(added[4].group).toBe(2);
+    expect(added[4].text).toBe('');
+  });
+
+  it('builds the participant link', () => {
+    expect(talkLink('abc', 'https://formanova.ai/')).toBe('https://formanova.ai/talk/abc');
+  });
+});

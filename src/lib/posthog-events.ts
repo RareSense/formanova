@@ -902,6 +902,38 @@ export function trackFixCadCallEnded(props: { seconds: number; tool_calls: numbe
   capture('fix_cad_call_ended', { ...props });
 }
 
+// Ruby survey calls (admin campaigns, /talk links). Counts only: never the token, the words or a name.
+export interface SurveyCallEndedProps { seconds: number; tool_calls: number; typed: number }
+export interface SurveyCampaignSavedProps { questions: number; invites: number; is_new: boolean }
+
+export function trackSurveyLinkOpened(props: { found: boolean }) {
+  capture('survey_link_opened', { ...props });
+}
+
+export function trackSurveyCallStarted(props: { language: string }) {
+  capture('survey_call_started', { ...props });
+}
+
+export function trackSurveyCallConnected(props: { connect_ms: number }) {
+  capture('survey_call_connected', { ...props });
+}
+
+export function trackSurveyCallFailed(props: { code: CallErrorCode }) {
+  capture('survey_call_failed', { ...props });
+}
+
+export function trackSurveyCallEnded(props: SurveyCallEndedProps) {
+  capture('survey_call_ended', { ...props });
+}
+
+export function trackSurveyCampaignSaved(props: SurveyCampaignSavedProps) {
+  capture('survey_campaign_saved', { ...props });
+}
+
+export function trackSurveyLinkCopied(props: { personal: boolean }) {
+  capture('survey_link_copied', { ...props });
+}
+
 // Typing to Ruby without a call. Counts only.
 export function trackFixCadTextStarted() {
   capture('fix_cad_text_started');
