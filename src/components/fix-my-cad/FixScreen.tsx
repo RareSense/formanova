@@ -524,6 +524,7 @@ export function FixScreen(props: FixScreenProps) {
           {/* Their inputs, grouped: a column beside the piece on a desktop, a strip under it on a phone. */}
           <InputsColumn
             photos={props.inputs.photos}
+            status={props.inputs.status}
             pictures={draft.pictures}
             openUrl={marking?.source === 'photo' ? marking.url : null}
             facts={props.facts}

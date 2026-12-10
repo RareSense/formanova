@@ -21,7 +21,9 @@ export interface RunInputs {
 
 const PAGE = 100;
 /** 20 pages = 2000 runs: far enough back for any CAD the ring list can show. */
-const MAX_PAGES = 20;
+/** Pages fetched at once (as My Generations), and a safety cap: 300 pages = 30,000 runs. */
+const PARALLEL = 6;
+const MAX_PAGES = 300;
 const PHOTO_KEYS = ['image_artifact', 'reference_image_artifacts', 'reference_images', 'image_artifacts', 'images'];
 const PROMPT_KEYS = ['user_description', 'prompt', 'description'];
 
@@ -73,11 +75,16 @@ export async function findRunInputs(
   fetchPage: (limit: number, offset: number) => Promise<WorkflowSummary[]> = listMyWorkflows,
 ): Promise<RunInputs | null> {
   if (!workflowId) return null;
-  for (let page = 0; page < MAX_PAGES; page += 1) {
-    const rows = await fetchPage(PAGE, page * PAGE);
-    const row = rows.find((r) => r.workflow_id === workflowId);
-    if (row) return fromRow(row);
-    if (rows.length < PAGE) return null;
+  // Six pages at a time, oldest page last: a deep CAD on a big account is found in a few rounds, not one page after another.
+  for (let first = 0; first < MAX_PAGES; first += PARALLEL) {
+    const pages = await Promise.all(
+      Array.from({ length: Math.min(PARALLEL, MAX_PAGES - first) }, (_, k) => fetchPage(PAGE, (first + k) * PAGE)),
+    );
+    for (const rows of pages) {
+      const row = rows.find((r) => r.workflow_id === workflowId);
+      if (row) return fromRow(row);
+    }
+    if (pages.some((rows) => rows.length < PAGE)) return null;
   }
   return null;
 }

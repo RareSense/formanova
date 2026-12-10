@@ -57,7 +57,19 @@ describe('findRunInputs', () => {
     const fetchPage = vi.fn(async (_limit: number, offset: number) => (offset === 0 ? page0 : offset === 100 ? page1 : []));
     const found = await findRunInputs('root', fetchPage);
     expect(found).toMatchObject({ photos: [`/api/artifacts/${SHA_A}`], prompt: 'Old ring' });
-    expect(fetchPage).toHaveBeenCalledTimes(2);
+    // The first six pages are asked for together.
+    expect(fetchPage).toHaveBeenCalledTimes(6);
+  });
+
+  it('finds a run 1,700 runs back in a few rounds of six pages, with no 2,000-run limit', async () => {
+    const total = 4500;
+    const fetchPage = vi.fn(async (limit: number, offset: number) => Array.from(
+      { length: Math.max(0, Math.min(limit, total - offset)) },
+      (_, k) => row(offset + k === 4321 ? 'deep' : `r-${offset + k}`, offset + k === 4321 ? { user_description: 'Deep ring' } : {}),
+    ));
+    expect(await findRunInputs('deep', fetchPage)).toMatchObject({ prompt: 'Deep ring' });
+    expect(fetchPage).toHaveBeenCalledTimes(48);
+    expect(await findRunInputs('missing', fetchPage)).toBeNull();
   });
 
   it('falls back to the mapped summary fields when the row has no raw input', async () => {
