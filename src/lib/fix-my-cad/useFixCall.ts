@@ -250,8 +250,10 @@ export function useFixCall(options: FixCallOptions) {
         stopQuiet();
         const done = connected ? snapshot(summary?.reason ?? 'user', summary?.turns) : null;
         const save = latest.current.onRecord;
-        // Saved once the last audio part is uploaded; a call that never connected only lets go of the microphone.
-        void tape.stop().then((recording) => { if (done) save?.({ ...done, recording }); }, () => { if (done) save?.(done); });
+        // Saved at once, with the audio parts uploaded so far (owner 2026-12-11: a page reloaded right as a
+        // 5-minute call ended lost it while the save waited for the last upload). The audio finishes uploading on its own.
+        if (done) save?.(done);
+        void tape.stop();
         ruby.close();
         loudness.current = () => 0;
         call.current = null;

@@ -21,4 +21,17 @@ describe('Improve My CAD wording', () => {
     }
     expect(hits).toEqual([]);
   });
+
+  // Owner 2026-12-11: never "improved CAD"; it is "your CAD".
+  it('never says "improved CAD" in a string the customer or Ruby can get', () => {
+    const hits: string[] = [];
+    for (const dir of DIRS) {
+      for (const name of fs.readdirSync(dir)) {
+        if (!/\.(tsx?|json)$/.test(name) || /\.test\./.test(name) || name === 'claim_rules.json') continue;
+        const text = withoutComments(fs.readFileSync(path.join(dir, name), 'utf8'));
+        text.split('\n').forEach((line, i) => { if (/\bimproved cad\b/i.test(line)) hits.push(`${name}:${i + 1}: ${line.trim()}`); });
+      }
+    }
+    expect(hits).toEqual([]);
+  });
 });

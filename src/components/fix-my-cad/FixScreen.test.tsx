@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { startImproveFromVersion } from '@/lib/cad-versions-api';
+import { MemoryRouter } from 'react-router-dom';
 import { FixScreen, type FixScreenProps } from './FixScreen';
 import { STILL_MS } from './FixStage';
 
@@ -40,7 +41,7 @@ const props: FixScreenProps = {
 
 /** Renders and lets the stored draft load. */
 const open = async (overrides: Partial<FixScreenProps> = {}) => {
-  const view = render(<FixScreen {...props} {...overrides} />);
+  const view = render(<MemoryRouter><FixScreen {...props} {...overrides} /></MemoryRouter>);
   await act(async () => {});
   return view;
 };
@@ -198,9 +199,11 @@ describe('FixScreen', () => {
     await press('Yes, add it');
     await press('No, that is all');
     await press('Submit my changes');
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/not open yet/i)).toBeTruthy();
-    expect(within(dialog).getByText(/nothing was charged/i)).toBeTruthy();
+    // Owner 2026-12-11: the submit step is a card in the chat, never a panel.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    const card = screen.getByTestId('submit-card');
+    expect(card.textContent).toMatch(/not open yet/i);
+    expect(card.textContent).toMatch(/nothing was charged/i);
     expect(startImproveFromVersion).not.toHaveBeenCalled();
     // Reading and saving the unsent draft is all the screen may ask the server.
     for (const [url, init] of vi.mocked(authenticatedFetch).mock.calls) {

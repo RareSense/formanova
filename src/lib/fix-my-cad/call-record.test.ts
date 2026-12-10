@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { authenticatedFetch } from '@/lib/authenticated-fetch';
-import { buildFixCallRecord, FIX_POST_CALL_WORKFLOW, retryFixCalls, saveFixCall } from './call-record';
+import {
+  buildFixCallRecord, FIX_POST_CALL_WORKFLOW, fixCallSent, retryFixCalls, saveFixCall, saveFixCallOnPageHide,
+} from './call-record';
 
 vi.mock('@/lib/authenticated-fetch', () => ({ authenticatedFetch: vi.fn() }));
 const fetchMock = vi.mocked(authenticatedFetch);
 
-const record = () => buildFixCallRecord({
-  sessionId: 's1', assetId: 'ver-1', mode: 'voice', reason: 'user', startedAt: 1_000, endedAt: 61_000,
+const record = (sessionId = 's1') => buildFixCallRecord({
+  sessionId, assetId: 'ver-1', mode: 'voice', reason: 'user', startedAt: 1_000, endedAt: 61_000,
   turns: [{ role: 'client', text: ' thinner ', start_ms: 5, end_ms: 9 }, { role: 'ruby', text: '', start_ms: null, end_ms: null }],
   startIds: new Set(['old']),
   changes: [
@@ -50,7 +52,7 @@ describe('saving a fix call', () => {
   it('keeps a failed save apart from sales calls and retries it later', async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 404, json: async () => ({}) } as Response);
     vi.useFakeTimers();
-    const saving = saveFixCall('u1', record());
+    const saving = saveFixCall('u1', record('s-failed'));
     await vi.runAllTimersAsync();
     vi.useRealTimers();
     await expect(saving).resolves.toBe(false);
@@ -58,5 +60,36 @@ describe('saving a fix call', () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ workflow_id: 'w' }) } as Response);
     await expect(retryFixCalls('u1')).resolves.toBe(1);
     expect(fetchMock.mock.calls.at(-1)![0]).toBe(`/api/run/state/${FIX_POST_CALL_WORKFLOW}`);
+  });
+
+  it('every save goes with keepalive when it fits, so a reload right after the call still sends it', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) } as Response);
+    await saveFixCall('u1', record('s-keepalive'));
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'POST', keepalive: true });
+  });
+
+  it('saves one conversation once: the end save and a page-hide save do not both go', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) } as Response);
+    await expect(saveFixCall('u1', record('s-once'))).resolves.toBe(true);
+    expect(fixCallSent('s-once')).toBe(true);
+    saveFixCallOnPageHide('u1', record('s-once'));
+    await expect(saveFixCall('u1', record('s-once'))).resolves.toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a page hidden before the end save sends it with keepalive, and the end save then does not repeat it', async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) } as Response);
+    saveFixCallOnPageHide('u1', record('s-hide'));
+    await expect(saveFixCall('u1', record('s-hide'))).resolves.toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ keepalive: true });
+  });
+
+  it('a retry on the next visit asks the server first and does not save a call it already has', async () => {
+    localStorage.setItem('ruby_unsaved_fix_calls', JSON.stringify([{ owner: 'u1', payload: record('s-there') }]));
+    fetchMock.mockResolvedValue({ ok: true, json: async () => [{ status: 'completed', input: { call_session_id: 's-there' } }] } as Response);
+    await expect(retryFixCalls('u1')).resolves.toBe(0);
+    expect(fetchMock.mock.calls.map((c) => String(c[0]))).toEqual([expect.stringContaining('/api/history/workflows/me?workflow_name=fix_cad_post_call')]);
+    expect(localStorage.getItem('ruby_unsaved_fix_calls')).toBeNull();
   });
 });

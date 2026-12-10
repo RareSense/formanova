@@ -47,6 +47,9 @@ export const EMPTY_DRAFT: FixDraft = { v: 1, changes: [], pictures: [], edits: {
 
 const key = (userId: string, assetId: string) => `formanova_fix_draft:${userId}:${assetId}`;
 
+/** The draft once its changes were submitted: nothing unsent is left, so "Draft" goes away. */
+export const clearedDraft = (d: FixDraft): FixDraft => ({ ...d, changes: [], pictures: [], edits: {}, removedPhotos: [] });
+
 export async function loadDraft(userId: string, assetId: string): Promise<FixDraft> {
   try {
     const stored = JSON.parse(localStorage.getItem(key(userId, assetId)) ?? 'null');

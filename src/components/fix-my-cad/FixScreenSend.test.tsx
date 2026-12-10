@@ -77,7 +77,8 @@ const addOneChange = async () => {
 };
 /** How many changes are in the saved draft. */
 const saved = () => JSON.parse(localStorage.getItem('formanova_fix_draft:u1:a1') ?? '{"changes":[]}').changes.length;
-const sheet = () => screen.getByRole('dialog', { name: 'Submit my changes' });
+/** The submit step: a card in Ruby's chat (owner 2026-12-11), never a panel. */
+const sheet = () => screen.getByTestId('submit-card');
 
 beforeEach(() => {
   localStorage.clear();
@@ -90,12 +91,11 @@ describe('Submit my changes, send switched on', () => {
     await open(props());
     await addOneChange();
     await press('Submit my changes');
-    expect(sheet().textContent).toMatch(/140 credits/);
-    expect(sheet().textContent).toMatch(/300 credits/);
-    // Owner 2026-12-10: the changes are summed up before Yes, submit.
-    const list = within(sheet()).getByRole('list', { name: 'Your changes' });
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/make the band thinner/i)]);
-    expect(sheet().textContent).toMatch(/Nothing is charged until you press/);
+    // Owner 2026-12-11: the card shows their changes count and the live cost, in the chat, nowhere else.
+    expect(sheet().textContent).toMatch(/1 change · 140 credits/);
+    expect(within(screen.getByTestId('fix-chat')).getByTestId('submit-card')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Submit my changes' })).toBeNull();
+    expect(sheet().textContent).toMatch(/Nothing is charged until you tap Yes, submit/);
     expect(startImproveFromVersion).not.toHaveBeenCalled();
     await press('Not now');
     expect(startImproveFromVersion).not.toHaveBeenCalled();
@@ -117,9 +117,8 @@ describe('Submit my changes, send switched on', () => {
       changes: [{ text: 'make the band thinner', source: 'words' }],
     });
     expect(p.send!.onStarted).toHaveBeenCalledWith({ workflow_id: 'wf_9' });
-    await waitFor(() => expect(sheet().textContent).toMatch(/Submitted\. Your improved CAD is in the queue\./));
-    expect(sheet().textContent).toMatch(/140 credits were charged/);
-    expect(sheet().textContent).toMatch(/Close to see its progress on your CAD page/);
+    await waitFor(() => expect(sheet().textContent).toBe('Submitted. Your CAD is in the queue.'));
+    expect(screen.getByTestId('fix-chat').textContent).not.toMatch(/improved CAD/i);
     expect(saved()).toBe(0);
   });
 
@@ -163,7 +162,7 @@ describe('Submit my changes, send switched on', () => {
     await press('Submit my changes');
     await press('Yes, submit');
     expect(await screen.findByText(/not enough credits/i)).toBeTruthy();
-    expect(screen.queryByText(/Submitted\. Your improved CAD is in the queue\./)).toBeNull();
+    expect(screen.queryByText(/Submitted\. Your CAD is in the queue\./)).toBeNull();
   });
 
   it.each([
@@ -180,7 +179,7 @@ describe('Submit my changes, send switched on', () => {
     await press('Submit my changes');
     await press('Yes, submit');
     expect(await screen.findByText(words)).toBeTruthy();
-    expect(screen.queryByText(/Submitted\. Your improved CAD is in the queue\./)).toBeNull();
+    expect(screen.queryByText(/Submitted\. Your CAD is in the queue\./)).toBeNull();
     expect(saved()).toBe(1);
   });
 

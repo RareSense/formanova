@@ -8,7 +8,7 @@
  * their marked pictures (with a comment box) on the right. No explainer text:
  * Ruby says what the call is for herself (owner 2026-12-10).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft, ArrowUp, Box, Phone, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { RUBY_DESK_FRAME, RUBY_FRAME, RubyCallButtons, RubyLanguageSelect, RubyLiveCaption } from '@/components/sales/RubyCallParts';
@@ -64,6 +64,8 @@ export interface FixChatProps {
   /** A marked picture shown big (Ruby or the user opened it). */
   big?: string | null;
   onBig?: (id: string | null) => void;
+  /** The submit card, in the thread where it was opened (the only place the submit step lives). */
+  card?: { node: ReactNode; at: number } | null;
 }
 
 const BUBBLE = 'max-w-[85%] whitespace-pre-wrap break-words px-3 py-2 text-base leading-snug';
@@ -91,7 +93,7 @@ export function FixChat(props: FixChatProps) {
   useEffect(() => {
     const box = thread.current;
     if (box) box.scrollTop = box.scrollHeight;
-  }, [messages.length, last?.text, tail?.say, tail?.choices.length, annotations.length, chatOpen]);
+  }, [messages.length, last?.text, tail?.say, tail?.choices.length, annotations.length, chatOpen, props.card?.at]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,7 +184,11 @@ export function FixChat(props: FixChatProps) {
       )}
 
       <div ref={thread} aria-live="polite" className={cn('flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain px-3', captioned ? 'shrink-0 py-0' : 'flex-1 py-3')}>
-        {!captioned && inOrder(messages, annotations).map((item) => ('picture' in item ? (
+        {/* On the card alone (captions) only the submit card shows, like her Yes / No card. */}
+        {captioned && props.card?.node}
+        {!captioned && inOrder(messages, annotations, props.card?.at).map((item) => ('card' in item ? (
+          <div key={item.id} className="flex flex-col">{props.card?.node}</div>
+        ) : 'picture' in item ? (
           <AnnotationBubble
             key={item.id}
             item={item}
@@ -254,9 +260,10 @@ export function FixChat(props: FixChatProps) {
   );
 }
 
-/** Her and their words with their marked pictures, oldest first. */
-function inOrder(messages: ChatMessage[], annotations: Annotation[]): (ChatMessage | Annotation)[] {
-  return [...messages, ...annotations]
+/** Her and their words with their marked pictures and the submit card, oldest first. */
+function inOrder(messages: ChatMessage[], annotations: Annotation[], cardAt?: number): (ChatMessage | Annotation | { id: string; at: number; card: true })[] {
+  const card = cardAt === undefined ? [] : [{ id: 'submit-card', at: cardAt, card: true as const }];
+  return [...messages, ...annotations, ...card]
     .map((item, i) => ({ item, i }))
     .sort((a, b) => a.item.at - b.item.at || a.i - b.i)
     .map(({ item }) => item);

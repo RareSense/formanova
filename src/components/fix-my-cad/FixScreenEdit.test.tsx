@@ -10,6 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import type { ToolRunner } from '@/lib/ruby-call/delegation';
 import type { CallCallbacks, StartOptions, WebRTCCall } from '@/lib/ruby-call/webrtc-call';
+import { MemoryRouter } from 'react-router-dom';
 import { FixScreen, type FixScreenProps } from './FixScreen';
 
 const viewer = vi.hoisted(() => ({
@@ -71,7 +72,7 @@ const withCall = (): FixScreenProps => ({
 
 const settle = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 80)); }); };
 const open = async (props: FixScreenProps = base) => {
-  render(<FixScreen {...props} />);
+  render(<MemoryRouter><FixScreen {...props} /></MemoryRouter>);
   await settle();
   await settle();
   // Ruby asks first; the 3D view (with the request beside it) opens on their yes.
