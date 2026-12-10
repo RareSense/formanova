@@ -13,6 +13,10 @@ const seen = vi.fn();
 vi.mock('@/components/fix-my-cad/FixScreen', () => ({
   FixScreen: (props: Record<string, unknown>) => { seen(props); return <div>fix screen</div>; },
 }));
+const seenNoCall = vi.fn();
+vi.mock('@/components/fix-my-cad/NoCallScreen', () => ({
+  NoCallScreen: (props: Record<string, unknown>) => { seenNoCall(props); return <div>no call screen</div>; },
+}));
 vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1', email: 'owner@example.com' } }) }));
 vi.mock('@/lib/cad-versions-api', () => ({
   canImproveVersion: (v: { improvable?: boolean }) => v?.improvable === true,
@@ -136,7 +140,9 @@ describe('FixMyCadOverlay', () => {
     vi.mocked(fetchCadRings).mockResolvedValue([ring] as never);
     vi.mocked(listMyWorkflows).mockResolvedValue([]);
     open(undefined, 'nocall');
-    await waitFor(() => expect(seen).toHaveBeenLastCalledWith(expect.objectContaining({ glbUrl: '/two.glb', voice: undefined })));
+    await waitFor(() => expect(seenNoCall).toHaveBeenLastCalledWith(expect.objectContaining({ glbUrl: '/two.glb', assetId: 'a2' })));
+    expect(seen).not.toHaveBeenCalled();
+    expect(screen.queryByText('fix screen')).toBeNull();
   });
 
   it('a version it cannot open says so over the page, and Go back only closes it', async () => {

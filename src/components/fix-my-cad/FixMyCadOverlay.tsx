@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { FixScreen } from './FixScreen';
+import { NoCallScreen } from './NoCallScreen';
 import type { FixInputs } from './RequestSheet';
 import { useCredits } from '@/contexts/CreditsContext';
 import { useEstimatedCost } from '@/hooks/use-estimated-cost';
@@ -127,6 +128,39 @@ export function FixMyCadOverlay({ assetId, userId, from, mode, onClose }: FixMyC
     }
     : undefined;
 
+  const send = sendOn && ring && version ? {
+    workflow: improveWorkflowFor(ring),
+    priceCredits: price.loading ? null : price.cost,
+    creditsAvailable: available,
+    improvable: unavailableReason(ring, version) === null,
+    unavailableReason: unavailableReason(ring, version),
+    onStarted: (started: CadImproveStarted) => {
+      // The same hand-off as the Improve button: the run is tracked like any generation.
+      trackCadGeneration({
+        workflowId: started.workflow_id,
+        label: `Improve ${versionLabel(version)}`,
+        cadRoute,
+        ...(started.supervised === true ? { supervised: true } : {}),
+      });
+      submitted.current = started.workflow_id;
+      void refreshCredits();
+    },
+  } : undefined;
+
+  if (mode === 'nocall') {
+    return (
+      <NoCallScreen
+        userId={userId}
+        assetId={assetId}
+        glbUrl={version?.glb_url ?? null}
+        jewelryType={ring?.jewelry_type}
+        originalWords={inputs.prompt ?? ''}
+        onClose={close}
+        send={send}
+      />
+    );
+  }
+
   return (
     <FixScreen
       userId={userId}
@@ -140,31 +174,14 @@ export function FixMyCadOverlay({ assetId, userId, from, mode, onClose }: FixMyC
       inputs={{ status: inputs.status, photos: inputs.photos }}
       onSpecSheet={specSheet}
       onClose={close}
-      voice={mode === 'nocall' ? undefined : {
+      voice={{
         // The call waits behind the card until the version and its price are in.
         ready: Boolean(version) && !price.loading,
         version: version ?? {},
         priceCredits: price.cost,
         creditsAvailable: available,
       }}
-      send={sendOn && ring && version ? {
-        workflow: improveWorkflowFor(ring),
-        priceCredits: price.loading ? null : price.cost,
-        creditsAvailable: available,
-        improvable: unavailableReason(ring, version) === null,
-        unavailableReason: unavailableReason(ring, version),
-        onStarted: (started: CadImproveStarted) => {
-          // The same hand-off as the Improve button: the run is tracked like any generation.
-          trackCadGeneration({
-            workflowId: started.workflow_id,
-            label: `Improve ${versionLabel(version)}`,
-            cadRoute,
-            ...(started.supervised === true ? { supervised: true } : {}),
-          });
-          submitted.current = started.workflow_id;
-          void refreshCredits();
-        },
-      } : undefined}
+      send={send}
     />
   );
 }
