@@ -408,6 +408,7 @@ export function FixScreen(props: FixScreenProps) {
         <SendConfirm
           assetId={props.assetId}
           draft={draft}
+          originalWords={props.facts.words}
           send={props.send}
           sent={sent}
           sessionId={ruby.sessionId}

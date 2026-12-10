@@ -4,7 +4,7 @@ import { buildCallContext, factsText, type CallContextInput } from './call-conte
 import { callLanguage } from './call-language';
 
 const input: CallContextInput = {
-  facts: { words: '', pieceType: '', size: '', metal: '', weightAsked: '', weightMade: '' },
+  facts: { words: '', pieceType: '', dimensions: '', metal: '', weightAsked: '', weightMade: '' },
   edits: {}, version: {}, versionName: 'V1', photos: [], pictures: [], changes: [], priceCredits: null, creditsAvailable: null,
 };
 
@@ -16,6 +16,10 @@ describe('call context', () => {
     }
     expect(context.spec_sheet).toBeNull();
     expect(Object.keys(context).some((k) => /size|dimension/.test(k))).toBe(false);
+  });
+
+  it('lists the only piece types Ruby may propose', () => {
+    expect(buildCallContext(input).piece_options).toEqual(['Ring', 'Necklace', 'Bracelet', 'Earring', 'Other']);
   });
 
   it('never says sending is available', () => {

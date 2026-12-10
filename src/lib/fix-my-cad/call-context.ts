@@ -5,7 +5,7 @@
  */
 import type { CadRingVersion } from '@/lib/cad-versions-api';
 import type { RequestFacts } from './facts';
-import { METAL_OPTIONS } from './request-edit';
+import { METAL_OPTIONS, PIECE_OPTIONS } from './request-edit';
 import type { AddedPicture, FixChange } from './storage';
 
 export type FactSource = 'requested' | 'from_3d_file' | 'calculated' | 'customer_edit';
@@ -31,6 +31,8 @@ export interface FixCallContext {
   changes: string[];
   /** The only metals Ruby may propose (propose_request_edit): the site's metal list. */
   metal_options: string[];
+  /** The only piece types Ruby may propose: the site's jewelry types. */
+  piece_options: string[];
 }
 
 export interface CallContextInput {
@@ -85,6 +87,7 @@ export function buildCallContext(input: CallContextInput): FixCallContext {
     edits: Object.fromEntries(Object.entries(input.edits).filter(([, v]) => v?.trim()).map(([k, v]) => [k, v!.slice(0, 300)])),
     changes: input.changes.slice(0, 30).map((c) => c.text.slice(0, 200)),
     metal_options: [...METAL_OPTIONS],
+    piece_options: [...PIECE_OPTIONS],
   };
 }
 

@@ -38,6 +38,24 @@ describe('readFixRequest', () => {
     ]);
   });
 
+  it('shows the piece and dimensions lines added to the words as their own rows, was -> now', () => {
+    const fix = { ...request, edited_request: { words: 'a pear ring, US 7\n\nPiece: Necklace\nDimensions: US 8, 2 mm wide' } };
+    const view = readFixRequest({ payload: { user_description: 'a pear ring, US 7', jewelry_type: 'ring', fix_request: fix } });
+    expect(view?.edits).toEqual([
+      { field: 'Piece', original: 'Ring', edited: 'Necklace' },
+      { field: 'Dimensions', original: 'US 7', edited: 'US 8, 2 mm wide' },
+    ]);
+  });
+
+  it('keeps edited words beside the added lines, and no original dimensions when none were written', () => {
+    const fix = { ...request, edited_request: { words: 'a thin ring\n\nDimensions: EU 50' } };
+    const view = readFixRequest({ payload: { user_description: 'a ring', fix_request: fix } });
+    expect(view?.edits).toEqual([
+      { field: 'Words', original: 'a ring', edited: 'a thin ring' },
+      { field: 'Dimensions', original: null, edited: 'EU 50' },
+    ]);
+  });
+
   it('is null for a run with no request, and ignores a wrong shape', () => {
     expect(readFixRequest({ payload: { prompt: 'x' } })).toBeNull();
     expect(readFixRequest(null)).toBeNull();

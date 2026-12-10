@@ -75,9 +75,13 @@ describe('fix tools', () => {
 
     const refused = await run('propose_request_edit', { field: 'metal', value: 'Copper' });
     expect(refused).toMatchObject({ ok: false, error: 'Not on the metal list.', options: ['14K Yellow Gold'] });
-    expect(await run('propose_request_edit', { field: 'piece', value: 'necklace' })).toMatchObject({ ok: false });
+    expect(await run('propose_request_edit', { field: 'piece', value: 'Necklace' })).toMatchObject({ ok: true });
+    expect(screen.proposeEdit).toHaveBeenLastCalledWith('pieceType', 'Necklace');
+    expect(await run('propose_request_edit', { field: 'dimensions', value: 'US 8' })).toMatchObject({ ok: true });
+    expect(screen.proposeEdit).toHaveBeenLastCalledWith('dimensions', 'US 8');
+    expect(await run('propose_request_edit', { field: 'size', value: 'US 8' })).toMatchObject({ ok: false });
     expect(await run('propose_request_edit', { field: 'constructor', value: 'x' })).toMatchObject({ ok: false });
-    expect(screen.proposeEdit).toHaveBeenCalledTimes(3);
+    expect(screen.proposeEdit).toHaveBeenCalledTimes(5);
   });
 
   it('proposes without adding', async () => {

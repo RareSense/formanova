@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildFixRequest, sendLimitReason } from './send-request';
+import { buildFixRequest, requestWords, sendLimitReason } from './send-request';
 import type { FixDraft } from './storage';
 
 const draft = (over: Partial<FixDraft> = {}): FixDraft => ({
@@ -30,8 +30,23 @@ describe('buildFixRequest', () => {
   });
 
   it('sends only the request fields the user edited, under the server names', async () => {
-    const body = await buildFixRequest(draft({ edits: { words: ' new words ', weightAsked: '5 g', size: '', metal: '  ' } }), upload);
+    const body = await buildFixRequest(draft({ edits: { words: ' new words ', weightAsked: '5 g', dimensions: '', metal: '  ' } }), upload);
     expect(body.edited_request).toEqual({ words: 'new words', weight: '5 g' });
+  });
+
+  it('puts edited dimensions and piece into the words the team gets, after their words', async () => {
+    const body = await buildFixRequest(
+      draft({ edits: { dimensions: ' US 8, 2 mm wide ', pieceType: 'Necklace' } }), upload, undefined, 'a pear ring, US 7',
+    );
+    expect(body.edited_request).toEqual({ words: 'a pear ring, US 7\n\nPiece: Necklace\nDimensions: US 8, 2 mm wide' });
+    expect('size' in (body.edited_request ?? {})).toBe(false);
+  });
+
+  it('adds the lines to their edited words when the words were edited too', async () => {
+    const body = await buildFixRequest(draft({ edits: { words: 'a thin ring', dimensions: 'EU 50' } }), upload, undefined, 'old');
+    expect(body.edited_request).toEqual({ words: 'a thin ring\n\nDimensions: EU 50' });
+    expect(requestWords({ dimensions: 'EU 50' }, '')).toBe('Dimensions: EU 50');
+    expect(requestWords({}, 'old')).toBeUndefined();
   });
 
   it('leaves out edited_request when nothing was edited', async () => {
@@ -66,6 +81,8 @@ describe('sendLimitReason', () => {
   });
   it('refuses an edited field over its limit', () => {
     expect(sendLimitReason(draft({ edits: { words: 'a'.repeat(1501) } }))).toMatch(/request/);
-    expect(sendLimitReason(draft({ edits: { size: 'a'.repeat(1001) } }))).toMatch(/request/);
+    expect(sendLimitReason(draft({ edits: { metal: 'a'.repeat(1001) } }))).toMatch(/request/);
+    expect(sendLimitReason(draft({ edits: { dimensions: '1 mm' } }), 'a'.repeat(1490))).toMatch(/request/);
+    expect(sendLimitReason(draft({ edits: { dimensions: '1 mm' } }), 'a'.repeat(1400))).toBeNull();
   });
 });

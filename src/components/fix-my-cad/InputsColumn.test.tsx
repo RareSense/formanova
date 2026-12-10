@@ -16,7 +16,7 @@ beforeAll(() => {
 });
 
 const FACTS: RequestFacts = {
-  words: 'a pear ring with a thin band', pieceType: 'Ring', size: '', metal: '14K Yellow Gold', weightAsked: '6 g (+/- 10%)', weightMade: '',
+  words: 'a pear ring with a thin band', pieceType: 'Ring', dimensions: '', metal: '14K Yellow Gold', weightAsked: '6 g (+/- 10%)', weightMade: '',
 };
 
 const base = (over: Partial<InputsColumnProps> = {}): InputsColumnProps => ({
@@ -51,22 +51,40 @@ describe('their original inputs beside the piece', () => {
     expect(screen.getByRole('button', { name: 'Open your photo 1' }).getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('lists piece, metal, weight asked and their words; no size line when none was given', () => {
+  it('lists piece, metal, dimensions, weight asked and their words, with short labels', () => {
     render(<InputsColumn {...base()} />);
     const lines = screen.getByRole('list', { name: 'Your request' });
     expect(within(lines).getByText('Ring')).toBeTruthy();
     expect(within(lines).getByText('14K Yellow Gold')).toBeTruthy();
     expect(within(lines).getByText('6 g (+/- 10%)')).toBeTruthy();
     expect(within(lines).getByText('a pear ring with a thin band')).toBeTruthy();
-    expect(within(lines).queryByText(/size/i)).toBeNull();
     expect(within(lines).queryByText(/unknown|not given/i)).toBeNull();
-    // The piece type is shown, not edited (Send carries no piece type).
-    expect(screen.queryByRole('button', { name: /change piece/i })).toBeNull();
+    for (const label of ['Piece', 'Metal', 'Dimensions', 'Weight', 'Words']) expect(within(lines).getByText(label)).toBeTruthy();
   });
 
-  it('shows a size when one was given', () => {
-    render(<InputsColumn {...base({ facts: { ...FACTS, size: 'US 7' } })} />);
-    expect(screen.getByRole('button', { name: 'Change size: US 7' })).toBeTruthy();
+  it('shows Dimensions read from their words, and a one-word Add when there are none', () => {
+    const { unmount } = render(<InputsColumn {...base({ facts: { ...FACTS, dimensions: 'US 7, 2mm wide' } })} />);
+    expect(screen.getByRole('button', { name: 'Change dimensions: US 7, 2mm wide' })).toBeTruthy();
+    unmount();
+    const props = base();
+    render(<InputsColumn {...props} />);
+    const add = screen.getByRole('button', { name: 'Change dimensions: add' });
+    expect(within(add).getByText('Add')).toBeTruthy();
+    fireEvent.click(add);
+    fireEvent.change(screen.getByLabelText('New dimensions'), { target: { value: ' EU 50, band 3 mm ' } });
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
+    expect(props.onSave).toHaveBeenCalledWith('dimensions', 'EU 50, band 3 mm');
+  });
+
+  it('changes the piece type from the site list only', async () => {
+    const props = base();
+    render(<InputsColumn {...props} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Change piece: Ring' }));
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'New piece' }), { key: 'Enter' });
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Ring', 'Necklace', 'Bracelet', 'Earring', 'Other']);
+    fireEvent.click(await screen.findByRole('option', { name: 'Necklace' }));
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Save' })); });
+    expect(props.onSave).toHaveBeenCalledWith('pieceType', 'Necklace');
   });
 
   it('edits a line in place; Save hands up the checked value, Cancel and Escape keep it as it was', () => {
@@ -99,6 +117,8 @@ describe('their original inputs beside the piece', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Change metal: 14K Yellow Gold' }));
     fireEvent.keyDown(screen.getByRole('combobox', { name: 'New metal' }), { key: 'Enter' });
     expect(screen.getAllByRole('option').length).toBe(21);
+    expect(screen.queryByRole('option', { name: /nickel/ })).toBeNull();
+    expect(screen.getByRole('option', { name: '18K White Gold' })).toBeTruthy();
     fireEvent.click(await screen.findByRole('option', { name: '18K Rose Gold' }));
     expect(props.onPreviewMetal).toHaveBeenLastCalledWith('18K Rose Gold');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -108,9 +128,11 @@ describe('their original inputs beside the piece', () => {
 
   it('shows was -> now on an edited line', () => {
     render(<InputsColumn {...base({ edits: { metal: '18K White Gold (nickel)' } })} />);
-    const line = screen.getByRole('button', { name: 'Change metal: 18K White Gold (nickel), was 14K Yellow Gold' });
+    // "(nickel)" is left off on screen; the stored value stays exact.
+    const line = screen.getByRole('button', { name: 'Change metal: 18K White Gold, was 14K Yellow Gold' });
     expect(within(line).getByText('14K Yellow Gold').tagName).toBe('S');
-    expect(within(line).getByText('18K White Gold (nickel)')).toBeTruthy();
+    expect(within(line).getByText('18K White Gold')).toBeTruthy();
+    expect(within(line).queryByText(/nickel/)).toBeNull();
   });
 
   it('adds pictures from the upload tile', () => {

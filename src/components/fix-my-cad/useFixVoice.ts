@@ -14,7 +14,7 @@ import type { RequestFacts } from '@/lib/fix-my-cad/facts';
 import { EXTRA_TOOLS, type FixScreenControls, type FixView } from '@/lib/fix-my-cad/fix-tools';
 import type { GuideChoiceId, GuideLine } from '@/lib/fix-my-cad/guide';
 import { mergeThreads } from '@/lib/fix-my-cad/chat';
-import { editLine, readEdit, type EditField } from '@/lib/fix-my-cad/request-edit';
+import { editLine, metalShown, readEdit, type EditField } from '@/lib/fix-my-cad/request-edit';
 import type { FixDraft } from '@/lib/fix-my-cad/storage';
 import { useFixCall, type FixCallOptions } from '@/lib/fix-my-cad/useFixCall';
 import { useFixText, type FixTextOptions } from '@/lib/fix-my-cad/useFixText';
@@ -179,7 +179,7 @@ export function useFixVoice(screen: VoiceScreen) {
       s.setSheet('request');
       const value = (key: keyof RequestFacts) => s.draft.edits[key] || s.facts[key] || 'UNKNOWN';
       return {
-        your_words: value('words'), piece: value('pieceType'), size_you_wrote: value('size'), metal_asked: value('metal'),
+        your_words: value('words'), piece: value('pieceType'), dimensions: value('dimensions'), metal_asked: value('metal'),
         weight_asked: value('weightAsked'), estimated_weight: s.facts.weightMade || 'UNKNOWN',
       };
     },
@@ -309,7 +309,7 @@ export function useFixVoice(screen: VoiceScreen) {
   // Like the sales call: only her words on screen. The one card is her Yes / No.
   const line: GuideLine = proposal
     ? {
-      say: proposal.edit ? `${proposal.text.replace(' -> ', ' → ')}?` : `Add this change: "${proposal.text}"?`,
+      say: proposal.edit ? `${metalShown(proposal.text).replace(' -> ', ' → ')}?` : `Add this change: "${proposal.text}"?`,
       choices: [{ id: 'yes', label: 'Yes, add it' }, { id: 'no', label: 'No' }],
     }
     : {

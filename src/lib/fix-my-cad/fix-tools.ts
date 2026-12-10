@@ -101,7 +101,7 @@ export function createFixTools(screen: FixScreenControls): ToolRunner {
       case 'propose_request_edit': {
         const key = String(args.field ?? '');
         const field = Object.prototype.hasOwnProperty.call(RUBY_FIELD, key) ? RUBY_FIELD[key] : undefined;
-        if (!field) return refused('Only metal, size, weight or words.');
+        if (!field) return refused('Only piece, metal, dimensions, weight or words.');
         const shown = screen.proposeEdit(field, String(args.value ?? '').slice(0, 1600));
         if (shown.ok === false) return result(false, { error: shown.error, ...(shown.options ? { options: [...shown.options] } : {}) });
         return result(true, { card: shown.line, changed: false, added: false, say: 'Nothing is changed yet. Ask them to tap Yes or No.' });

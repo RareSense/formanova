@@ -1,20 +1,20 @@
 /**
  * Their original inputs, grouped (owner 2026-12-10: "no card ... group then stack
  * on one side"). On a desktop a slim column beside the piece: their pictures
- * stacked, the upload tile, then one short line each for piece, metal, size,
- * weight asked and their words. On a phone or tablet the same group is one strip
- * under the piece that swipes sideways.
+ * stacked, the upload tile, then one short line each for piece, metal,
+ * dimensions, weight asked and their words. On a phone or tablet the same group
+ * is one strip under the piece that swipes sideways.
  *
  * A tap on a picture opens it big in place of the piece, ready to draw on. A tap
  * on a line edits it in place (RequestLineEditor); a saved edit shows
- * "was -> now". A line with nothing given is not shown (size, words), so the
- * column never says "unknown". The piece type is shown only: Send carries none.
+ * "was -> now". A line with nothing given shows a one-word "Add", never
+ * "unknown"; their words are shown only when they wrote some.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Check, Diamond, Pencil } from 'lucide-react';
 import { useAuthenticatedImageState } from '@/hooks/useAuthenticatedImage';
 import type { RequestFacts } from '@/lib/fix-my-cad/facts';
-import { FIELD_LABEL, type EditField } from '@/lib/fix-my-cad/request-edit';
+import { FIELD_LABEL, metalShown, type EditField } from '@/lib/fix-my-cad/request-edit';
 import type { AddedPicture } from '@/lib/fix-my-cad/storage';
 import { RequestLineEditor } from './RequestLineEditor';
 
@@ -56,7 +56,9 @@ function Thumb({ url, label, open, onOpen }: { url: string; label: string; open:
   );
 }
 
-const EDITABLE: EditField[] = ['metal', 'size', 'weightAsked', 'words'];
+const EDITABLE: EditField[] = ['pieceType', 'metal', 'dimensions', 'weightAsked', 'words'];
+/** What a line shows: metal names without "(nickel)". */
+const shownValue = (field: EditField, value: string) => (field === 'metal' ? metalShown(value) : value);
 
 export function InputsColumn(props: InputsColumnProps) {
   const { facts, edits } = props;
@@ -87,8 +89,8 @@ export function InputsColumn(props: InputsColumnProps) {
     setSaved(field);
   };
 
-  // Metal and weight can be set even when none was asked for; size and words only change what is there.
-  const shown = EDITABLE.filter((field) => (edits[field] ?? facts[field]) || field === 'metal' || field === 'weightAsked');
+  // Every line can be set even when nothing was given, except their words, which only change what is there.
+  const shown = EDITABLE.filter((field) => field !== 'words' || (edits.words ?? facts.words));
 
   return (
     <aside
@@ -127,23 +129,17 @@ export function InputsColumn(props: InputsColumnProps) {
       />
 
       <ul aria-label="Your request" className="flex shrink-0 gap-3 lg:flex-col lg:gap-0">
-        {facts.pieceType && (
-          <li className={`${ITEM} flex h-16 w-28 flex-col justify-center px-3 lg:h-auto lg:px-1 lg:py-3`}>
-            <span className={LABEL}>Piece</span>
-            <span className="truncate text-sm">{facts.pieceType}</span>
-          </li>
-        )}
         {shown.map((field) => {
           const label = FIELD_LABEL[field];
-          const original = facts[field];
-          const now = edits[field] ?? original;
-          const changed = edits[field] !== undefined && edits[field] !== original;
+          const original = shownValue(field, facts[field]);
+          const now = shownValue(field, edits[field] ?? facts[field]);
+          const changed = edits[field] !== undefined && edits[field] !== facts[field];
           if (editing === field) {
             return (
               <li key={field} ref={open} className={`${ITEM} w-[min(20rem,calc(100vw-2rem))] p-3 lg:px-0`}>
                 <RequestLineEditor
                   field={field}
-                  current={now}
+                  current={edits[field] ?? facts[field]}
                   facts={facts}
                   onSave={(value) => save(field, value)}
                   onCancel={close}
@@ -154,7 +150,7 @@ export function InputsColumn(props: InputsColumnProps) {
           }
           const name = `Change ${label.toLowerCase()}: ${now || 'add'}${changed && original ? `, was ${original}` : ''}`;
           return (
-            <li key={field} className={`${ITEM} ${field === 'words' || changed ? 'w-60' : 'w-40'} lg:w-full`}>
+            <li key={field} className={`${ITEM} ${field === 'words' || field === 'dimensions' || changed ? 'w-52' : 'w-36'} lg:w-full`}>
               <button
                 type="button"
                 aria-label={name}
@@ -171,12 +167,14 @@ export function InputsColumn(props: InputsColumnProps) {
                     </span>
                   )}
                   <span className={`block text-sm ${field === 'words' ? 'line-clamp-2 break-words lg:line-clamp-3' : 'truncate'}`}>
-                    {now ? <span className={changed ? 'font-medium' : undefined}>{now}</span> : <span className="text-muted-foreground">Add</span>}
+                    {now
+                      ? <span className={changed ? 'font-medium' : undefined}>{now}</span>
+                      : <span className="mt-1 inline-flex border border-primary px-3 py-0.5 text-xs text-primary">Add</span>}
                   </span>
                 </span>
                 {saved === field
                   ? <span role="status" className="flex shrink-0 items-center gap-1 text-xs text-primary"><Check className="h-4 w-4" aria-hidden="true" /> Saved!</span>
-                  : <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                  : now && <Pencil className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
               </button>
             </li>
           );

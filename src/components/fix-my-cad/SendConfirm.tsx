@@ -40,10 +40,12 @@ const FAILURES: Record<string, string> = {
 };
 const GENERIC = `Your changes could not be sent. ${NOT_CHARGED} ${SAVED} Please try again.`;
 
-export function SendConfirm({ assetId, draft, send, sent, sessionId, onSent, onClose, onFinish }: {
+export function SendConfirm({ assetId, draft, originalWords = '', send, sent, sessionId, onSent, onClose, onFinish }: {
   /** The version being improved: the one this screen is open on. */
   assetId: string;
   draft: FixDraft;
+  /** Their words as first written: an edited piece or dimensions are added under them. */
+  originalWords?: string;
   send: FixSend;
   sent: boolean;
   /** The id of the Ruby conversation so far, when there was one. */
@@ -76,7 +78,7 @@ export function SendConfirm({ assetId, draft, send, sent, sessionId, onSent, onC
 
   const blocked = !send.improvable
     ? send.unavailableReason ?? 'This version cannot be improved.'
-    : sendLimitReason(draft)
+    : sendLimitReason(draft, originalWords)
       ?? (price === null ? 'The price could not be loaded, so nothing can be sent now. Try again in a moment.' : null);
 
   const start = async () => {
@@ -91,7 +93,7 @@ export function SendConfirm({ assetId, draft, send, sent, sessionId, onSent, onC
       }
       let notes;
       try {
-        notes = await buildFixRequest(draft, reference, sessionId());
+        notes = await buildFixRequest(draft, reference, sessionId(), originalWords);
       } catch {
         setProblem(`Your pictures could not be saved, so nothing was sent. ${NOT_CHARGED} ${SAVED} Please try again.`);
         return;

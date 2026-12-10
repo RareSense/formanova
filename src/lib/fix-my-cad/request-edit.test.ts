@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { RequestFacts } from './facts';
 import {
-  METAL_OPTIONS, applyEdit, editLine, readEdit, removeChange,
+  METAL_OPTIONS, PIECE_OPTIONS, RUBY_FIELD, applyEdit, editLine, metalShown, readEdit, removeChange,
 } from './request-edit';
 import { EMPTY_DRAFT, type FixDraft } from './storage';
 
 const FACTS: RequestFacts = {
-  words: 'a pear ring', pieceType: 'Ring', size: '', metal: '14K Yellow Gold', weightAsked: '6 g (+/- 10%)', weightMade: '5.1 g',
+  words: 'a pear ring', pieceType: 'Ring', dimensions: '', metal: '14K Yellow Gold', weightAsked: '6 g (+/- 10%)', weightMade: '5.1 g',
 };
 
 describe('request edits: only real values', () => {
@@ -34,18 +34,44 @@ describe('request edits: only real values', () => {
     expect(readEdit('weightAsked', '20000', FACTS).ok).toBe(false);
   });
 
-  it('takes size and words as written, trimmed, never empty or too long', () => {
-    expect(readEdit('size', '  US 7 ', FACTS)).toEqual({ ok: true, value: 'US 7' });
-    expect(readEdit('size', '', FACTS).ok).toBe(false);
-    expect(readEdit('size', 'x'.repeat(41), FACTS).ok).toBe(false);
+  it('takes dimensions as any text they write, trimmed, never empty or too long', () => {
+    expect(readEdit('dimensions', '  US 7, band 2 mm wide ', FACTS)).toEqual({ ok: true, value: 'US 7, band 2 mm wide' });
+    expect(readEdit('dimensions', '', FACTS).ok).toBe(false);
+    expect(readEdit('dimensions', 'x'.repeat(200), FACTS).ok).toBe(true);
+    expect(readEdit('dimensions', 'x'.repeat(201), FACTS).ok).toBe(false);
     expect(readEdit('words', 'a thinner pear ring', FACTS)).toEqual({ ok: true, value: 'a thinner pear ring' });
     expect(readEdit('words', 'x'.repeat(1501), FACTS).ok).toBe(false);
   });
 
   it('says a change as was -> now, and as added when nothing was given', () => {
     expect(editLine('metal', '14K Yellow Gold', '18K White Gold (nickel)')).toBe('Metal: 14K Yellow Gold -> 18K White Gold (nickel)');
-    expect(editLine('size', '', 'US 7')).toBe('Size: US 7 (added)');
+    expect(editLine('dimensions', '', 'US 7')).toBe('Dimensions: US 7 (added)');
+    expect(editLine('pieceType', 'Ring', 'Necklace')).toBe('Piece: Ring -> Necklace');
     expect(editLine('words', 'a pear ring', 'a thinner ring')).toBe('Words: "a pear ring" -> "a thinner ring"');
+  });
+});
+
+describe('piece type: only the site jewelry types', () => {
+  it('lists the Image-to-CAD types and takes one by label or value, case aside', () => {
+    expect(PIECE_OPTIONS).toEqual(['Ring', 'Necklace', 'Bracelet', 'Earring', 'Other']);
+    expect(readEdit('pieceType', 'necklace', FACTS)).toEqual({ ok: true, value: 'Necklace' });
+    expect(readEdit('pieceType', ' EARRING ', FACTS)).toEqual({ ok: true, value: 'Earring' });
+    const refused = readEdit('pieceType', 'tiara', FACTS);
+    expect(refused.ok).toBe(false);
+    expect(refused.ok === false && refused.options).toEqual(PIECE_OPTIONS);
+  });
+
+  it("maps Ruby's field names, piece and dimensions included, and no size", () => {
+    expect(RUBY_FIELD).toEqual({ metal: 'metal', piece: 'pieceType', dimensions: 'dimensions', weight: 'weightAsked', words: 'words' });
+  });
+});
+
+describe('metal names on screen', () => {
+  it('drops the (nickel) extra for display; the stored name stays exact', () => {
+    expect(metalShown('18K White Gold (nickel)')).toBe('18K White Gold');
+    expect(metalShown('Metal: 14K Yellow Gold -> 14K White Gold (nickel)')).toBe('Metal: 14K Yellow Gold -> 14K White Gold');
+    expect(metalShown('18K White Gold (palladium)')).toBe('18K White Gold (palladium)');
+    expect(metalShown('')).toBe('');
   });
 });
 

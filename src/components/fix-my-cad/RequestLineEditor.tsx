@@ -1,7 +1,8 @@
 /**
  * The inline editor for one line of the original request, with the same control
- * the request form uses: the grouped metal list, a number of grams for the
- * weight, text for the size (the form has no size picker) and their words.
+ * the request form uses: the jewelry types for the piece, the grouped metal
+ * list, a number of grams for the weight, any text for the dimensions (the form
+ * has no size field) and their words.
  * Save checks the value (request-edit.ts); Cancel or Escape leaves the line as
  * it was. While a metal is picked but not saved, the piece shows it (onPreview).
  */
@@ -12,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { RequestFacts } from '@/lib/fix-my-cad/facts';
-import { FIELD_LABEL, metalNamed, readEdit, type EditField } from '@/lib/fix-my-cad/request-edit';
+import { FIELD_LABEL, PIECE_OPTIONS, metalNamed, metalShown, readEdit, type EditField } from '@/lib/fix-my-cad/request-edit';
 import { ALLOY_GROUPS } from '@/lib/metal-weight/alloys';
 
 export interface RequestLineEditorProps {
@@ -43,7 +44,7 @@ export function RequestLineEditor({ field, current, facts, onSave, onCancel, onP
   };
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
-    if (e.key === 'Enter' && !e.shiftKey && field !== 'metal') { e.preventDefault(); save(); }
+    if (e.key === 'Enter' && !e.shiftKey && field !== 'metal' && field !== 'pieceType') { e.preventDefault(); save(); }
   };
   const pickMetal = (alloyId: string) => {
     setDraft(alloyId);
@@ -68,11 +69,23 @@ export function RequestLineEditor({ field, current, facts, onSave, onCancel, onP
                   <SelectItem key={alloy.id} value={alloy.id} className="font-body text-[14px]">
                     <span className="flex items-center gap-2">
                       <MaterialSphere category="metal" preview={appearanceForAlloy(alloy).preview} size={14} />
-                      {alloy.name}
+                      {metalShown(alloy.name)}
                     </span>
                   </SelectItem>
                 ))}
               </SelectGroup>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {field === 'pieceType' && (
+        <Select value={draft} onValueChange={(value) => { setDraft(value); setError(null); }}>
+          <SelectTrigger id={id} aria-label="New piece" className={FIELD}>
+            <SelectValue placeholder="Piece" />
+          </SelectTrigger>
+          <SelectContent className="z-[200]">
+            {PIECE_OPTIONS.map((piece) => (
+              <SelectItem key={piece} value={piece} className="font-body text-[14px]">{piece}</SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -95,12 +108,13 @@ export function RequestLineEditor({ field, current, facts, onSave, onCancel, onP
           <span className="shrink-0 text-sm text-muted-foreground">g</span>
         </div>
       )}
-      {field === 'size' && (
+      {field === 'dimensions' && (
         <Input
           id={id}
-          aria-label={`New ${label.toLowerCase()}`}
+          aria-label="New dimensions"
+          placeholder="US 7, 2 mm band"
           autoFocus
-          maxLength={40}
+          maxLength={200}
           value={draft}
           onChange={(e) => { setDraft(e.target.value); setError(null); }}
           className={FIELD}

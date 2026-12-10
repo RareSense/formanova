@@ -38,7 +38,7 @@ const controls = {
   showImageUpload: () => {}, proposeChange: () => {}, proposeEdit: () => ({ ok: false as const, error: 'x' }), openRequest: () => ({}), openSend: () => {}, openChanges: () => {}, rendered: async () => {},
 };
 const context = () => buildCallContext({
-  facts: { words: '', pieceType: '', size: '', metal: '', weightAsked: '', weightMade: '' },
+  facts: { words: '', pieceType: '', dimensions: '', metal: '', weightAsked: '', weightMade: '' },
   edits: {}, version: {}, versionName: 'V1', photos: [], pictures: [], changes: [], priceCredits: null, creditsAvailable: null,
 });
 

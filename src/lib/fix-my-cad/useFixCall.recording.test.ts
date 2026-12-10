@@ -46,7 +46,7 @@ const engine = {
   appendInstruction: vi.fn(() => true), sendUserText: vi.fn(() => true), toggleMute: vi.fn(), endAfterGoodbye: vi.fn(),
 };
 const context = () => buildCallContext({
-  facts: { words: '', pieceType: '', size: '', metal: '', weightAsked: '', weightMade: '' },
+  facts: { words: '', pieceType: '', dimensions: '', metal: '', weightAsked: '', weightMade: '' },
   edits: {}, version: {}, versionName: 'V1', photos: [], pictures: [], changes: [], priceCredits: null, creditsAvailable: null,
 });
 const controls = {

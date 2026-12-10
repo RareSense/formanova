@@ -14,7 +14,7 @@ export interface FixChange {
   picture: string | null;
   source: 'view' | 'photo' | 'words';
   /** Set when the change is an edit of one request line (request-edit.ts); removing it puts the line back. */
-  field?: 'metal' | 'size' | 'weightAsked' | 'words';
+  field?: 'pieceType' | 'metal' | 'dimensions' | 'weightAsked' | 'words';
 }
 
 export interface AddedPicture {
