@@ -141,7 +141,7 @@ export function FixChat(props: FixChatProps) {
           <Button
             type="button"
             variant="ghost"
-            aria-label="Close Improve My CAD"
+            aria-label="Close Revise My CAD"
             onClick={onBack}
             className="absolute left-2 top-2 h-11 rounded-none px-4 font-mono text-[10px] uppercase tracking-[0.2em]"
           >
@@ -168,7 +168,7 @@ export function FixChat(props: FixChatProps) {
           <Button
             type="button"
             variant="ghost"
-            aria-label="Close Improve My CAD"
+            aria-label="Close Revise My CAD"
             title="Close"
             onClick={onBack}
             className="h-11 w-11 shrink-0 rounded-none p-0"

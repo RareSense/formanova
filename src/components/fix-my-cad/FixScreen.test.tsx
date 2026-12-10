@@ -264,7 +264,7 @@ describe('FixScreen', () => {
   it('closes from the one Back control', async () => {
     const onClose = vi.fn();
     await open({ onClose });
-    await press('Close Improve My CAD');
+    await press('Close Revise My CAD');
     expect(onClose).toHaveBeenCalledOnce();
   });
 
