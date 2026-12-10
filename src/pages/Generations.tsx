@@ -141,7 +141,7 @@ export default function Generations() {
       setGlobalLoading(false);
       if (!cached) setError('Request timed out. Please try again.');
       controller.abort();
-    }, 15000);
+    }, 45000);
 
     (async () => {
       try {

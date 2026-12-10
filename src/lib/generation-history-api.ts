@@ -117,6 +117,8 @@ function extractOutputAssetName(workflow: any): string | null {
 const HISTORY_PAGE_LIMIT = 100;
 /** Safety stop so a misbehaving backend can't loop forever (100 × 100 = 10k runs). */
 const HISTORY_MAX_PAGES = 100;
+/** Pages asked for at the same time after the first. */
+const HISTORY_PARALLEL_PAGES = 6;
 
 /**
  * List ALL of the authenticated user's workflows, newest first, by walking
@@ -124,10 +126,18 @@ const HISTORY_MAX_PAGES = 100;
  */
 export async function listAllMyWorkflows(): Promise<WorkflowSummary[]> {
   const all: WorkflowSummary[] = [];
-  for (let page = 0; page < HISTORY_MAX_PAGES; page++) {
-    const batch = await listMyWorkflows(HISTORY_PAGE_LIMIT, page * HISTORY_PAGE_LIMIT);
-    all.push(...batch);
-    if (batch.length < HISTORY_PAGE_LIMIT) break;
+  const first = await listMyWorkflows(HISTORY_PAGE_LIMIT, 0);
+  all.push(...first);
+  if (first.length < HISTORY_PAGE_LIMIT) return all;
+  // Later pages are asked for a few at a time, not one after another: an account with 1,700 runs
+  // took ~23 s page by page and hit the Generations page's time limit (2026-12-10).
+  for (let page = 1; page < HISTORY_MAX_PAGES; page += HISTORY_PARALLEL_PAGES) {
+    const pages = Array.from({ length: Math.min(HISTORY_PARALLEL_PAGES, HISTORY_MAX_PAGES - page) }, (_, i) => page + i);
+    const batches = await Promise.all(pages.map((p) => listMyWorkflows(HISTORY_PAGE_LIMIT, p * HISTORY_PAGE_LIMIT)));
+    for (const batch of batches) {
+      all.push(...batch);
+      if (batch.length < HISTORY_PAGE_LIMIT) return all;
+    }
   }
   return all;
 }
