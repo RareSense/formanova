@@ -22,6 +22,8 @@ import { RequestLineEditor } from './RequestLineEditor';
 
 export interface InputsColumnProps {
   photos: string[];
+  /** Their original inputs are still being looked up, or could not be found. */
+  status?: 'loading' | 'ready' | 'failed';
   pictures: AddedPicture[];
   /** The picture open in place of the piece, if any. */
   openUrl: string | null;
@@ -110,6 +112,8 @@ export function InputsColumn(props: InputsColumnProps) {
       data-testid="inputs-column"
       className="flex shrink-0 items-stretch gap-3 overflow-x-auto overscroll-x-contain border-t border-border bg-background p-3 lg:w-60 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:overflow-x-hidden lg:border-l lg:border-t-0 lg:p-4"
     >
+      {props.status === 'loading' && <p role="status" className="shrink-0 self-center text-sm text-muted-foreground lg:self-auto">Loading your inputs…</p>}
+      {props.status === 'failed' && <p role="status" className="shrink-0 self-center text-sm text-muted-foreground lg:self-auto">Couldn't load your inputs.</p>}
       <div role="list" aria-label="Your pictures" className="flex shrink-0 gap-3 lg:flex-col">
         {props.photos.map((url, i) => {
           const gone = props.removed?.includes(i) ?? false;
