@@ -63,6 +63,16 @@ export function isFixMyCadSendEnabled(): boolean {
 }
 
 /**
+ * The "Mark it up" option of Revise My CAD (no call: pins and notes on the piece).
+ * Owner: the FormaNova founder. Reason: built, but the owner has not decided on the
+ * second option yet (2026-12-10), so the popup offers only "Talk to AI". Remove when
+ * the owner picks the second option. Off unless VITE_FIX_MY_CAD_NO_CALL is exactly "true".
+ */
+export function isFixMyCadNoCallEnabled(): boolean {
+  return import.meta.env.VITE_FIX_MY_CAD_NO_CALL === 'true';
+}
+
+/**
  * Image to 3D shipped publicly — the flag was removed per its own removal
  * condition and the history section renders for everyone.
  * VITE_IMAGE_TO_CAD_ALLOWLIST_EMAILS is no longer read and can be dropped
