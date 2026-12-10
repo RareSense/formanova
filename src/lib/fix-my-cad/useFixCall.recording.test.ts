@@ -84,14 +84,14 @@ describe('recording the Improve call', () => {
     expect(recorder.setUploader).toHaveBeenCalledWith({ workflowId: 'wf-fix-1', callId });
   });
 
-  it('saves the call with the finished recording once the audio is stopped', async () => {
+  it('saves the call the moment it ends, with the audio so far, without waiting for the last upload', async () => {
     const onRecord = vi.fn();
+    recorder.stop.mockImplementationOnce(() => new Promise<RecordingSummary>(() => {})); // the last upload never finishes
     const hook = await open(onRecord);
     await act(async () => { hook.result.current.end(); });
-    await act(async () => {});
     expect(recorder.stop).toHaveBeenCalledOnce();
     expect(onRecord).toHaveBeenCalledOnce();
-    expect(onRecord.mock.calls[0][0]).toMatchObject({ mode: 'voice', recording: SUMMARY });
+    expect(onRecord.mock.calls[0][0]).toMatchObject({ mode: 'voice', recording: { final_sha256: null, duration_ms: 4000 } });
   });
 
   it('a tab closed mid-call sends the newest audio and keeps the recording so far', async () => {

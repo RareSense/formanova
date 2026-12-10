@@ -50,20 +50,37 @@ export function buildFixCallRecord(
   };
 }
 
+/** Browsers refuse a keepalive request over 64 KB; under it the save survives a reload. */
+const KEEPALIVE_LIMIT = 60_000;
+
 async function save(payload: Record<string, unknown>, opts: { keepalive?: boolean } = {}): Promise<void> {
   // The local Ruby service keeps no records.
   if (isRubyDevMode()) return;
+  const body = JSON.stringify({ payload, return_nodes: ['clean'] });
   const res = await authenticatedFetch(`/api/run/state/${FIX_POST_CALL_WORKFLOW}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ payload, return_nodes: ['clean'] }),
-    keepalive: opts.keepalive,
+    body,
+    // Every save goes out with keepalive when it fits: a page reloaded right after the call still sends it (staging, 5-minute call lost).
+    keepalive: opts.keepalive ?? body.length < KEEPALIVE_LIMIT,
   });
   if (!res.ok) throw new Error('fix_call_not_saved');
 }
 
+/** Whether the server already has this call (a reload before the answer came back), as the sales saver asks. */
+async function alreadySaved(payload: Record<string, unknown>): Promise<boolean> {
+  const id = payload.call_session_id;
+  if (isRubyDevMode() || typeof id !== 'string' || !id) return false;
+  const res = await authenticatedFetch(`/api/history/workflows/me?workflow_name=${FIX_POST_CALL_WORKFLOW}&limit=20&offset=0`);
+  if (!res.ok) return false;
+  const data = await res.json();
+  const runs = (Array.isArray(data) ? data : (data?.workflows ?? [])) as { status?: string; input?: Record<string, unknown> }[];
+  return runs.some((r) => (r.status === 'running' || r.status === 'completed') && r.input?.call_session_id === id);
+}
+
 const deps: SaveDeps = {
   save,
+  alreadySaved,
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   // The shared saver names one key; here it is swapped for our own.
   storage: () => {
@@ -80,6 +97,24 @@ const deps: SaveDeps = {
   },
 };
 
-export const saveFixCall = (owner: string, record: Record<string, unknown>) => saveCallRecord(owner, record, deps);
-export const saveFixCallOnPageHide = (owner: string, record: Record<string, unknown>) => saveOnPageHide(owner, record, deps);
+/** Conversations already sent from this page: one save per session id (a failed one is retried from the local copy). */
+const sent = new Set<string>();
+const first = (record: Record<string, unknown>) => {
+  const id = String(record.call_session_id ?? '');
+  if (!id) return true;
+  if (sent.has(id)) return false;
+  sent.add(id);
+  return true;
+};
+
+/** Saves at once (with retries, kept on the device until the server has it). False when this session was already sent. */
+export const saveFixCall = async (owner: string, record: Record<string, unknown>) => (
+  first(record) ? saveCallRecord(owner, record, deps) : false
+);
+/** The page is closing: the same save, with keepalive, once per session id. */
+export const saveFixCallOnPageHide = (owner: string, record: Record<string, unknown>) => {
+  if (first(record)) saveOnPageHide(owner, record, deps);
+};
+/** Whether this session was already sent from this page. */
+export const fixCallSent = (sessionId: string) => sent.has(sessionId);
 export const retryFixCalls = (owner: string) => retryUnsavedCalls(owner, deps);
