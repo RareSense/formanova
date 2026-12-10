@@ -77,8 +77,10 @@ export function EndSubmitPopup({ submit, price, onNoThanks, onDone }: {
         className="z-[120] w-full max-w-[480px] border-2 border-[hsl(var(--formanova-hero-accent))] px-8 pb-8 pt-10 text-center shadow-none max-sm:bottom-0 max-sm:top-auto max-sm:translate-y-0 max-sm:border-x-0 max-sm:border-b-0 sm:w-[calc(100%-2rem)] sm:rounded-none"
       >
         <DialogTitle asChild>
-          <h2 className="text-xl font-medium leading-snug text-foreground">{sent ? SUBMIT_WORDS.done : 'Submit your changes?'}</h2>
+          <h2 className="sr-only">Submit your changes</h2>
         </DialogTitle>
+        {/* One short line, like the Revise popup's. */}
+        <p className="text-xl font-medium leading-snug text-foreground">{sent ? SUBMIT_WORDS.done : 'Submit your changes?'}</p>
         {!sent && <p className="text-base text-foreground">{costLine(count, shownPrice)}</p>}
         {state.kind === 'off' && <p className="text-sm text-muted-foreground">{SUBMIT_WORDS.off} {SUBMIT_WORDS.saved}</p>}
         {state.kind === 'blocked' && <p className="text-sm text-muted-foreground">{state.reason} {SUBMIT_WORDS.saved}</p>}
