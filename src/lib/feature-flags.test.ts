@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isCadUploadEnabled, isFixMyCadNoCallEnabled, isFixMyCadSendEnabled, isWeightStlEnabled } from './feature-flags';
+import { isCadUploadEnabled, isFixMyCadEnabled, isFixMyCadNoCallEnabled, isFixMyCadSendEnabled, isWeightStlEnabled } from './feature-flags';
 
 describe('CAD rollout allowlists', () => {
   afterEach(() => {
@@ -74,5 +74,25 @@ describe('Revise My CAD no-call flag', () => {
   it('is on only for "true"', () => {
     vi.stubEnv('VITE_FIX_MY_CAD_NO_CALL', 'true');
     expect(isFixMyCadNoCallEnabled()).toBe(true);
+  });
+});
+
+describe('Revise My CAD visibility (VITE_FIX_MY_CAD_ALLOWLIST_EMAILS)', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  it('a list of emails shows it only to them', () => {
+    vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', 'a@example.com');
+    expect(isFixMyCadEnabled('a@example.com')).toBe(true);
+    expect(isFixMyCadEnabled('b@example.com')).toBe(false);
+  });
+
+  it('"*" shows it to every signed-in user, never to a signed-out one', () => {
+    vi.stubEnv('VITE_FIX_MY_CAD_ALLOWLIST_EMAILS', '*');
+    expect(isFixMyCadEnabled('anyone@example.com')).toBe(true);
+    expect(isFixMyCadEnabled(null)).toBe(false);
+  });
+
+  it('is off when the variable is absent', () => {
+    expect(isFixMyCadEnabled('a@example.com')).toBe(false);
   });
 });
