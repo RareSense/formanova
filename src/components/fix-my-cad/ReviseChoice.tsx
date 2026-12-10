@@ -57,7 +57,7 @@ export function ReviseChoice({ onPick, onClose, admin = false }: {
         )}
       >
         <DialogTitle asChild>
-          <h2 className="pr-10 font-display text-3xl leading-tight tracking-wide">{two ? REVISE_WORDS.title : REVISE_WORDS.titleOne}</h2>
+          <h2 className="pr-10 font-display text-3xl leading-tight tracking-wide sm:text-4xl">{two ? REVISE_WORDS.title : REVISE_WORDS.titleOne}</h2>
         </DialogTitle>
         <div className={cn('mt-6 grid gap-4', two && 'sm:grid-cols-2')}>
           {cards.map(({ mode, Icon, variant, title, line, button }) => (
