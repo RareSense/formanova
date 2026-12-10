@@ -29,7 +29,7 @@ export function ReviseChoice({ onPick, onClose }: { onPick: (mode: ReviseMode) =
         aria-describedby={undefined}
         // No focus ring on a button when it opens (as Done For You); Tab still shows it.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        className="max-w-[420px] border-2 border-[hsl(var(--formanova-hero-accent))] p-8 text-center"
+        className="w-[calc(100%-2rem)] max-w-[420px] border-2 border-[hsl(var(--formanova-hero-accent))] p-8 text-center"
       >
         <DialogTitle asChild>
           <h2 className="font-display text-3xl leading-tight tracking-wide sm:text-4xl">{REVISE_WORDS.title}</h2>
