@@ -303,6 +303,7 @@
     {"text": "I can't promise Friday."},
     {"text": "I can't say it will be ready by tomorrow."},
     {"text": "Your request is in the queue.", "state": {"sent": true}},
+    {"text": "Submitted. Your CAD is in the queue.", "state": {"sent": true}},
     {"text": "Your request is in the queue. Work on it starts as the queue clears, it is typically ready within 24 hours, you'll get an email with the link, and you can safely close the tab.", "state": {"sent": true}},
     {"text": "An improvement costs 140 credits. Do you want to submit now for improvement?"},
     {"text": "Sending isn't available yet, and your changes are saved."},
