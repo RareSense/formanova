@@ -23,6 +23,7 @@ import { FixStage, type FixStageHandle, type Still } from './FixStage';
 import { MarkSurface, type SurfaceTool } from './MarkSurface';
 import { MarkTools } from './MarkTools';
 import { SendConfirm, type FixSend } from './SendConfirm';
+import { clearedDraft } from '@/lib/fix-my-cad/storage';
 import { useFixDraft } from './useFixDraft';
 
 export interface NoCallScreenProps {
@@ -312,7 +313,7 @@ export function NoCallScreen(props: NoCallScreenProps) {
               sessionId={() => undefined}
               onSent={() => {
                 setSent(true);
-                update((d) => ({ ...d, changes: [], pictures: [], edits: {} }));
+                update(clearedDraft);
               }}
               onClose={() => setSending(false)}
               onFinish={() => { setSending(false); leave(); }}

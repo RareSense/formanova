@@ -11,6 +11,7 @@ import { authenticatedFetch } from '@/lib/authenticated-fetch';
 import { startImproveFromVersion } from '@/lib/cad-versions-api';
 import type { ToolRunner } from '@/lib/ruby-call/delegation';
 import type { CallCallbacks, StartOptions, WebRTCCall } from '@/lib/ruby-call/webrtc-call';
+import { MemoryRouter } from 'react-router-dom';
 import { FixScreen, type FixScreenProps } from './FixScreen';
 import { STILL_MS } from './FixStage';
 
@@ -79,7 +80,7 @@ const props = (fail = false): FixScreenProps => ({
 const settle = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 80)); }); };
 /** Opens the screen; with `view`, Ruby has opened the 3D view (after their yes). */
 const open = async (fail = false, view = true) => {
-  const rendered = render(<FixScreen {...props(fail)} />);
+  const rendered = render(<MemoryRouter><FixScreen {...props(fail)} /></MemoryRouter>);
   // Twice: act applies the loaded draft at its end, and only then is the call started.
   await settle();
   await settle();
@@ -131,7 +132,7 @@ describe('Improve My CAD on the call', () => {
   // Seen on the v7 shots: while the version loads (call not dialled yet), the card showed the old typed explainer.
   it('shows no explainer text on the card while the call waits to start', async () => {
     const p = props();
-    render(<FixScreen {...p} voice={{ ...p.voice, ready: false }} />);
+    render(<MemoryRouter><FixScreen {...p} voice={{ ...p.voice, ready: false }} /></MemoryRouter>);
     await settle();
     expect(screen.getByRole('combobox', { name: 'Language' })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/This is your ring|Turn it to the part/);
@@ -177,15 +178,17 @@ describe('Improve My CAD on the call', () => {
     expect(document.body.style.overflow).not.toBe('hidden');
   });
 
-  it('asks once to submit before End with changes not submitted; Not now then ends, changes kept', async () => {
+  it('asks once in a popup before End with changes not submitted (sending off: says so); OK then ends, changes kept', async () => {
     await open();
     await tool('propose_change', { text: 'thinner band' });
     await press('Yes, add it');
     await settle();
     await press('End call');
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: 'Submit my changes' })).toBeTruthy();
-    expect(engine.notes.some((n) => n.includes('pressed End call with 1 change not submitted'))).toBe(true);
+    const popup = screen.getByTestId('end-submit-popup');
+    expect(popup.textContent).toMatch(/Submit your changes\?/);
+    expect(popup.textContent).toMatch(/Submitting is not open yet/);
+    expect(engine.notes.some((n) => n.includes('ending the call with 1 change not submitted'))).toBe(true);
     await press('OK');
     await settle();
     expect(onClose).toHaveBeenCalledOnce();
@@ -286,8 +289,11 @@ describe('Improve My CAD on the call', () => {
     const mine = screen.getByRole('dialog', { name: 'My changes' });
     // On the call the send step is Ruby's to open, never a button of its own.
     expect(within(mine).queryByRole('button', { name: 'Submit my changes' })).toBeNull();
+    await press('Close');
     expect(await tool('open_send_confirm')).toMatchObject({ ok: true, open_sheet: 'send', sent: false });
-    expect(screen.getByRole('dialog', { name: 'Submit my changes' })).toBeTruthy();
+    // Owner 2026-12-11: the send step is a card in her chat, not a panel.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(within(screen.getByTestId('fix-chat')).getByTestId('submit-card')).toBeTruthy();
   });
 
   it('shows tools only when asked and reports the real screen', async () => {

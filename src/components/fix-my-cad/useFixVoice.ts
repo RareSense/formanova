@@ -327,7 +327,7 @@ export function useFixVoice(screen: VoiceScreen) {
   // The one thing Ruby may say about the queue is told to her only after a real send.
   const wasSent = useRef(screen.sent);
   useEffect(() => {
-    if (screen.sent && !wasSent.current && active) note('The changes were submitted to improve their CAD and the price was charged. The user tapped Yes, submit.');
+    if (screen.sent && !wasSent.current && active) note('The user tapped Yes, submit. The changes were submitted and the price was charged. Say only: "Submitted. Your CAD is in the queue."');
     wasSent.current = screen.sent;
   }, [screen.sent, active, note]);
 

@@ -22,8 +22,9 @@ import {
   trackFixCadChangeAdded, trackFixCadChangeDeclined, trackFixCadClosed,
   trackFixCadOpened, trackFixCadPictureAdded, trackFixCadSendClicked,
 } from '@/lib/posthog-events';
-import { ChangesSheet, SendSheet } from './ChangeSheets';
-import { SendConfirm, type FixSend } from './SendConfirm';
+import { ChangesSheet } from './ChangeSheets';
+import { EndSubmitPopup, SubmitCard } from './SubmitCard';
+import { changesLabel, useFixSubmit, type FixSend } from './useFixSubmit';
 import { FixStage, type FixStageHandle, type Still } from './FixStage';
 import { FixChat } from './FixChat';
 import { InputsColumn } from './InputsColumn';
@@ -33,7 +34,7 @@ import { RUBY_DESK_FRAME } from '@/components/sales/RubyCallParts';
 import { mergeThreads, type ChatMessage } from '@/lib/fix-my-cad/chat';
 import { useCallLanguages } from '@/lib/ruby-call/call-languages';
 import bundledLanguages from '@/lib/ruby-call/languages.json';
-import type { FixChange } from '@/lib/fix-my-cad/storage';
+import { clearedDraft, type FixChange } from '@/lib/fix-my-cad/storage';
 import type { Annotation } from './AnnotationBubble';
 import { MarkSurface, type SurfaceTool } from './MarkSurface';
 import { MarkTools } from './MarkTools';
@@ -61,8 +62,6 @@ export interface FixScreenProps {
 
 export type { FixSend };
 
-/** What the typed guide says once the improve has started; the scripted lines never mention the queue before. */
-const SENT_LINE = { say: 'Submitted to improve your CAD.', choices: [] as { id: never; label: string }[] };
 const LANGUAGES = bundledLanguages.map((l) => ({ code: l.code, name: l.name }));
 /** Her last line asks about the 3D view: the screen offers a Yes button too. */
 const ASKS_VIEW = /\b3\s?-?d\b[^?]*\?/i;
@@ -177,8 +176,11 @@ export function FixScreen(props: FixScreenProps) {
   /** A marked picture shown big, and the last one deleted (for Undo). */
   const [big, setBig] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<{ change: FixChange; index: number; n: number } | null>(null);
-  /** End was pressed with changes not submitted: the submit step is up; closing it ends the call. */
-  const [endAfterSheet, setEndAfterSheet] = useState(false);
+  /** The submit card in the chat, and when it was opened (its place in the thread); null = not shown. */
+  const [submitAt, setSubmitAt] = useState<number | null>(null);
+  /** The end-of-call popup (End, X or her goodbye with unsent changes); asked once. */
+  const [ending, setEnding] = useState(false);
+  const asked = useRef(false);
   const draftSaved = loaded && (status === null || /are saved/.test(status));
 
   /** Ruby's screen actions; set further down, once every helper it uses exists. */
@@ -199,10 +201,11 @@ export function FixScreen(props: FixScreenProps) {
     marking: Boolean(marking),
     markCount: marks.length,
     more,
-    sheet,
+    // The submit step is the chat card, not a panel; Ruby still reads it as the open 'send' step.
+    sheet: sheet ?? (submitAt !== null && !sent ? 'send' : null),
     sendAvailable: Boolean(props.send?.improvable),
     sent,
-    setSheet,
+    setSheet: (next) => (next === 'send' ? openSubmit() : setSheet(next)),
     setMore,
     setTool,
     setThick,
@@ -227,6 +230,32 @@ export function FixScreen(props: FixScreenProps) {
     add: (text) => { void addChange(text); },
     applyEdit: (field, value) => saveEdit(field, value),
   });
+
+  /** The submit card, at the end of the chat. Ruby's open_send_confirm and the typed guide's button both open it. */
+  function openSubmit() {
+    setSubmitAt((at) => at ?? Date.now());
+  }
+  const submit = useFixSubmit({
+    assetId: props.assetId,
+    draft,
+    originalWords: props.facts.words,
+    send: props.send,
+    sent,
+    sessionId: ruby.sessionId,
+    onSent: () => {
+      setSent(true);
+      openSubmit();
+      // Submitted: nothing is left unsent, so the CAD's button no longer says Draft.
+      update(clearedDraft);
+    },
+  });
+  /** The cost the card shows: the live price, never typed in (with sending off, the price Ruby was given). */
+  const cost = props.send?.priceCredits ?? (props.voice?.ready ? props.voice.priceCredits : null);
+  const notNow = () => {
+    setSubmitAt(null);
+    submit.clearProblem();
+    ruby.tell('The user tapped Not now on the submit card. Nothing was sent or charged. Their changes stay saved as a draft.');
+  };
 
   /** One request line changed (their Save or their Yes on Ruby's card): kept, listed once, told to Ruby. */
   function saveEdit(field: EditField, value: string) {
@@ -305,6 +334,8 @@ export function FixScreen(props: FixScreenProps) {
   }, [loaded]);
 
   const count = draft.changes.length;
+  /** Changes not submitted: ending asks once, in the popup. */
+  const unsent = !sent && count > 0;
   const close = () => setSheet(null);
   const left = useRef(false);
   const leave = () => {
@@ -324,28 +355,34 @@ export function FixScreen(props: FixScreenProps) {
   // Her Yes button: when she asked about the 3D view, or when no call is going (nobody to ask).
   const offerView = intro && (ASKS_VIEW.test(lastRuby?.text ?? '') || callStatus === 'failed' || callStatus === 'ended');
 
+  /** With unsent changes, ending asks first (once): the popup. True when it is up. */
+  const askFirst = () => {
+    if (!unsent || asked.current) return false;
+    if (!ending) {
+      setEnding(true);
+      ruby.tell(`The user is ending the call with ${changesLabel(count)} not submitted. A popup asks them to submit (Revise) or not (No thanks). Do not ask again; wait for their tap.`);
+    }
+    return true;
+  };
+  /** Back / X: the popup first when changes are unsent. */
+  const exit = () => { if (!askFirst()) leave(); };
+  /** The popup was answered: never asked again, and the screen closes (the changes stay as a Draft unless submitted). */
+  const answered = () => {
+    asked.current = true;
+    setEnding(false);
+    if (callStatus === 'live') ruby.call.end();
+    leave();
+  };
+
   // The call ended after it was answered (End, or Ruby's goodbye): the screen closes with it, back to the CAD page.
   const wasLive = useRef(false);
   useEffect(() => {
     if (callStatus === 'live') wasLive.current = true;
-    if (callStatus === 'ended' && wasLive.current && !left.current) leave();
+    if (callStatus === 'ended' && wasLive.current && !left.current && !askFirst()) leave();
   });
-  // Closing the submit step that End opened ends the call (submitted or not).
-  useEffect(() => {
-    if (endAfterSheet && sheet !== 'send') {
-      setEndAfterSheet(false);
-      ruby.call.end();
-    }
-  }, [endAfterSheet, sheet, ruby.call]);
-  /** End: with changes not submitted, the submit step comes first (once); Ruby is told. */
+  /** End: with changes not submitted, the popup comes first; otherwise the call ends. */
   const endCall = () => {
-    if (count && !sent && !endAfterSheet) {
-      setViewOpen(true);
-      setSheet('send');
-      setEndAfterSheet(true);
-      ruby.tell(`The user pressed End call with ${count} change${count === 1 ? '' : 's'} not submitted. The submit step is open. Ask once if they want to submit them; if not, they stay saved.`);
-      return;
-    }
+    if (askFirst()) return;
     ruby.call.end();
   };
 
@@ -424,8 +461,9 @@ export function FixScreen(props: FixScreenProps) {
         startMarking(null);
         return { ok: true };
       case 'close_panel':
-        if (!sheet) return { ok: false, error: 'No panel is open.' };
-        setSheet(null);
+        if (sheet) setSheet(null);
+        else if (submitAt !== null && !sent) setSubmitAt(null);
+        else return { ok: false, error: 'No panel is open.' };
         return { ok: true };
       case 'close_big_picture':
         if (!big) return { ok: false, error: 'No picture is shown big.' };
@@ -563,7 +601,8 @@ export function FixScreen(props: FixScreenProps) {
           status={status}
           onSend={ruby.active ? undefined : () => {
             trackFixCadSendClicked({ changes: count, pictures: draft.pictures.length });
-            setSheet('send');
+            close();
+            openSubmit();
           }}
           onRemove={(id) => {
             update((d) => removeChange(d, id));
@@ -572,31 +611,14 @@ export function FixScreen(props: FixScreenProps) {
           onClose={close}
         />
       )}
-      {sheet === 'send' && (props.send ? (
-        <SendConfirm
-          assetId={props.assetId}
-          draft={draft}
-          originalWords={props.facts.words}
-          send={props.send}
-          sent={sent}
-          sessionId={ruby.sessionId}
-          onSent={() => {
-            setSent(true);
-            // The request is with the team now: the saved draft is not a second, unsent copy.
-            update((d) => ({ ...d, changes: [], pictures: [], edits: {} }));
-          }}
-          onClose={close}
-          onFinish={() => { close(); props.onClose(); }}
-        />
-      ) : <SendSheet count={count} onClose={close} />)}
       </section>
 
       <FixChat
         intro={intro}
-        onBack={leave}
+        onBack={exit}
         label={ruby.subtitle ?? (props.voice ? 'Ruby · AI' : TYPED_ONLY)}
         messages={chat}
-        tail={sent ? SENT_LINE : ruby.active ? ruby.tail : props.voice && (callStatus === 'idle' || callStatus === 'connecting') ? null : guideLine(guide, props.jewelryType, count)}
+        tail={sent ? null : ruby.active ? ruby.tail : props.voice && (callStatus === 'idle' || callStatus === 'connecting') ? null : guideLine(guide, props.jewelryType, count)}
         notice={(ruby.active ? ruby.warning : ruby.waiting ?? notice) ?? (status && SAVE_PROBLEM.test(status) ? status : null)}
         call={props.voice && ruby.call}
         onEnd={endCall}
@@ -614,6 +636,7 @@ export function FixScreen(props: FixScreenProps) {
         onUndoDelete={undoDelete}
         big={big}
         onBig={setBig}
+        card={submitAt === null ? null : { at: submitAt, node: <SubmitCard submit={submit} price={cost} onNotNow={notNow} /> }}
         onChoose={(id) => (ruby.active ? ruby.choose(id) : tell({ type: 'choose', id }))}
         onType={(text) => {
           const went = ruby.say(text);
@@ -621,6 +644,7 @@ export function FixScreen(props: FixScreenProps) {
           else if (went === 'lost') setNotice('That did not reach Ruby. Try again.');
         }}
       />
+      {ending && <EndSubmitPopup submit={submit} price={cost} onNoThanks={answered} onDone={answered} />}
     </div>,
     document.body,
   );

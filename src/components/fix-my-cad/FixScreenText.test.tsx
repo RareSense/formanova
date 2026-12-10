@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startImproveFromVersion } from '@/lib/cad-versions-api';
 import type { FixTextAnswer, FixTextRequest } from '@/lib/fix-my-cad/fix-text-api';
 import type { CallCallbacks, StartOptions, WebRTCCall } from '@/lib/ruby-call/webrtc-call';
+import { MemoryRouter } from 'react-router-dom';
 import { FixScreen, type FixScreenProps } from './FixScreen';
 
 // Each test mounts the whole screen; slow on a busy full run.
@@ -48,7 +49,7 @@ const props: FixScreenProps = {
 
 const settle = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 90)); }); };
 const open = async () => {
-  const view = render(<FixScreen {...props} />);
+  const view = render(<MemoryRouter><FixScreen {...props} /></MemoryRouter>);
   await settle();
   await settle();
   return view;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EMPTY_DRAFT, loadDraft, saveDraft } from './storage';
+import { EMPTY_DRAFT, clearedDraft, hasLocalDraft, loadDraft, saveDraft } from './storage';
 
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
 
@@ -34,5 +34,14 @@ describe('hasLocalDraft', () => {
     await saveDraft('u', 'a', { ...EMPTY_DRAFT, removedPhotos: [0] });
     expect(hasLocalDraft('u', 'a')).toBe(true);
     expect(hasLocalDraft(null, 'a')).toBe(false);
+  });
+
+  // Owner 2026-12-11: after a submit the button must not say Draft (removed photos used to keep it on).
+  it('a submitted draft is cleared of everything that shows Draft, removed photos included', async () => {
+    const draft = { ...EMPTY_DRAFT, changes: [{ id: 'c1', text: 'thicker', marks: [], picture: null, source: 'words' as const }] };
+    await saveDraft('u1', 'a1', { ...draft, pictures: [{ id: 'p', src: 'x', note: '' }], edits: { metal: '18K' }, removedPhotos: [0] });
+    expect(hasLocalDraft('u1', 'a1')).toBe(true);
+    await saveDraft('u1', 'a1', clearedDraft({ ...draft, removedPhotos: [0] }));
+    expect(hasLocalDraft('u1', 'a1')).toBe(false);
   });
 });
