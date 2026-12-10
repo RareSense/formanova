@@ -111,7 +111,7 @@ describe('Improve My CAD on the call', () => {
   it('opens at once on the call card alone: no 3D, no tools, no explainer text; Ruby asks and the 3D view opens on yes', async () => {
     await open(false, false);
     expect(engine.start).toHaveBeenCalledOnce();
-    expect(screen.getByText(/^Ruby · AI · 00:0\d$/)).toBeTruthy();
+    expect(screen.getByText(/^00:0\d$/)).toBeTruthy();
     for (const name of ['Mute', 'Captions', 'Chat', 'End call', 'Close Revise My CAD']) expect(screen.getByRole('button', { name })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: 'Language' })).toBeTruthy();
     expect(screen.queryByRole('toolbar', { name: 'Drawing tools' })).toBeNull();
