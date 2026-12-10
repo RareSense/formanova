@@ -1,88 +1,45 @@
 /**
- * The Revise My CAD popup (owner 2026-12-10, from the owner's reference layout, in
- * the site's own fonts and buttons): a heading, one card per way to revise (icon,
- * title, one line, a full-width button) and a short footer. "Talk to AI" opens the
- * screen with Ruby. "Draw and write" (no call, no AI) shows only with its flag on,
- * or after an admin taps "Show no-call option". Close (X, Escape, tap outside)
- * changes nothing. Thin borders, no shadow, no glow.
+ * The Revise My CAD popup (owner 2026-12-10): like the Done For You popup, one
+ * call: Ruby's orb, a bold title, one short line and one call button. Close
+ * (X, Escape, tap outside) changes nothing. The no-call and submit-directly
+ * options were dropped from the popup by the owner.
  */
-import { useState } from 'react';
-import { AudioLines, PenLine, Send } from 'lucide-react';
+import { Phone } from 'lucide-react';
+import { RubyOrb } from '@/components/sales/RubyOrb';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { isFixMyCadNoCallEnabled } from '@/lib/feature-flags';
-import { cn } from '@/lib/utils';
 
 export type ReviseMode = 'call' | 'nocall' | 'direct';
 
-/** Every word of the popup, in one place, so the owner's wording can be swapped here. */
+/** Every word of the popup, in one place (owner 2026-12-10: one call popup, orb, bold title, one short line). */
 const REVISE_WORDS = {
-  /** With both cards. */
-  title: 'How do you want to revise your CAD?',
-  /** With "Talk to AI" alone. */
-  titleOne: 'Revise your CAD',
-  footer: 'Review your changes before submitting.',
-  showNoCall: 'Show no-call option',
-  call: { title: 'Talk to AI', line: 'Speak and draw on your CAD to explain changes.', button: 'Start AI call' },
-  direct: { title: 'Submit directly', line: 'Improve your CAD now, no call.', button: 'Submit now' },
-  nocall: { title: 'Draw and write', line: 'Mark your CAD and write what needs to change.', button: 'Revise manually' },
+  title: 'Talk to AI',
+  line: 'Speak with AI while you turn and draw on your 3D design.',
+  button: 'Start call',
 } as const;
 
-const CALL = { mode: 'call' as const, Icon: AudioLines, variant: 'default' as const, ...REVISE_WORDS.call };
-const DIRECT = { mode: 'direct' as const, Icon: Send, variant: 'outline' as const, ...REVISE_WORDS.direct };
-const NOCALL = { mode: 'nocall' as const, Icon: PenLine, variant: 'outline' as const, ...REVISE_WORDS.nocall };
-
-/** An admin's "Show no-call option", kept for this browser tab. */
-const SHOW_KEY = 'formanova_fix_show_no_call';
-
-export function ReviseChoice({ onPick, onClose, admin = false, direct = false }: {
+export function ReviseChoice({ onPick, onClose }: {
   onPick: (mode: ReviseMode) => void;
   onClose: () => void;
-  /** Admins can show the hidden "Draw and write" card (owner 2026-12-10: to demo both). */
   admin?: boolean;
-  /** Owner 2026-12-10: the second way is to submit straight away (the old Improve press). */
   direct?: boolean;
 }) {
-  const flagOn = isFixMyCadNoCallEnabled();
-  const [shown, setShown] = useState(() => admin && sessionStorage.getItem(SHOW_KEY) === '1');
-  const cards = [CALL, ...(direct ? [DIRECT] : []), ...(flagOn || shown ? [NOCALL] : [])];
-  const two = cards.length > 1;
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
         aria-describedby={undefined}
-        // No focus ring on a button when it opens (as Done For You); Tab still shows it.
         onOpenAutoFocus={(e) => e.preventDefault()}
-        className={cn(
-          'max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] gap-0 overflow-y-auto border border-border p-6 shadow-none sm:rounded-none',
-          cards.length > 2 ? 'max-w-[1040px]' : two ? 'max-w-[720px]' : 'max-w-[380px]',
-        )}
+        className="w-[calc(100%-2rem)] max-w-[420px] border-2 border-[hsl(var(--formanova-hero-accent))] p-8 text-center sm:rounded-none"
       >
+        <RubyOrb level={0.15} calm className="mx-auto w-28" />
         <DialogTitle asChild>
-          <h2 className="pr-10 font-display text-3xl leading-tight tracking-wide sm:text-4xl">{two ? REVISE_WORDS.title : REVISE_WORDS.titleOne}</h2>
+          <h2 className="mt-4 font-display text-3xl leading-tight tracking-wide sm:text-4xl">{REVISE_WORDS.title}</h2>
         </DialogTitle>
-        <div className={cn('mt-6 grid gap-4', two && 'sm:grid-cols-2', cards.length > 2 && 'lg:grid-cols-3')}>
-          {cards.map(({ mode, Icon, variant, title, line, button }) => (
-            <section key={mode} aria-label={title} className="flex flex-col items-center border border-border p-5 text-center">
-              <Icon className="h-8 w-8" aria-hidden="true" />
-              <p className="mt-4 text-lg font-semibold">{title}</p>
-              <p className="mb-5 mt-2 text-sm text-muted-foreground">{line}</p>
-              <Button type="button" variant={variant} data-option={mode} onClick={() => onPick(mode)} className="mt-auto h-12 w-full rounded-none text-base font-semibold">
-                {button}
-              </Button>
-            </section>
-          ))}
-        </div>
-        {admin && !flagOn && !shown && (
-          <button
-            type="button"
-            className="mx-auto mt-4 block text-xs text-muted-foreground underline"
-            onClick={() => { sessionStorage.setItem(SHOW_KEY, '1'); setShown(true); }}
-          >
-            {REVISE_WORDS.showNoCall}
-          </button>
-        )}
-        <p className="mt-4 text-center text-sm text-muted-foreground">{REVISE_WORDS.footer}</p>
+        <p className="mt-3 text-base text-muted-foreground">{REVISE_WORDS.line}</p>
+        <Button type="button" size="lg" data-option="call" onClick={() => onPick('call')} className="mt-8 w-full">
+          <Phone className="mr-2 h-4 w-4" aria-hidden="true" />
+          {REVISE_WORDS.button}
+        </Button>
       </DialogContent>
     </Dialog>
   );
