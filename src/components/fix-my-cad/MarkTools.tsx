@@ -33,6 +33,9 @@ export interface MarkToolsProps {
   onClose: () => void;
 }
 
+/** Phone: the tools' own strip above the piece. 56 px buttons + 2 x 8 px padding + 1 px border. */
+const PHONE_STRIP = 'relative z-20 flex h-[73px] shrink-0 border-b border-border bg-background p-2';
+
 const BASIC = [
   { id: 'circle', label: 'Circle', Icon: Circle },
   { id: 'arrow', label: 'Arrow', Icon: ArrowUpRight },
@@ -62,11 +65,11 @@ export function MarkTools({
     </button>
   );
 
-  // Phone, while the piece turns: no tools, just the hint at the top.
+  // Phone, while the piece turns: no tools, just the hint, in the same strip (same height, so the piece never resizes).
   if (phone && off) {
     return (
-      <div role="toolbar" aria-label="Drawing tools" aria-disabled className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center p-2">
-        {hint && <p className="bg-background/80 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{hint}</p>}
+      <div role="toolbar" aria-label="Drawing tools" aria-disabled className={cn(PHONE_STRIP, 'items-center justify-center')}>
+        {hint && <p className="px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{hint}</p>}
       </div>
     );
   }
@@ -78,7 +81,7 @@ export function MarkTools({
       aria-disabled={off || undefined}
       title={off ? hint : undefined}
       className={phone
-        ? 'absolute inset-x-0 top-0 z-20 flex flex-col border-b border-border bg-background/95 p-2'
+        ? cn(PHONE_STRIP, 'flex-col justify-center')
         : 'absolute left-3 top-1/2 z-20 flex -translate-y-1/2 items-center gap-2'}
     >
       {!phone && off && hint && (

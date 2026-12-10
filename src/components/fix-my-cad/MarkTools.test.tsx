@@ -1,6 +1,7 @@
 /**
- * Phone (owner 2026-12-10): the tools sit at the top, over the piece, and are hidden while it turns; only the short
- * hint shows then. Over the piece, so showing or hiding them never resizes it (a resize counts as moving).
+ * Phone (owner 2026-12-10): the tools sit at the top, in their own strip above the piece (never over it, so no part
+ * of the piece is hidden), and are hidden while it turns; only the short hint shows then. The strip keeps one
+ * height either way, so showing or hiding the tools never resizes the piece (a resize counts as moving).
  */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,11 +13,20 @@ const props = (enabled: boolean, phone = true): MarkToolsProps => ({
 });
 
 describe('MarkTools on a phone', () => {
-  it('sits at the top, over the piece', () => {
+  it('sits in its own strip, not over the piece', () => {
     render(<MarkTools {...props(true)} />);
     const bar = screen.getByRole('toolbar', { name: 'Drawing tools' });
-    expect(bar.className).toMatch(/\babsolute\b/);
-    expect(bar.className).toMatch(/\btop-0\b/);
+    expect(bar.className).not.toMatch(/\babsolute\b/);
+    expect(bar.className).toMatch(/\bshrink-0\b/);
+  });
+
+  it('keeps the same strip height with the tools hidden or shown', () => {
+    const view = render(<MarkTools {...props(false)} />);
+    const hidden = screen.getByRole('toolbar', { name: 'Drawing tools' }).className.match(/\bh-\[\d+px\]/)?.[0];
+    view.rerender(<MarkTools {...props(true)} />);
+    const shown = screen.getByRole('toolbar', { name: 'Drawing tools' }).className.match(/\bh-\[\d+px\]/)?.[0];
+    expect(hidden).toBeTruthy();
+    expect(shown).toBe(hidden);
   });
 
   it('hides the tools while the piece turns and shows only the short hint', () => {
