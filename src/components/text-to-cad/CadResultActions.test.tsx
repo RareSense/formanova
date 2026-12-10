@@ -7,7 +7,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 
-import { CadResultActions, CAD_RESULT_ACTION_ROW_SIZE, FIX_MY_CAD_TIP } from './CadResultActions';
+import { CadResultActions, CAD_RESULT_ACTION_ROW_SIZE } from './CadResultActions';
 import { CAD_RESULT_ACTION_SIZE } from '@/components/downloads/CadDownloadMenu';
 
 describe('CadResultActions', () => {
@@ -206,29 +206,23 @@ describe('CadResultActions with Improve My CAD', () => {
     const onImprove = vi.fn();
     render(<CadResultActions {...base} onImproveFromVersion={onImprove} layout={layout} onFixMyCad={onFixMyCad} />);
     expect(screen.queryByRole('button', { name: /^improve(?! my cad)/i })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Improve My CAD' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Revise My CAD' }));
     expect(onFixMyCad).toHaveBeenCalledOnce();
     expect(onImprove).not.toHaveBeenCalled();
   });
 
   // Owner 2026-12-10: unsent changes wait as a draft; the button says so.
-  it.each(['overlay', 'row'] as const)('tells on hover that Improve My CAD is a call with AI in the %s bar', (layout) => {
-    render(<CadResultActions {...base} onFixMyCad={vi.fn()} layout={layout} />);
-    expect(screen.getByRole('button', { name: /Improve My CAD/ }).getAttribute('title')).toBe(FIX_MY_CAD_TIP);
-    expect(FIX_MY_CAD_TIP).toBe('Call with AI');
-  });
-
   it('marks Improve My CAD with Draft when unsent changes wait, and not otherwise', () => {
     const view = render(<CadResultActions {...base} layout="row" onFixMyCad={vi.fn()} fixMyCadDraft />);
-    expect(screen.getByRole('button', { name: /Improve My CAD/ }).textContent).toContain('Draft');
+    expect(screen.getByRole('button', { name: /Revise My CAD/ }).textContent).toContain('Draft');
     view.rerender(<CadResultActions {...base} layout="row" onFixMyCad={vi.fn()} />);
-    expect(screen.getByRole('button', { name: /Improve My CAD/ }).textContent).not.toContain('Draft');
+    expect(screen.getByRole('button', { name: /Revise My CAD/ }).textContent).not.toContain('Draft');
   });
 
-  it.each(['overlay', 'row'] as const)('shows Improve My CAD with the call icon and no caption in the %s bar', (layout) => {
+  it.each(['overlay', 'row'] as const)('shows Revise My CAD with no call icon and no caption in the %s bar', (layout) => {
     const { container } = render(<CadResultActions {...base} layout={layout} onFixMyCad={vi.fn()} />);
-    const button = screen.getByRole('button', { name: 'Improve My CAD' });
-    expect(button.querySelector('svg.lucide-phone')).toBeTruthy();
+    const button = screen.getByRole('button', { name: 'Revise My CAD' });
+    expect(button.querySelector('svg.lucide-phone')).toBeNull();
     expect(button.querySelector('svg.lucide-pen-line')).toBeNull();
     expect(container.innerHTML).not.toMatch(/want something changed/i);
     expect(container.querySelectorAll('p')).toHaveLength(0);

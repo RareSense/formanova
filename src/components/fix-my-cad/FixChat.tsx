@@ -83,7 +83,7 @@ export function FixChat(props: FixChatProps) {
   const thread = useRef<HTMLDivElement>(null);
 
   const status = live
-    ? `${label} · ${formatClock(seconds)}${call.muted ? ' · Muted' : ''}`
+    ? `${formatClock(seconds)}${call.muted ? ' · Muted' : ''}`
     : call?.status === 'connecting' || call?.status === 'idle' ? 'Connecting…' : label;
 
   // The newest words are always in sight, like a messenger.
