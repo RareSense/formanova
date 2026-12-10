@@ -239,7 +239,7 @@ export default function ImageToCAD() {
    *  so an unedited model never offers an export identical to the plain GLB. */
   const hasEdits = editor.undoStack.length > 0;
 
-  const fixMyCad = useFixMyCadEntry(user?.email, user?.id, workflow.selectedVersionId);
+  const fixMyCad = useFixMyCadEntry(user?.email, user?.id, workflow.selectedVersionId, workflow.improveFromLatestVersion);
   const fixMyCadDraft = useFixMyCadDraft(user?.id, workflow.selectedVersionId, user?.email);
 
   // Same visibility rule the download carried in the toolbar before the move:
