@@ -103,13 +103,18 @@ describe('Improve My CAD on the call', () => {
     expect(engine.start).toHaveBeenCalledOnce();
     expect(screen.getByText(/^Ruby · AI · 00:0\d$/)).toBeTruthy();
     for (const name of ['Mute', 'End call', 'Say it', 'Close Improve My CAD']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    // Owner 2026-12-10: first only Ruby's card while she says what the call is for, then the piece with the chat.
+    expect(screen.queryByRole('toolbar', { name: 'Drawing tools' })).toBeNull();
+    await act(async () => { engine.says('ruby', "Hi, I'm FormaNova's AI assistant. On this call we will look at your ring together."); });
+    expect(screen.getByText(/On this call we will look at your ring together/)).toBeTruthy();
     expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     for (const name of [/my request/i, /my changes/i, /send my changes/i, /let me show you/i, /mark this view|freeze/i]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     expect(document.body.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
-  });
+    // The first render in this file loads every module: slow on a busy full run.
+  }, 15000);
 
   it('opens each panel only when Ruby opens it, and the user can close it', async () => {
     await open();

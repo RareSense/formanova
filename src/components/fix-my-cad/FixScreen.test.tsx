@@ -269,4 +269,27 @@ describe('FixScreen', () => {
     await press('Close Improve My CAD');
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  // Owner 2026-12-10: the inspect side shows every picture in a row and their request, editable in place.
+  it('opens a picture from the row big in place of the piece', async () => {
+    await open();
+    await press('Open your photo 1');
+    expect((screen.getByAltText('The picture you are marking') as HTMLImageElement).dataset.fit).toBe('contain');
+  });
+
+  it('saves an edit to their request from under the piece', async () => {
+    await open();
+    expect(screen.getByText('a pear ring')).toBeTruthy();
+    await press('Edit your request');
+    fireEvent.change(screen.getByLabelText('Edit your request'), { target: { value: 'a pear ring, thicker band' } });
+    await press('Save');
+    expect(stored().edits.words).toBe('a pear ring, thicker band');
+    expect(screen.getByText('a pear ring, thicker band')).toBeTruthy();
+  });
+
+  it('keeps what the user typed to the guide in the chat', async () => {
+    await open();
+    await type('the band is too thin');
+    expect(screen.getByText('the band is too thin')).toBeTruthy();
+  });
 });

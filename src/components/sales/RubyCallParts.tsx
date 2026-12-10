@@ -1,0 +1,66 @@
+/**
+ * The parts of Ruby's call card that the sales call and Improve My CAD share
+ * (owner 2026-12-10: Improve opens "that same panel"): the card frame and the
+ * mute / captions / end buttons.
+ */
+import { Captions, Mic, MicOff, PhoneOff } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
+/** FormaNova look: square corners, black border and the same hard gold shadow as the Done For You card (owner, 2026-11-06). */
+export const RUBY_FRAME = 'border-2 border-foreground bg-background shadow-[4px_4px_0_hsl(var(--formanova-hero-accent)/0.6)]';
+/** On a phone, like Eva: no frame, the card fills the screen; the frame from lg up. */
+export const RUBY_DESK_FRAME = 'bg-background lg:border-2 lg:border-foreground lg:shadow-[4px_4px_0_hsl(var(--formanova-hero-accent)/0.6)]';
+
+export interface RubyCallButtonsProps {
+  /** Small buttons beside a panel; big ones when the call card is alone. */
+  staged: boolean;
+  live: boolean;
+  muted: boolean;
+  onMute: () => void;
+  onEnd: () => void;
+  /** The captions button; left out where the words are always on screen. */
+  captions?: { on: boolean; toggle: () => void };
+}
+
+/** Eva's controls: square icon buttons, the end button a little wider. */
+export function RubyCallButtons({ staged, live, muted, onMute, onEnd, captions }: RubyCallButtonsProps) {
+  const roundBtn = staged ? 'h-11 w-11 lg:h-12 lg:w-12' : 'h-[60px] w-[60px]';
+  const endBtn = staged ? 'h-11 w-14 lg:h-12' : 'h-[60px] w-[72px]';
+  return (
+    <div className={`flex items-center justify-center ${staged ? 'gap-2' : 'gap-5'}`}>
+      <Button
+        variant="outline"
+        title={muted ? 'Unmute' : 'Mute'}
+        aria-label={muted ? 'Unmute' : 'Mute'}
+        className={`${roundBtn} shrink-0 rounded-none p-0`}
+        disabled={!live}
+        aria-pressed={muted}
+        onClick={onMute}
+      >
+        {muted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
+      </Button>
+      {captions && (
+        <Button
+          variant="outline"
+          title="Captions"
+          aria-label="Captions"
+          className={`${roundBtn} shrink-0 rounded-none p-0 ${staged ? 'hidden lg:inline-flex' : ''}`}
+          disabled={!live}
+          aria-pressed={captions.on}
+          onClick={captions.toggle}
+        >
+          <Captions className="h-6 w-6" />
+        </Button>
+      )}
+      <Button
+        variant="destructive"
+        title="End call"
+        aria-label="End call"
+        className={`${endBtn} shrink-0 rounded-none p-0`}
+        onClick={onEnd}
+      >
+        <PhoneOff className="h-6 w-6" />
+      </Button>
+    </div>
+  );
+}

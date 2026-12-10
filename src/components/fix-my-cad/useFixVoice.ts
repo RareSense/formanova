@@ -13,6 +13,7 @@ import {
 import type { RequestFacts } from '@/lib/fix-my-cad/facts';
 import { EXTRA_TOOLS, type FixScreenControls, type FixView } from '@/lib/fix-my-cad/fix-tools';
 import type { GuideChoiceId, GuideLine } from '@/lib/fix-my-cad/guide';
+import { mergeThreads } from '@/lib/fix-my-cad/chat';
 import type { FixDraft } from '@/lib/fix-my-cad/storage';
 import { useFixCall, type FixCallOptions } from '@/lib/fix-my-cad/useFixCall';
 import { useFixText, type FixTextOptions } from '@/lib/fix-my-cad/useFixText';
@@ -291,6 +292,15 @@ export function useFixVoice(screen: VoiceScreen) {
       choices: [],
     };
 
+  // The chat (owner 2026-12-10, like WhatsApp): every word of the call and the typed chats, in order.
+  const messages = mergeThreads(call.messages, text.messages);
+  /**
+   * What the chat shows after the thread: her Yes / No card, "typing", or the typed chat's first line.
+   * On the call nothing is put in her mouth: before she speaks the chat stays empty.
+   */
+  const onCall = live || call.status === 'connecting';
+  const tail: GuideLine | null = proposal || (!live && text.status === 'thinking') || (!messages.length && !onCall) ? line : null;
+
   /** The panel's buttons during a call. These taps are the only thing that adds. */
   const choose = (id: GuideChoiceId) => {
     call.clearWarning();
@@ -324,7 +334,7 @@ export function useFixVoice(screen: VoiceScreen) {
   const sessionId = () => callSoFar('page_closed')?.sessionId || chatSoFar('page_closed')?.sessionId || undefined;
 
   return {
-    active, line, choose, closeTools, say, subtitle, sessionId,
+    active, line, messages, tail, choose, closeTools, say, subtitle, sessionId,
     /** A tap, a key or a stroke on the screen: Ruby's quiet count starts over. */
     activity: call.activity,
     title: active ? 'Ruby' : noCall ? 'Scripted guide' : undefined,

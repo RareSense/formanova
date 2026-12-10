@@ -8,8 +8,6 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { useCadBreakpoint, useCadCanHover } from '@/hooks/use-cad-breakpoint';
 import type { RequestFacts } from '@/lib/fix-my-cad/facts';
 import { newId } from '@/lib/fix-my-cad/id';
@@ -24,7 +22,10 @@ import {
 import { ChangesSheet, SendSheet } from './ChangeSheets';
 import { SendConfirm, type FixSend } from './SendConfirm';
 import { FixStage, type FixStageHandle, type Still } from './FixStage';
-import { FixCallBar } from './FixCallBar';
+import { FixChat } from './FixChat';
+import { InspectStrip } from './InspectStrip';
+import { RUBY_DESK_FRAME } from '@/components/sales/RubyCallParts';
+import { INTRO_MAX_MS, introDone, mergeThreads, type ChatMessage } from '@/lib/fix-my-cad/chat';
 import { MarkSurface, type SurfaceTool } from './MarkSurface';
 import { MarkTools } from './MarkTools';
 import { RequestSheet, type FixInputs } from './RequestSheet';
@@ -147,6 +148,13 @@ export function FixScreen(props: FixScreenProps) {
     setGuide((g) => guideReduce(g, { type: 'photo' }).state);
   };
 
+  /** What the user typed to the scripted guide, kept in the chat like any message. */
+  const [guideSaid, setGuideSaid] = useState<ChatMessage[]>([]);
+  const toGuide = (text: string) => {
+    setGuideSaid((list) => [...list, { id: `guide-${list.length}`, from: 'user', text, at: Date.now() }]);
+    tell({ type: 'typed', text });
+  };
+
   /** The words Ruby could not answer; the scripted guide takes them. */
   const [unanswered, setUnanswered] = useState<string | null>(null);
   const ruby = useFixVoice({
@@ -251,6 +259,30 @@ export function FixScreen(props: FixScreenProps) {
     props.onClose();
   };
 
+  const callStatus = ruby.call.status;
+  // The opening (owner 2026-12-10): Ruby's card alone while she says what the call is for and the piece loads behind; then the piece and the chat.
+  const [staged, setStaged] = useState(false);
+  // The longest wait counts from when the call is answered (or from opening, without a call), never from the ringing.
+  const [waitFrom, setWaitFrom] = useState<number | null>(props.voice ? null : openedAt.current);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (waitFrom === null && callStatus !== 'idle' && callStatus !== 'connecting') setWaitFrom(Date.now());
+  }, [callStatus, waitFrom]);
+  useEffect(() => {
+    if (waitFrom === null) return;
+    const timer = setTimeout(() => setTick((n) => n + 1), Math.max(0, waitFrom + INTRO_MAX_MS - Date.now()));
+    return () => clearTimeout(timer);
+  }, [waitFrom]);
+  const opened = staged || introDone({
+    hasVoice: Boolean(props.voice), callStatus, messages: ruby.messages, pieceReady: ready,
+    waitedMs: waitFrom === null ? 0 : Date.now() - waitFrom,
+    showing: Boolean(sheet || marking || more),
+  });
+  useEffect(() => { if (opened && !staged) setStaged(true); }, [opened, staged]);
+  const intro = !opened;
+  const words = draft.edits.words ?? props.facts.words;
+  const chat = guideSaid.length ? mergeThreads(ruby.messages, guideSaid) : ruby.messages;
+
   // A portal: the screen covers the site header and any page transform.
   return createPortal(
     <div
@@ -258,59 +290,66 @@ export function FixScreen(props: FixScreenProps) {
       onPointerDownCapture={ruby.activity}
       onPointerMoveCapture={marking ? ruby.activity : undefined}
       onKeyDownCapture={ruby.activity}
-      className="fixed inset-0 z-[100] flex h-[100dvh] flex-col overflow-hidden overscroll-none bg-background text-foreground">
+      className="fixed inset-0 z-[100] flex h-[100dvh] flex-col overflow-hidden overscroll-none bg-background/70 text-foreground backdrop-blur-2xl lg:flex-row lg:items-center lg:justify-center lg:gap-6 lg:p-4">
 
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        <div className="relative min-h-0 flex-1 bg-black">
-          <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} onMotion={onMotion} />
-          {marking && (
-            <MarkSurface
-              key={marking.url}
-              url={marking.url}
-              size={marking.size}
-              fit={marking.source === 'view' ? 'cover' : 'contain'}
-              marks={marks}
-              tool={tool}
-              colour={colour}
-              thick={thick}
-              onAdd={addMark}
-              onErase={eraseMark}
-              onSource={(src) => { source.current = src; }}
-            />
-          )}
-          {/* Like the sales call: no title bar, only a way back. */}
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label="Close Improve My CAD"
-            title="Close"
-            onClick={leave}
-            className="absolute left-2 top-2 z-20 h-11 rounded-none bg-background/80 px-4 font-mono text-[10px] uppercase tracking-[0.2em]"
-          >
-            <ArrowLeft className="h-4 w-4 sm:mr-1.5" aria-hidden="true" />
-            <span className="sr-only sm:not-sr-only">Back</span>
-          </Button>
+      {/* The inspect side: the piece first, then their pictures and words. Loads during the opening, unseen. */}
+      <section
+        aria-label="Your piece"
+        aria-hidden={intro || undefined}
+        className={intro
+          ? 'pointer-events-none invisible absolute inset-0 flex flex-col'
+          : `${RUBY_DESK_FRAME} relative flex min-h-0 min-w-0 flex-1 animate-fade-in flex-col overflow-hidden lg:h-[min(900px,94dvh)] lg:max-w-[1100px]`}
+      >
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div className="relative min-h-0 flex-1 bg-black">
+            <FixStage ref={stage} glbUrl={props.glbUrl} onReady={onReady} onMotion={onMotion} />
+            {marking && (
+              <MarkSurface
+                key={marking.url}
+                url={marking.url}
+                size={marking.size}
+                fit={marking.source === 'view' ? 'cover' : 'contain'}
+                marks={marks}
+                tool={tool}
+                colour={colour}
+                thick={thick}
+                onAdd={addMark}
+                onErase={eraseMark}
+                onSource={(src) => { source.current = src; }}
+              />
+            )}
+          </div>
+
+          <MarkTools
+            phone={phone}
+            enabled={Boolean(marking || still)}
+            hint={ready ? 'Stop turning to draw' : 'Loading your piece'}
+            drawing={Boolean(marking)}
+            tool={tool}
+            onTool={pickTool}
+            colour={colour}
+            onColour={setColour}
+            thick={thick}
+            onThick={setThick}
+            onUndo={undo}
+            canUndo={history.length > 1}
+            more={more}
+            onMore={setMore}
+            onClose={() => {
+              if (ruby.active) ruby.closeTools();
+              else tell({ type: 'choose', id: 'turn' });
+            }}
+          />
         </div>
 
-        <MarkTools
-          phone={phone}
-          enabled={Boolean(marking || still)}
-          hint={ready ? 'Stop turning to draw' : 'Loading your piece'}
-          drawing={Boolean(marking)}
-          tool={tool}
-          onTool={pickTool}
-          colour={colour}
-          onColour={setColour}
-          thick={thick}
-          onThick={setThick}
-          onUndo={undo}
-          canUndo={history.length > 1}
-          more={more}
-          onMore={setMore}
-          onClose={() => {
-            if (ruby.active) ruby.closeTools();
-            else tell({ type: 'choose', id: 'turn' });
-          }}
+        <InspectStrip
+          photos={props.inputs.photos}
+          pictures={draft.pictures}
+          openUrl={marking?.source === 'photo' ? marking.url : null}
+          words={words}
+          onOpen={(url) => { if (!(marking && marks.length)) openPicture(url); }}
+          onAddFiles={(files) => void addFiles(files)}
+          onSaveWords={(next) => update((d) => ({ ...d, edits: { ...d.edits, words: next } }))}
         />
 
       {sheet === 'request' && (
@@ -363,17 +402,20 @@ export function FixScreen(props: FixScreenProps) {
           onFinish={() => { close(); props.onClose(); }}
         />
       ) : <SendSheet count={count} onClose={close} />)}
-      </div>
+      </section>
 
-      <FixCallBar
+      <FixChat
+        intro={intro}
+        onBack={leave}
         label={ruby.subtitle ?? (props.voice ? 'Ruby · AI' : TYPED_ONLY)}
-        line={sent ? SENT_LINE : ruby.active ? ruby.line : guideLine(guide, props.jewelryType, count)}
+        messages={chat}
+        tail={sent ? SENT_LINE : ruby.active ? ruby.tail : guideLine(guide, props.jewelryType, count)}
         notice={(ruby.active ? ruby.warning : ruby.waiting ?? notice) ?? (status && SAVE_PROBLEM.test(status) ? status : null)}
         call={props.voice && ruby.call}
         onChoose={(id) => (ruby.active ? ruby.choose(id) : tell({ type: 'choose', id }))}
         onType={(text) => {
           const went = ruby.say(text);
-          if (went === 'scripted') tell({ type: 'typed', text });
+          if (went === 'scripted') toGuide(text);
           else if (went === 'lost') setNotice('That did not reach Ruby. Try again.');
         }}
       />

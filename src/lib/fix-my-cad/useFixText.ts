@@ -10,6 +10,7 @@ import {
 import type { CallEndReason, CallTurn } from '@/lib/ruby-call/webrtc-call';
 import { factsText, type FixCallContext } from './call-context';
 import type { FixSession } from './call-record';
+import { toMessages, type ChatMessage } from './chat';
 import { checkClaims, splitSentences, type ClaimRuleId } from './claim-guard';
 import { runFixTextTurn, type FixTextAnswer, type FixTextRequest } from './fix-text-api';
 import { createFixTools, type FixScreenControls } from './fix-tools';
@@ -42,6 +43,14 @@ export function useFixText(options: FixTextOptions) {
   const [status, setStatus] = useState<'ready' | 'thinking' | 'failed'>('ready');
   const [caption, setCaption] = useState('');
   const [warning, setWarning] = useState<string | null>(null);
+  /** Every typed chat on this screen, for the chat thread. */
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const thread = useRef({ earlier: [] as ChatMessage[], shown: [] as ChatMessage[], times: [] as number[], chats: 0 });
+  const showThread = useCallback(() => {
+    const t = thread.current;
+    t.shown = [...t.earlier, ...toMessages(book.current.turns, `text${t.chats}-`, t.times, Date.now())];
+    setMessages(t.shown);
+  }, []);
   const latest = useRef(options);
   latest.current = options;
   const book = useRef(fresh());
@@ -63,6 +72,7 @@ export function useFixText(options: FixTextOptions) {
       });
     }
     book.current = fresh();
+    Object.assign(thread.current, { earlier: thread.current.shown, times: [], chats: thread.current.chats + 1 });
     setStatus('ready');
     setCaption('');
     setWarning(null);
@@ -99,6 +109,7 @@ export function useFixText(options: FixTextOptions) {
         text = s.queue.shift()!;
         const earlier = said();
         s.turns.push(turn('client', text));
+        showThread();
         setStatus('thinking');
         setWarning(null);
         const request = (extra: Partial<FixTextRequest>): FixTextRequest => ({
@@ -138,6 +149,7 @@ export function useFixText(options: FixTextOptions) {
         if (book.current !== s) break;
         const reply = replies.join(' ').trim();
         if (reply) s.turns.push(turn('ruby', reply));
+        showThread();
         setCaption(reply);
         setStatus('ready');
       }
@@ -152,7 +164,7 @@ export function useFixText(options: FixTextOptions) {
     } finally {
       s.busy = false;
     }
-  }, []);
+  }, [showThread]);
 
   const say = useCallback((words: string) => {
     const s = book.current;
@@ -174,5 +186,5 @@ export function useFixText(options: FixTextOptions) {
   // Closing the screen keeps the conversation.
   useEffect(() => () => finish(), [finish]);
 
-  return { status, caption, warning, say, note, finish, snapshot, clearWarning: () => setWarning(null) };
+  return { status, caption, warning, messages, say, note, finish, snapshot, clearWarning: () => setWarning(null) };
 }
