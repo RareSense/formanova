@@ -362,10 +362,9 @@ export default function Generations() {
                 () => withTimeout(getWorkflowDetails(wf.workflow_id), 5000),
                 2,
               );
-              if (!details) {
-                if (!cancelled) applyEnrichment(wf.workflow_id, { thumbnail_url: '' });
-                return;
-              }
+              // Details that could not be read (refused, slow) are NOT "no picture": leave the card
+              // unenriched so it shows and tries again, instead of hiding it and caching that.
+              if (!details) return;
               const thumbnail_url = wf.source_type === 'jewelry_design'
                 ? extractJewelryDesignThumbnail(details.steps ?? [])
                 : extractProductShotThumbnail(details.steps ?? []);
@@ -377,10 +376,7 @@ export default function Generations() {
               () => withTimeout(getWorkflowDetails(wf.workflow_id), 5000),
               2,
             );
-            if (!details) {
-              if (!cancelled) applyEnrichment(wf.workflow_id, { thumbnail_url: '' });
-              return;
-            }
+            if (!details) return; // could not be read: try again next time, never hide the card
             const thumbnail_url = extractPhotoThumbnail(details.steps ?? []);
             if (thumbnail_url) preloadImage(thumbnail_url);
             if (!cancelled) applyEnrichment(wf.workflow_id, { thumbnail_url: thumbnail_url ?? '' });

@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { listMyWorkflows, getWorkflowDetails, fetchCadResult, type WorkflowSummary } from '@/lib/generation-history-api';
 
-const CACHE_KEY = 'formanova_gen_cache_v5';
+const CACHE_KEY = 'formanova_gen_cache_v6';
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 interface CachePayload {
