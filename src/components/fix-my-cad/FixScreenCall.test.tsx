@@ -128,6 +128,16 @@ describe('Improve My CAD on the call', () => {
     expect(document.body.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
   }, 15000);
 
+  // Seen on the v7 shots: while the version loads (call not dialled yet), the card showed the old typed explainer.
+  it('shows no explainer text on the card while the call waits to start', async () => {
+    const p = props();
+    render(<FixScreen {...p} voice={{ ...p.voice, ready: false }} />);
+    await settle();
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/This is your ring|Turn it to the part/);
+    expect(screen.queryByRole('button', { name: 'Add a picture' })).toBeNull();
+  });
+
   it('opens the 3D view when Ruby opens it after their spoken yes', async () => {
     await open(false, false);
     expect(await tool('open_3d_view')).toMatchObject({ ok: true, view_open: true });

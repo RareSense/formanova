@@ -595,7 +595,7 @@ export function FixScreen(props: FixScreenProps) {
         onBack={leave}
         label={ruby.subtitle ?? (props.voice ? 'Ruby · AI' : TYPED_ONLY)}
         messages={chat}
-        tail={sent ? SENT_LINE : ruby.active ? ruby.tail : guideLine(guide, props.jewelryType, count)}
+        tail={sent ? SENT_LINE : ruby.active ? ruby.tail : props.voice && (callStatus === 'idle' || callStatus === 'connecting') ? null : guideLine(guide, props.jewelryType, count)}
         notice={(ruby.active ? ruby.warning : ruby.waiting ?? notice) ?? (status && SAVE_PROBLEM.test(status) ? status : null)}
         call={props.voice && ruby.call}
         onEnd={endCall}
