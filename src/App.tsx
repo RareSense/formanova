@@ -223,6 +223,8 @@ const MainApp = () => (
                   {/* Protected routes - require sign in */}
                   <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                   {/* Ruby survey call from a link (signed in). New first path part: nginx app list needs "talk". */}
+                  <Route path="/survey/:token" element={<ProtectedRoute><TalkPage /></ProtectedRoute>} />
+                  {/* Owner 2026-12-11: links read /survey/...; /talk/... (first links) keeps working. */}
                   <Route path="/talk/:token" element={<ProtectedRoute><TalkPage /></ProtectedRoute>} />
                   <Route path="/generations" element={<ProtectedRoute><Generations /></ProtectedRoute>} />
                   <Route path="/credits" element={<ProtectedRoute><Credits /></ProtectedRoute>} />

@@ -104,7 +104,7 @@ export function blankInvite(): SurveyInvite {
 
 /** The participant's address for a token. */
 export function talkLink(token: string, origin: string = window.location.origin): string {
-  return `${origin.replace(/\/+$/, '')}/talk/${token}`;
+  return `${origin.replace(/\/+$/, '')}/survey/${token}`;
 }
 
 /** What still stops a save, in short words; empty when it can be saved. */

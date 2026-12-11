@@ -1,5 +1,5 @@
 /**
- * /talk/:token, a Ruby survey call (signed in). The link opens only its own campaign, and the page learns only the
+ * /survey/:token (and the older /talk/:token), a Ruby survey call (signed in). The link opens only its own campaign, and the page learns only the
  * person's first name and the call length; the brief stays with Ruby (Ruby repo docs/SURVEY_DESIGN.md).
  */
 import { useEffect } from 'react';

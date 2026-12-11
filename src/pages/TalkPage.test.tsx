@@ -18,15 +18,15 @@ function renderAt(token: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/talk/${token}`]}>
-        <Routes><Route path="/talk/:token" element={<TalkPage />} /></Routes>
+      <MemoryRouter initialEntries={[`/survey/${token}`]}>
+        <Routes><Route path="/survey/:token" element={<TalkPage />} /></Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
-describe('/talk/:token', () => {
+describe('/survey/:token', () => {
   it('a malformed link never asks the server', () => {
     renderAt('short');
     expect(screen.getByText('Link not active')).toBeTruthy();

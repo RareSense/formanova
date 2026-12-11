@@ -52,7 +52,7 @@ describe('survey campaign helpers', () => {
   });
 
   it('builds the participant link', () => {
-    expect(talkLink('abc', 'https://formanova.ai/')).toBe('https://formanova.ai/talk/abc');
+    expect(talkLink('abc', 'https://formanova.ai/')).toBe('https://formanova.ai/survey/abc');
   });
 });
 
