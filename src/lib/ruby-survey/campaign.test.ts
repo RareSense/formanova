@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addQuestion, blankCampaign, blankInvite, blankQuestion, campaignProblems, forSave, groupsOf, isToken, moveQuestion, newToken, talkLink } from './campaign';
+import { addQuestion, blankCampaign, blankInvite, blankQuestion, campaignProblems, forSave, groupsOf, isToken, dropQuestion, moveQuestion, moveToGroup, newToken, stepQuestion, talkLink } from './campaign';
 import { OWNER_EXAMPLES } from './examples';
 
 describe('survey campaign helpers', () => {
@@ -53,5 +53,35 @@ describe('survey campaign helpers', () => {
 
   it('builds the participant link', () => {
     expect(talkLink('abc', 'https://formanova.ai/')).toBe('https://formanova.ai/talk/abc');
+  });
+});
+
+describe('question reorder', () => {
+  const qs = OWNER_EXAMPLES[0].questions; // groups 1,1,1,2,3,3,4,4,4,4
+  const ids = (l: { id: string }[]) => l.map((q) => q.id).join(' ');
+  const groups = (l: { group: number }[]) => l.map((q) => q.group).join('');
+
+  it('a step inside a section swaps; at the edge it joins the next section', () => {
+    expect(ids(stepQuestion(qs, 1, -1)).startsWith('q2 q1')).toBe(true);
+    const down = stepQuestion(qs, 2, 1);
+    expect(ids(down)).toBe(ids(qs));
+    expect(groups(down)).toBe('1122334444');
+    const up = stepQuestion(qs, 3, -1); // q4 is alone in section 2: it joins section 1, section 2 is gone
+    expect(groups(up)).toBe('1111223333');
+    expect(stepQuestion(qs, 0, -1)).toBe(qs);
+  });
+
+  it('a dropped question takes the target place and section', () => {
+    const next = dropQuestion(qs, 0, 8);
+    expect(next[8].id).toBe('q1');
+    expect(next[8].group).toBe(next[7].group);
+    expect(dropQuestion(qs, 2, 2)).toBe(qs);
+  });
+
+  it('move to a section puts it last there; past the last makes a new one', () => {
+    const toTwo = moveToGroup(qs, 0, 2);
+    expect(ids(toTwo).split(' ').slice(0, 4).join(' ')).toBe('q2 q3 q4 q1');
+    const fresh = moveToGroup(qs, 0, 5);
+    expect(fresh[fresh.length - 1]).toMatchObject({ id: 'q1', group: 5 });
   });
 });

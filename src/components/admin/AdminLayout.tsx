@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { ScanEye } from 'lucide-react';
 
@@ -16,12 +16,17 @@ const TABS = [
   { label: 'Preset Library', to: '/admin/preset-library' },
 ];
 
+/** Pages laid out as a full-width app (own sidebar); the admin header spans the same width so left edges line up. */
+const WIDE_PAGES = ['/admin/ruby-surveys'];
+
 export function AdminLayout() {
+  const { pathname } = useLocation();
+  const wide = WIDE_PAGES.some((p) => pathname.startsWith(p));
   return (
     <div className="min-h-screen bg-background">
-      <div className="max-w-5xl mx-auto px-4 md:px-8 pt-8 md:pt-12">
+      <div className={wide ? 'px-6 pt-6' : 'max-w-5xl mx-auto px-4 md:px-8 pt-8 md:pt-12'}>
         {/* Header */}
-        <div className="flex items-center gap-3 mb-6">
+        <div className={cn('flex items-center gap-3', wide ? 'mb-4' : 'mb-6')}>
           <ScanEye className="h-6 w-6 text-foreground" />
           <h1 className="text-2xl md:text-3xl font-display font-semibold text-foreground">
             Admin

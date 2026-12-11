@@ -46,7 +46,6 @@ const recorder = () => ({ prepare: vi.fn(), start: vi.fn(), addRemote: vi.fn(), 
 function renderCall(maxMinutes = 8) {
   return render(
     <SurveyCallScreen token="tok" userId="u1" personName="Sam" maxMinutes={maxMinutes} startLanguage="en"
-      languages={[{ code: 'en', name: 'English' }]}
       seams={{
         createCall: (cb) => { engine = fakeEngine(cb); return engine as unknown as WebRTCCall; },
         createSession: async (args) => { sessionArgs = args as unknown as Record<string, unknown>; return { sdp: 'answer' }; },
@@ -63,6 +62,8 @@ describe('survey call screen', () => {
     renderCall();
     expect(screen.getByText('Hi Sam')).toBeTruthy();
     expect(screen.getByText('About 8 min')).toBeTruthy();
+    expect(screen.getByText('A quick chat with our AI.')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Ruby/);
     await startCall();
     expect(sessionArgs).toMatchObject({ token: 'tok', language: 'en' });
     expect(screen.getByRole('status').textContent).toBe('Live');
@@ -82,7 +83,7 @@ describe('survey call screen', () => {
     renderCall();
     await startCall();
     fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
-    fireEvent.change(screen.getByLabelText('Type to Ruby'), { target: { value: 'hello' } });
+    fireEvent.change(screen.getByLabelText('Type a message'), { target: { value: 'hello' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(engine.typed).toEqual(['hello']);
   });

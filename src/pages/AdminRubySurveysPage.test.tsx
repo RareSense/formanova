@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,63 +43,73 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 describe('Ruby surveys admin', () => {
-  it('lists survey types with link and call counts', async () => {
+  it('lists surveys with people and call counts', async () => {
     renderPage();
-    const item = await screen.findByRole('button', { name: /CAD users/ });
-    await waitFor(() => expect(item.textContent).toContain('1 links · 2 calls'));
+    const item = (await screen.findAllByRole('button', { name: /CAD users/ }))[0];
+    await waitFor(() => expect(item.textContent).toContain('1 person · 2 calls'));
   });
 
-  it('a new survey saves only once it has a name and a goal', async () => {
+  it('a new survey saves by itself once it has a name and a goal (no Save button)', async () => {
     vi.mocked(saveCampaign).mockImplementation(async (c) => ({ ...c, updated_at: 'now' }));
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /New/ }));
-    const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
-    expect(screen.getByText('Add a name · Add a goal')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Retailers' } });
+    await screen.findAllByRole('button', { name: /CAD users/ });
+    fireEvent.click(screen.getAllByRole('button', { name: 'New survey' })[0]);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.getByText('Not saved · Add a name')).toBeTruthy();
+    const name = screen.getByLabelText('Name');
+    fireEvent.change(name, { target: { value: 'Retailers' } });
+    fireEvent.keyDown(name, { key: 'Enter' });
     fireEvent.change(screen.getByLabelText('Goal'), { target: { value: 'How they reorder' } });
     fireEvent.click(screen.getByRole('button', { name: /Add question/ }));
     fireEvent.change(screen.getByLabelText('Question 1'), { target: { value: 'When did you last reorder?' } });
-    await act(async () => { fireEvent.click(save); });
+    expect(saveCampaign).not.toHaveBeenCalled();
+    await waitFor(() => expect(saveCampaign).toHaveBeenCalledTimes(1), { timeout: 3000 });
     const sent = vi.mocked(saveCampaign).mock.calls[0][0];
     expect(sent).toMatchObject({ name: 'Retailers', goal: 'How they reorder', questions: [{ text: 'When did you last reorder?', must: true, group: 1 }] });
     expect(await screen.findByText('Saved')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Retailers/ })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /Retailers/ }).length).toBeGreaterThan(0);
   });
 
-  it('shows the owner\'s CAD users questions in their four groups, verbatim', async () => {
+  it('shows the owner\'s CAD users questions in their four sections, verbatim, as plain editable rows', async () => {
     renderPage('/admin/ruby-surveys?c=cmp_1&tab=setup');
-    const groups = await screen.findAllByRole('region', { name: /Group \d/ });
-    expect(groups.map((g) => within(g).getAllByRole('textbox').length)).toEqual([3, 1, 2, 4]);
-    expect((within(groups[3]).getByLabelText('Question 8') as HTMLTextAreaElement).value)
+    const sections = await screen.findAllByRole('region', { name: /Section \d/ });
+    expect(sections.map((g) => within(g).getAllByRole('textbox').length)).toEqual([3, 1, 2, 4]);
+    expect((within(sections[3]).getByLabelText('Question 8') as HTMLTextAreaElement).value)
       .toBe('Did you notice the IMPROVE button? Did you use it? Why, or why not?');
-    fireEvent.click(within(groups[1]).getByRole('button', { name: /Question/ }));
-    expect(within(screen.getAllByRole('region', { name: /Group \d/ })[1]).getAllByRole('textbox')).toHaveLength(2);
+    fireEvent.click(within(sections[1]).getByRole('button', { name: /Add question/ }));
+    expect(within(screen.getAllByRole('region', { name: /Section \d/ })[1]).getAllByRole('textbox')).toHaveLength(2);
   });
 
-  it('copy buttons wait for a save', async () => {
+  it('reorders a question from its handle with the arrow keys, across sections', async () => {
+    renderPage('/admin/ruby-surveys?c=cmp_1&tab=questions');
+    const handle = await screen.findByRole('button', { name: /Move question 4\./ });
+    fireEvent.keyDown(handle, { key: 'ArrowUp' });
+    const sections = screen.getAllByRole('region', { name: /Section \d/ });
+    expect(sections.map((g) => within(g).getAllByRole('textbox').length)).toEqual([4, 2, 4]);
+  });
+
+  it('people: a table with status and last call; copy waits until the person is saved', async () => {
     renderPage('/admin/ruby-surveys?c=cmp_1&tab=people');
-    await screen.findByText('General link');
-    const copies = screen.getAllByRole('button', { name: /Copy/ }) as HTMLButtonElement[];
-    expect(copies.every((b) => !b.disabled)).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Sam Lee' }));
-    fireEvent.change(screen.getByLabelText('Company / role'), { target: { value: 'Founder' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-    expect(screen.getByText('Save first, then copy links.')).toBeTruthy();
-    expect((screen.getAllByRole('button', { name: /Copy/ }) as HTMLButtonElement[]).every((b) => b.disabled)).toBe(true);
+    const row = (await screen.findByRole('button', { name: 'Edit Sam Lee' })).closest('[role="row"]') as HTMLElement;
+    expect(row.textContent).toContain('Called');
+    expect((within(row).getByRole('button', { name: "Copy Sam Lee's link" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: /Add person/ }));
+    const sheet = await screen.findByRole('dialog');
+    fireEvent.change(within(sheet).getByLabelText('Name'), { target: { value: 'Ana' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
+    expect((screen.getByRole('button', { name: "Copy Ana's link" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('calls per person, then one call with summary, answers and words', async () => {
+  it('calls: list beside the open call; summary, answers, then the transcript on request', async () => {
     renderPage('/admin/ruby-surveys?c=cmp_1&tab=calls');
-    const group = await screen.findByRole('group', { name: 'Person' });
-    await waitFor(() => expect(within(group).getByRole('button', { name: /All/ }).textContent).toContain('2'));
-    fireEvent.click(within(group).getByRole('button', { name: /General link/ }));
-    expect(screen.getByText('g@x.com')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Sam Lee.*5:30/ })).toBeNull();
-    fireEvent.click(within(group).getByRole('button', { name: /Sam Lee/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Sam Lee.*5:30/ }));
+    const calls = await screen.findByRole('navigation', { name: 'Calls' });
+    await waitFor(() => expect(within(calls).getAllByRole('button')).toHaveLength(2));
+    expect(within(calls).getByText('g@x.com')).toBeTruthy();
+    fireEvent.click(within(calls).getByRole('button', { name: /Sam Lee.*5:30/ }));
     expect(screen.getByText('Uses a studio.')).toBeTruthy();
     expect(screen.getByText('A studio.')).toBeTruthy();
+    expect(screen.queryByText('Shall we continue?')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Transcript/ }));
     expect(screen.getByText('Shall we continue?')).toBeTruthy();
     expect(screen.getByText('No recording.')).toBeTruthy();
   });

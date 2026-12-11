@@ -1,13 +1,13 @@
 /**
  * The owner's two real survey types (2026-12-11), question text verbatim ("Formanova", "IMPROVE button" as written).
- * Seed and test data; the Ruby repo holds the same list in tests/fixtures/survey_examples.json.
+ * Goals as the owner approved them (2026-12-11), verbatim. Seed and test data; the Ruby repo holds the same list in tests/fixtures/survey_examples.json.
  */
 import type { SurveyQuestion } from './campaign';
 
-export interface SurveyExample { name: string; questions: SurveyQuestion[] }
+export interface SurveyExample { name: string; goal: string; questions: SurveyQuestion[] }
 
 export const OWNER_EXAMPLES: SurveyExample[] = [
-  { name: "CAD users", questions: [
+  { name: "CAD users", goal: "Learn what really happens to a Formanova CAD after download, who touches it and what they change, what people did before us, and how often they'll need us again.", questions: [
     { id: "q1", group: 1, must: true, text: "Tell me about the last design you made with Formanova. What was it for?" },
     { id: "q2", group: 1, must: true, text: "What happened to the file after you downloaded it? Walk me through every step until the piece existed." },
     { id: "q3", group: 1, must: true, text: "Who else worked on it after you? A CAD technician, a caster, a client?" },
@@ -19,7 +19,7 @@ export const OWNER_EXAMPLES: SurveyExample[] = [
     { id: "q9", group: 4, must: true, text: "Have you ever needed the same design in another size, metal or stone? What did you do?" },
     { id: "q10", group: 4, must: true, text: "Was there a moment you nearly gave up on Formanova? What happened?" },
   ] },
-  { name: "Photo core", questions: [
+  { name: "Photo core", goal: "Learn how people go from Formanova images to real use (website, Instagram, clients), how they choose and find models and backgrounds, and where they lose time.", questions: [
     { id: "q1", group: 1, must: true, text: "Walk me through the last time you used Formanova, from opening it to the images being used somewhere." },
     { id: "q2", group: 1, must: true, text: "Where did those images end up? Your website, Instagram, a client?" },
     { id: "q3", group: 1, must: true, text: "How do you choose which model or background to use for a piece?" },
