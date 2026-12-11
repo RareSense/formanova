@@ -1,6 +1,7 @@
 /**
- * Ruby surveys, its own admin section: an app-style page with the survey list in a left sidebar and the open survey
- * on the right (header and tabs pinned, content scrolling under them). Tabs: Questions, People, Calls.
+ * Ruby Studio (was Ruby surveys; owner 2026-12-11), its own admin section: an app-style page with the call list in a left
+ * sidebar and the open call on the right (header and tabs pinned, content scrolling under them). Tabs: Setup (value
+ * "questions" so old addresses keep working), People, Calls. A survey is the kind of call that has questions.
  * Campaigns are read and saved through the survey_admin workflow (Ruby keeps them), saved automatically a moment
  * after each edit; calls are the survey_post_call runs, read with the admin's token.
  * Address: ?c=<campaign>&tab=<tab>&call=<run>.
@@ -64,7 +65,7 @@ export default function AdminRubySurveysPage() {
     const saved = await saveCampaign(c);
     queryClient.setQueryData<SurveyCampaign[]>(['admin-ruby-surveys'], (old = []) =>
       old.some((x) => x.id === saved.id) ? old.map((x) => (x.id === saved.id ? saved : x)) : [saved, ...old]);
-    if (!tracked.current.has(saved.id)) { // once per survey per visit, not on every autosave
+    if (!tracked.current.has(saved.id)) { // once per call per visit, not on every autosave
       tracked.current.add(saved.id);
       trackSurveyCampaignSaved({ questions: saved.questions.length, invites: saved.invites.length, is_new: isNew });
     }
@@ -103,8 +104,8 @@ export default function AdminRubySurveysPage() {
           <>
             <div className={`${GUTTER} py-6 lg:hidden`}><SurveyList {...listProps} /></div>
             <div className="hidden min-h-[60vh] flex-col items-center justify-center gap-4 text-center lg:flex">
-              <p className="text-muted-foreground">Pick a survey, or make a new one.</p>
-              <Button className="px-6" onClick={startNew}><Plus className="mr-2 h-4 w-4" /> New survey</Button>
+              <p className="text-muted-foreground">Pick a call, or make a new one.</p>
+              <Button className="px-6" onClick={startNew}><Plus className="mr-2 h-4 w-4" /> New call</Button>
             </div>
           </>
         )}
@@ -123,7 +124,7 @@ export default function AdminRubySurveysPage() {
                 </div>
                 <div className="-mx-6 overflow-x-auto px-6">
                   <TabsList className="h-auto justify-start gap-8 rounded-none bg-transparent p-0">
-                    <TabsTrigger value="questions" className={TAB_CLASS}>Questions <Count n={open.questions.length} /></TabsTrigger>
+                    <TabsTrigger value="questions" className={TAB_CLASS}>Setup</TabsTrigger>
                     <TabsTrigger value="people" className={TAB_CLASS}>People <Count n={open.invites.length} /></TabsTrigger>
                     <TabsTrigger value="calls" className={TAB_CLASS}>Calls <Count n={callsFor(rows, open.id).length} /></TabsTrigger>
                   </TabsList>

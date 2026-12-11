@@ -295,6 +295,7 @@ export const surveyPostCallRun = (): AdminGenerationDetail => ({
     call_session_id: 'srv-1', raw_count: 2, clean_count: 2, reason: 'ruby_closed',
     answers: [{ question_id: 'q1', question: 'How did you get your last product photos made?', status: 'answered', answer: 'A studio in town.' }],
     summary: 'Uses a local studio; cost is the pain.',
+    call_kind: 'survey', key_points: ['Uses a studio in town', 'Cost is the main pain'], team_notes: ['Asked about bulk photo pricing.'],
   } })],
 });
 

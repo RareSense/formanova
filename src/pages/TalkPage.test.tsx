@@ -42,7 +42,7 @@ describe('/survey/:token', () => {
   it('a closed survey gets a polite message', async () => {
     vi.mocked(openSurvey).mockResolvedValue({ found: false, closed: true, personName: null, language: 'en', maxMinutes: 10 });
     renderAt(TOKEN);
-    expect(await screen.findByText('This survey is closed.')).toBeTruthy();
+    expect(await screen.findByText('This call is closed.')).toBeTruthy();
     expect(screen.getByText('Thank you for your time.')).toBeTruthy();
     expect(document.title).toBe('Quick chat · Formanova');
   });

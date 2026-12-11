@@ -1,4 +1,7 @@
-/** Calls: the list on the left, the open call on the right (summary, answers, recording, transcript). Phones show one at a time. */
+/**
+ * Calls: the list on the left, the open call on the right (summary, key points, team notes, answers, recording,
+ * transcript). A free call (no questions) has no Answers section. Phones show one at a time.
+ */
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ChevronDown, Loader2, Play } from 'lucide-react';
 
@@ -41,6 +44,18 @@ function Recording({ call }: { call: SurveyCallRow }) {
   );
 }
 
+function Points({ label, items }: { label: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <section aria-label={label} className="space-y-3">
+      <h4 className="font-sans normal-case tracking-normal leading-tight text-sm font-medium">{label}</h4>
+      <ul className="list-disc space-y-1.5 pl-5">
+        {items.map((item, i) => <li key={i} className="leading-relaxed">{item}</li>)}
+      </ul>
+    </section>
+  );
+}
+
 function CallView({ call, onBack }: { call: SurveyCallRow; onBack: () => void }) {
   return (
     <article aria-label={`Call with ${who(call)}`} className="space-y-8">
@@ -52,20 +67,24 @@ function CallView({ call, onBack }: { call: SurveyCallRow; onBack: () => void })
       <section aria-label="Summary">
         <p className="leading-relaxed">{call.summary || (call.status === 'completed' ? 'No summary.' : 'Not read yet.')}</p>
       </section>
+      <Points label="Key points" items={call.keyPoints} />
+      <Points label="Notes for the team" items={call.teamNotes} />
       <Recording call={call} />
-      <section aria-label="Answers" className="space-y-5">
-        <h4 className="font-sans normal-case tracking-normal leading-tight text-sm font-medium">Answers</h4>
-        {call.answers.length === 0 && <p className="text-sm text-muted-foreground">None.</p>}
-        <ol className="space-y-5">
-          {call.answers.map((a) => (
-            <li key={a.questionId} className="space-y-1">
-              <p className="text-sm text-muted-foreground">{a.question || a.questionId}{a.status === 'partly' ? ' · Partly' : ''}</p>
-              {a.status === 'not_asked' ? <p className="text-sm italic text-muted-foreground">Not asked</p>
-                : <p className="leading-relaxed">{a.answer || '–'}</p>}
-            </li>
-          ))}
-        </ol>
-      </section>
+      {call.kind === 'survey' && (
+        <section aria-label="Answers" className="space-y-5">
+          <h4 className="font-sans normal-case tracking-normal leading-tight text-sm font-medium">Answers</h4>
+          {call.answers.length === 0 && <p className="text-sm text-muted-foreground">None.</p>}
+          <ol className="space-y-5">
+            {call.answers.map((a) => (
+              <li key={a.questionId} className="space-y-1">
+                <p className="text-sm text-muted-foreground">{a.question || a.questionId}{a.status === 'partly' ? ' · Partly' : ''}</p>
+                {a.status === 'not_asked' ? <p className="text-sm italic text-muted-foreground">Not asked</p>
+                  : <p className="leading-relaxed">{a.answer || '–'}</p>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <Collapsible>
         <CollapsibleTrigger className="group flex items-center gap-2 rounded-md text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           Transcript <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
