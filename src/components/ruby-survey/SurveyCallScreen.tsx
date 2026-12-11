@@ -72,8 +72,6 @@ export function SurveyCallScreen({ token, userId, personName, maxMinutes, startL
           {status === 'idle' && (
             <>
               <h1 className="font-display text-4xl uppercase leading-none tracking-wide">{personName ? `Hi ${personName}` : 'Hi there'}</h1>
-              <p className="pt-2 text-base">A quick chat with our AI.</p>
-              <p className="text-base text-muted-foreground">About {maxMinutes} min</p>
             </>
           )}
           {inCall && <p role="status" className="font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">
