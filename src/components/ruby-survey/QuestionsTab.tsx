@@ -1,5 +1,6 @@
 /**
- * Questions of a survey type as a plain numbered list in sections. Each question edits in place; its handle and
+ * A Ruby Studio call's setup: What she does, Personality, Abilities, then the optional questions (none = a free
+ * conversation; with questions it runs as a survey). Questions are a plain numbered list in sections. Each question edits in place; its handle and
  * "…" menu show on hover or focus. Reorder by dragging the handle, by Arrow up / down on the handle, or from the menu.
  * Edits the draft only (the page autosaves).
  */
@@ -14,6 +15,7 @@ import {
 import {
   addQuestion, dropQuestion, groupsOf, MAX_QUESTIONS, moveToGroup, renumberGroups, stepQuestion, type SurveyCampaign, type SurveyQuestion,
 } from '@/lib/ruby-survey/campaign';
+import { AbilitiesSection } from './AbilitiesSection';
 import { PlainText } from './PlainText';
 
 /** Hidden until the row is hovered or focused; always shown on touch screens. */
@@ -67,26 +69,34 @@ export function QuestionsTab({ draft, onChange }: Props) {
 
   return (
     <div className="space-y-10">
-      <PlainText
-        aria-label="Goal" value={draft.goal} maxLength={3000} placeholder="Add a goal: what do you want to learn?"
-        className="-mx-2 text-base text-muted-foreground" onChange={(goal) => onChange({ ...draft, goal })}
-      />
-      <div className="-mt-6 space-y-1">
-        <p className="text-sm font-medium">How she behaves</p>
+      <div className="space-y-1">
+        <p className="text-sm font-medium">What she does</p>
         <PlainText
-          aria-label="How she behaves" value={draft.style ?? ''} maxLength={2000}
-          placeholder="Tone, pace, what to dig into. Optional."
+          aria-label="What she does" value={draft.goal} maxLength={3000}
+          placeholder="E.g. Help new users make their first CAD, step by step."
+          className="-mx-2 text-base text-muted-foreground" onChange={(goal) => onChange({ ...draft, goal })}
+        />
+      </div>
+      <div className="-mt-4 space-y-1">
+        <p className="text-sm font-medium">Personality</p>
+        <PlainText
+          aria-label="Personality" value={draft.style ?? ''} maxLength={2000}
+          placeholder="Warm, playful, short sentences. Optional."
           className="-mx-2 text-sm text-muted-foreground" onChange={(style) => onChange({ ...draft, style })}
         />
-        <p className="text-xs text-muted-foreground">She follows this but never reads it out.</p>
+        <p className="text-xs text-muted-foreground">She follows these but never reads them out.</p>
       </div>
+      <AbilitiesSection draft={draft} onChange={onChange} />
 
-      {list.length === 0 && (
-        <div className="space-y-4 py-8 text-center">
-          <p className="text-muted-foreground">No questions yet.</p>
-          <Button className="px-6" onClick={() => add(1)}><Plus className="mr-2 h-4 w-4" /> Add question</Button>
-        </div>
-      )}
+      <div className="space-y-1">
+        <p className="text-sm font-medium">Questions</p>
+        <p className="text-xs text-muted-foreground">Optional. None: a free conversation. Some: a survey.</p>
+        {list.length === 0 && (
+          <Button variant="ghost" size="sm" className="-ml-3 mt-2 px-3 text-muted-foreground hover:text-foreground" onClick={() => add(1)}>
+            <Plus className="mr-2 h-4 w-4" /> Add question
+          </Button>
+        )}
+      </div>
 
       {sections.map(({ group, items }, g) => (
         <section key={`${group}-${g}`} aria-label={`Section ${g + 1}`} className="space-y-2">

@@ -43,4 +43,17 @@ describe('saved survey calls for the admin', () => {
     expect(callsFor([named], 'cmp_9', 'inv_9')).toHaveLength(1);
     expect(callsFor([named], 'cmp_9', 'general')).toHaveLength(0);
   });
+
+  it('older saves read as surveys with no key points or notes', () => {
+    expect(surveyCallFromDetail(detail())).toMatchObject({ kind: 'survey', keyPoints: [], teamNotes: [] });
+  });
+
+  it('a free call reads its kind, key points and team notes', () => {
+    const row = surveyCallFromDetail(detail({ steps: [{ tool_name: 'survey_save_call', took_ms: 1, at: null, input: {}, output: { result: {
+      campaign_id: 'cmp_1', call_kind: 'free', summary: 'Made a first CAD.', answers: [],
+      key_points: [' Found CAD from Image ', '', 3], team_notes: ['Wants a demo.'],
+    } } }] }));
+    expect(row).toMatchObject({ kind: 'free', answers: [], summary: 'Made a first CAD.', keyPoints: ['Found CAD from Image'], teamNotes: ['Wants a demo.'] });
+  });
 });
+

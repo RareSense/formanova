@@ -1,6 +1,7 @@
 /**
  * One saved survey call for the admin: the survey_post_call run's input (the words, recording, token) and its
- * save step's output (campaign, person, per-question answers, summary). Pure parsing; nothing is fetched here.
+ * save step's output (campaign, person, per-question answers, summary, and for Ruby Studio key points and team notes;
+ * a free call has no answers). Pure parsing; nothing is fetched here.
  */
 import type { SurveyCampaign } from '@/lib/ruby-survey/campaign';
 import type { AdminGenerationDetail } from '@/lib/admin-generations-api';
@@ -28,6 +29,10 @@ export interface SurveyCallRow {
   turns: AdminCallTurn[];
   answers: SurveyAnswer[];
   summary: string | null;
+  /** Ruby Studio: 'free' = no questions (a conversation that followed the prompt); older saves say nothing = survey. */
+  kind: 'survey' | 'free';
+  keyPoints: string[];
+  teamNotes: string[];
   recording: RecordingRef | null;
   /** The link it came through; names the campaign when the save step did not finish. */
   token: string | null;
@@ -35,6 +40,7 @@ export interface SurveyCallRow {
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const texts = (v: unknown): string[] => (Array.isArray(v) ? v.map(text).filter(Boolean) : []);
 const STATUSES: AnswerStatus[] = ['answered', 'partly', 'not_asked'];
 
 /** The save step's result, wherever GraphFlow put it ({result: ...} or the bare object). */
@@ -77,6 +83,9 @@ export function surveyCallFromDetail(detail: AdminGenerationDetail): SurveyCallR
     turns,
     answers,
     summary: text(out.summary) || null,
+    kind: out.call_kind === 'free' ? 'free' : 'survey',
+    keyPoints: texts(out.key_points),
+    teamNotes: texts(out.team_notes),
     recording: recordingOf(input.recording),
     token: text(input.token) || null,
   };

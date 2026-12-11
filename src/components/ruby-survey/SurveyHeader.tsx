@@ -1,5 +1,5 @@
 /**
- * The open survey's header: its name (click to rename), Open/Closed, counts, the save state, Settings and the
+ * The open call's header: its name (click to rename), Open/Closed, counts, the save state, Settings and the
  * one main action, Copy link (the general link).
  */
 import { useEffect, useRef, useState } from 'react';
@@ -29,7 +29,7 @@ function SurveyName({ value, onChange }: { value: string; onChange: (name: strin
   if (editing) {
     return (
       <Input
-        ref={input} aria-label="Name" value={text} maxLength={120} placeholder="Survey name"
+        ref={input} aria-label="Name" value={text} maxLength={120} placeholder="Call name"
         className="h-11 min-w-0 flex-1 border-0 bg-muted/50 px-2 text-2xl font-semibold shadow-none focus-visible:ring-2"
         onChange={(e) => setText(e.target.value)} onBlur={commit}
         onKeyDown={(e) => {
@@ -97,7 +97,7 @@ interface Props {
   languages: CallLanguage[];
   people: number;
   calls: number;
-  /** The general link works only once the survey was saved. */
+  /** The general link works only once the call was saved. */
   linkReady: boolean;
   save: { state: SaveState; problems: string[]; retry: () => void };
   onChange: (next: SurveyCampaign) => void;

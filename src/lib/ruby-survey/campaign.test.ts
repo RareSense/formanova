@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addQuestion, blankCampaign, blankInvite, blankQuestion, campaignProblems, forSave, groupsOf, isToken, dropQuestion, moveQuestion, moveToGroup, newToken, stepQuestion, talkLink } from './campaign';
+import { ABILITY_FIELDS, abilitiesOf, DEFAULT_ABILITIES, isFreeCall, addQuestion, blankCampaign, blankInvite, blankQuestion, campaignProblems, forSave, groupsOf, isToken, dropQuestion, moveQuestion, moveToGroup, newToken, stepQuestion, talkLink } from './campaign';
 import { OWNER_EXAMPLES } from './examples';
 
 describe('survey campaign helpers', () => {
@@ -13,7 +13,7 @@ describe('survey campaign helpers', () => {
   it('a new campaign has its own general link and no problems once named', () => {
     const c = blankCampaign();
     expect(isToken(c.link_token)).toBe(true);
-    expect(campaignProblems(c)).toEqual(['Add a name', 'Add a goal']);
+    expect(campaignProblems(c)).toEqual(['Add a name', 'Add what she does']);
     expect(campaignProblems({ ...c, name: 'Q4', goal: 'learn' })).toEqual([]);
   });
 
@@ -88,5 +88,31 @@ describe('question reorder', () => {
   it('keeps the "How she behaves" notes, trimmed, and sends empty when unset', () => {
     expect(forSave({ ...blankCampaign(), style: '  Casual and warm.  ' }).style).toBe('Casual and warm.');
     expect(forSave(blankCampaign()).style).toBe('');
+  });
+
+  it('Ruby Studio: a new call has today\'s abilities and no questions (a free call)', () => {
+    const c = blankCampaign();
+    expect(c.abilities).toEqual({ show: true, answer_formanova: false, end_call: true, notes: true });
+    expect(c.abilities).not.toBe(DEFAULT_ABILITIES);
+    expect(isFreeCall(c)).toBe(true);
+    expect(isFreeCall({ ...c, questions: [blankQuestion()] })).toBe(false);
+  });
+
+  it('an older saved call without abilities saves with the defaults; partial ones keep what is set', () => {
+    const { abilities: _drop, ...old } = blankCampaign();
+    expect(forSave(old as ReturnType<typeof blankCampaign>).abilities).toEqual(DEFAULT_ABILITIES);
+    const partial = { ...blankCampaign(), abilities: { answer_formanova: true } as never };
+    expect(forSave(partial).abilities).toEqual({ ...DEFAULT_ABILITIES, answer_formanova: true });
+    expect(abilitiesOf({ abilities: { show: 'yes' } as never }).show).toBe(true);
+  });
+
+  it('forSave sends what she does and her personality trimmed, with the abilities as set', () => {
+    const c = { ...blankCampaign(), goal: '  Help new users make a CAD. ', style: ' Warm, playful ', abilities: { ...DEFAULT_ABILITIES, end_call: false } };
+    expect(forSave(c)).toMatchObject({ goal: 'Help new users make a CAD.', style: 'Warm, playful', abilities: { end_call: false, show: true } });
+  });
+
+  it('has four short ability labels with one-line hints', () => {
+    expect(ABILITY_FIELDS.map((f) => f.label)).toEqual(['Show things on screen', 'Answer FormaNova questions', 'End the call herself', 'Take notes for the team']);
+    for (const f of ABILITY_FIELDS) expect(f.hint.length).toBeLessThanOrEqual(40);
   });
 });

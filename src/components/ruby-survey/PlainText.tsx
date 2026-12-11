@@ -14,6 +14,20 @@ export const PlainText = forwardRef<HTMLTextAreaElement, Props>(({ value, onChan
     t.style.height = 'auto';
     t.style.height = `${t.scrollHeight}px`;
   }, [value]);
+  // Grow again when the width changes (layout settling, fonts, window resize), or a wrapped last line is cut off.
+  useEffect(() => {
+    const t = el.current;
+    if (!t || typeof ResizeObserver === 'undefined') return undefined;
+    let width = t.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (t.clientWidth === width) return;
+      width = t.clientWidth;
+      t.style.height = 'auto';
+      t.style.height = `${t.scrollHeight}px`;
+    });
+    watch.observe(t);
+    return () => watch.disconnect();
+  }, []);
   return (
     <textarea
       ref={el} rows={1} value={value} onChange={(e) => onChange(e.target.value)}

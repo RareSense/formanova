@@ -1,5 +1,5 @@
 /**
- * A Ruby survey campaign as the admin edits it (Ruby repo docs/SURVEY_DESIGN.md). Pure helpers only: no requests.
+ * A Ruby Studio call (owner 2026-12-11; a survey is the kind with questions) as the admin edits it (Ruby repo docs/SURVEY_DESIGN.md). Pure helpers only: no requests.
  * Field names match Ruby's schema (app/survey/schemas.py) so the object is sent as it is.
  */
 
@@ -23,12 +23,36 @@ export interface SurveyInvite {
   status: 'active' | 'paused';
 }
 
+/** Ruby Studio switches. Missing (older saved calls) = the defaults, which are what every call did before. */
+export interface CallAbilities {
+  /** Show things on the side of their screen. */
+  show: boolean;
+  /** Answer FormaNova questions from the support facts. */
+  answer_formanova: boolean;
+  /** Hang up herself after her goodbye. */
+  end_call: boolean;
+  /** Take notes for the team (saved with the call). */
+  notes: boolean;
+}
+
+export const DEFAULT_ABILITIES: CallAbilities = { show: true, answer_formanova: false, end_call: true, notes: true };
+
+/** The four switches, with the admin's labels and one-line hints, in order. */
+export const ABILITY_FIELDS: { key: keyof CallAbilities; label: string; hint: string }[] = [
+  { key: 'show', label: 'Show things on screen', hint: 'Lists and recaps beside the call.' },
+  { key: 'answer_formanova', label: 'Answer FormaNova questions', hint: 'Off: she notes them for the team.' },
+  { key: 'end_call', label: 'End the call herself', hint: 'Off: they hang up.' },
+  { key: 'notes', label: 'Take notes for the team', hint: 'Saved with the call.' },
+];
+
 export interface SurveyCampaign {
   id: string;
   name: string;
+  /** "What she does": the main prompt (Ruby's field name stays goal). */
   goal: string;
-  /** How the AI should behave on this survey (tone, pace, what to dig into). Never read out. Owner 2026-12-11. */
+  /** "Personality": tone, pace, what to dig into. Wins over her own guess. Never read out. Owner 2026-12-11. */
   style?: string;
+  abilities?: CallAbilities;
   questions: SurveyQuestion[];
   language: string;
   max_minutes: number;
@@ -60,10 +84,19 @@ export function newSurveyId(prefix: string): string {
 
 export function blankCampaign(): SurveyCampaign {
   return {
-    id: newSurveyId('cmp'), name: '', goal: '', questions: [], language: 'en', max_minutes: 10,
+    id: newSurveyId('cmp'), name: '', goal: '', style: '', abilities: { ...DEFAULT_ABILITIES }, questions: [], language: 'en', max_minutes: 10,
     status: 'active', link_token: newToken(), invites: [],
   };
 }
+
+/** The call's switches, defaults filled in for anything missing. */
+export function abilitiesOf(c: Pick<SurveyCampaign, 'abilities'>): CallAbilities {
+  const a = c.abilities ?? ({} as Partial<CallAbilities>);
+  return Object.fromEntries(Object.entries(DEFAULT_ABILITIES).map(([k, d]) => [k, typeof a[k] === 'boolean' ? a[k] : d])) as unknown as CallAbilities;
+}
+
+/** No questions: a free conversation that follows "What she does". */
+export const isFreeCall = (c: Pick<SurveyCampaign, 'questions'>): boolean => c.questions.length === 0;
 
 export function blankQuestion(group = 1): SurveyQuestion {
   return { id: newSurveyId('q'), text: '', must: true, group };
@@ -111,7 +144,7 @@ export function talkLink(token: string, origin: string = window.location.origin)
 export function campaignProblems(c: SurveyCampaign): string[] {
   const out: string[] = [];
   if (!c.name.trim()) out.push('Add a name');
-  if (!c.goal.trim()) out.push('Add a goal');
+  if (!c.goal.trim()) out.push('Add what she does');
   if (c.questions.length > MAX_QUESTIONS) out.push(`At most ${MAX_QUESTIONS} questions`);
   if (c.questions.some((q) => !q.text.trim())) out.push('Fill or remove empty questions');
   if (!Number.isInteger(c.max_minutes) || c.max_minutes < MIN_MINUTES || c.max_minutes > MAX_MINUTES) {
@@ -128,6 +161,7 @@ export function forSave(c: SurveyCampaign): SurveyCampaign {
     name: c.name.trim(),
     goal: c.goal.trim(),
     style: (c.style ?? '').trim(),
+    abilities: abilitiesOf(c),
     questions: renumberGroups(c.questions.map((q) => ({ ...q, text: q.text.trim() }))),
     invites: c.invites.map((i) => ({
       ...i, name: i.name.trim(), role: i.role.trim(), context: i.context.trim(), avoid: i.avoid.trim(),

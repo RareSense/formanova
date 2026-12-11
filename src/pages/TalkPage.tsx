@@ -33,7 +33,7 @@ export default function TalkPage() {
   }
   if (!valid || opened.isError || !opened.data?.found) {
     const [title, line] = opened.isError ? ['Try again later', 'Something went wrong.']
-      : opened.data?.closed ? ['This survey is closed.', 'Thank you for your time.'] : ['Link not active', 'Ask for a new link.'];
+      : opened.data?.closed ? ['This call is closed.', 'Thank you for your time.'] : ['Link not active', 'Ask for a new link.'];
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-2 px-6 text-center">
         <h1 className="font-sans normal-case tracking-normal leading-tight text-2xl font-semibold">{title}</h1>
