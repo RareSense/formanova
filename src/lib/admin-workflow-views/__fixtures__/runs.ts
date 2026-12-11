@@ -254,6 +254,50 @@ export const fixCadPostCallRun = (): AdminGenerationDetail => ({
   } })],
 });
 
+const surveyToken = 'Qx3vT0kq8Zr2Lm9Wn4Yb7Hc1Pd6Fs5Ja0Ue2Ri8OtVg';
+const surveyCampaign = {
+  id: 'cmp_q4', name: 'Jewellers Q4', goal: 'Learn how small jewellers get product photos today.',
+  questions: [{ id: 'q1', text: 'How did you get your last product photos made?', must: true },
+    { id: 'q2', text: 'What did that cost you?', must: false }],
+  language: 'en', max_minutes: 8, status: 'active', link_token: surveyToken,
+  invites: [{ id: 'inv_sam', name: 'Sam Lee', role: 'Owner, Lee Gems', context: 'Met at the fair.', extra_questions: ['How many pieces a month?'],
+    avoid: 'Their old supplier.', token: 'Ab3vT0kq8Zr2Lm9Wn4Yb7Hc1Pd6Fs5Ja0Ue2Ri8OtVg', status: 'active' }],
+};
+
+export const surveyAdminRun = (): AdminGenerationDetail => ({
+  ...base('survey_admin', 0, 0),
+  input_payload: { payload: { action: 'save', campaign: surveyCampaign } },
+  steps: [step('survey_admin', { result: { campaign: { ...surveyCampaign, updated_at: '2026-12-11T09:00:00+00:00' } } })],
+});
+
+export const surveyOpenRun = (): AdminGenerationDetail => ({
+  ...base('survey_open', 0, 0),
+  input_payload: { payload: { token: surveyToken } },
+  steps: [step('survey_open', { result: { found: true, person_name: 'Sam', language: 'en', max_minutes: 8 } })],
+});
+
+export const surveyVoiceRun = (): AdminGenerationDetail => ({
+  ...base('survey_voice_session', 0, 0),
+  input_payload: { payload: { token: surveyToken, language: 'en', sdp: 'v=0 offer', call_session_id: 'srv-1' } },
+  steps: [step('survey_voice_session', { result: { sdp: 'v=0 answer', greeting: 'Start now.', language: 'en', max_minutes: 8 } })],
+});
+
+export const surveyPostCallRun = (): AdminGenerationDetail => ({
+  ...base('survey_post_call', 0, 0),
+  input_payload: { payload: {
+    purpose: 'survey', token: surveyToken, call_session_id: 'srv-1', reason: 'ruby_closed',
+    started_at: '2026-12-11T09:00:00Z', ended_at: '2026-12-11T09:06:00Z',
+    turns: [{ role: 'ruby', text: 'Hi Sam, I am Ruby. Shall we continue?' }, { role: 'client', text: 'Sure, we use a studio in town.' }],
+    recording: { mime: 'audio/webm', final_sha256: null, parts: [{ seq: 0, sha256: 'c'.repeat(64) }] },
+  } },
+  steps: [step('survey_save_call', { result: {
+    purpose: 'survey', campaign_id: 'cmp_q4', campaign_name: 'Jewellers Q4', invite_id: 'inv_sam', person_name: 'Sam Lee',
+    call_session_id: 'srv-1', raw_count: 2, clean_count: 2, reason: 'ruby_closed',
+    answers: [{ question_id: 'q1', question: 'How did you get your last product photos made?', status: 'answered', answer: 'A studio in town.' }],
+    summary: 'Uses a local studio; cost is the pain.',
+  } })],
+});
+
 export const unknownRun = (): AdminGenerationDetail => ({
   ...base('fix_model_shot_higher_tier', 10, 10),
   input_payload: { payload: { fix_instruction: 'remove the second ring', result_image_url: api(70), category: 'ring' } },
@@ -360,6 +404,10 @@ export const FIXTURES: Record<string, () => AdminGenerationDetail> = {
   fix_cad_voice_session: fixCadVoiceRun,
   fix_cad_text_turn: fixCadTextRun,
   fix_cad_post_call: fixCadPostCallRun,
+  survey_admin: surveyAdminRun,
+  survey_open: surveyOpenRun,
+  survey_voice_session: surveyVoiceRun,
+  survey_post_call: surveyPostCallRun,
   Product_shot_pipeline: () => lowPhotoRun('Product_shot_pipeline', true),
   Product_shot_pipeline_higher_tier: productShotRun,
   Product_shot_pipeline_higher_tier_4k: () => renamed(productShotRun(), 'Product_shot_pipeline_higher_tier_4k'),
