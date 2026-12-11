@@ -8,8 +8,7 @@ import { Phone, Send, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { RubyOrb } from '@/components/sales/RubyOrb';
-import { RUBY_FRAME, RubyCallButtons, RubyLanguageSelect, RubyLiveCaption } from '@/components/sales/RubyCallParts';
-import type { CallLanguage } from '@/lib/ruby-call/sales-call-api';
+import { RUBY_FRAME, RubyCallButtons, RubyLiveCaption } from '@/components/sales/RubyCallParts';
 import type { CallErrorCode } from '@/lib/ruby-call/webrtc-call';
 import { buildSurveyCallRecord, retrySurveyCalls, saveSurveyCall, saveSurveyCallOnPageHide } from '@/lib/ruby-survey/survey-call-record';
 import { useSurveyCall } from '@/lib/ruby-survey/useSurveyCall';
@@ -20,7 +19,7 @@ const ERRORS: Record<CallErrorCode, string> = {
   mic_missing: 'No microphone found.',
   unsupported: 'This browser cannot call. Try Chrome, Safari or Firefox.',
   connection_lost: 'Connection lost.',
-  no_answer: 'Ruby did not pick up. Try again.',
+  no_answer: 'No answer. Try again.',
   start_failed: 'Could not start. Try again.',
 };
 
@@ -29,14 +28,14 @@ interface Props {
   userId: string;
   personName: string | null;
   maxMinutes: number;
-  languages: CallLanguage[];
+  /** The survey's language; Ruby then follows whatever language the person speaks (no picker). */
   startLanguage: string;
   /** Test seams, passed to the call hook. */
   seams?: Pick<SurveyCallOptions, 'createCall' | 'createSession' | 'createRecorder'>;
 }
 
-export function SurveyCallScreen({ token, userId, personName, maxMinutes, languages, startLanguage, seams }: Props) {
-  const [language, setLanguage] = useState(startLanguage);
+export function SurveyCallScreen({ token, userId, personName, maxMinutes, startLanguage, seams }: Props) {
+  const language = startLanguage;
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState('');
   const call = useSurveyCall({
@@ -65,14 +64,15 @@ export function SurveyCallScreen({ token, userId, personName, maxMinutes, langua
 
   return (
     <div className="flex min-h-[calc(100dvh-8rem)] flex-col items-center justify-center gap-6 px-4 py-8 lg:flex-row lg:items-stretch">
-      <section aria-label="Call with Ruby"
+      <section aria-label="Call"
         className={`${RUBY_FRAME} flex w-full max-w-[400px] flex-col items-center justify-center px-6 py-10 text-center lg:min-h-[640px]`}>
         <RubyOrb level={orbLevel} calm={call.muted || status === 'ended' || status === 'failed'} voice={call.voiceLevel} className="w-44 sm:w-52" />
 
         <div className="mt-6 space-y-2">
           {status === 'idle' && (
             <>
-              <h1 className="font-display text-4xl uppercase leading-none tracking-wide">{personName ? `Hi ${personName}` : 'Talk to Ruby'}</h1>
+              <h1 className="font-display text-4xl uppercase leading-none tracking-wide">{personName ? `Hi ${personName}` : 'Hi there'}</h1>
+              <p className="pt-2 text-base">A quick chat with our AI.</p>
               <p className="text-base text-muted-foreground">About {maxMinutes} min</p>
             </>
           )}
@@ -84,7 +84,6 @@ export function SurveyCallScreen({ token, userId, personName, maxMinutes, langua
 
         {status === 'idle' && (
           <div className="mt-8 flex w-full max-w-[16rem] flex-col gap-4">
-            <RubyLanguageSelect languages={languages} value={language} onChange={setLanguage} />
             <Button size="lg" className="h-14 w-full px-6 text-base" onClick={() => void call.start(language)}>
               <Phone className="mr-2 h-5 w-5" aria-hidden="true" /> Start
             </Button>
@@ -98,7 +97,7 @@ export function SurveyCallScreen({ token, userId, personName, maxMinutes, langua
               chat={{ on: typing, toggle: () => setTyping((t) => !t) }} />
             {typing && (
               <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); send(); }}>
-                <Input aria-label="Type to Ruby" value={text} maxLength={1000} placeholder="Type here" onChange={(e) => setText(e.target.value)} />
+                <Input aria-label="Type a message" value={text} maxLength={1000} placeholder="Type here" onChange={(e) => setText(e.target.value)} />
                 <Button type="submit" size="icon" aria-label="Send" disabled={!live || !text.trim()}><Send className="h-4 w-4" /></Button>
               </form>
             )}

@@ -27,6 +27,8 @@ export interface SurveyCampaign {
   id: string;
   name: string;
   goal: string;
+  /** How the AI should behave on this survey (tone, pace, what to dig into). Never read out. Owner 2026-12-11. */
+  style?: string;
   questions: SurveyQuestion[];
   language: string;
   max_minutes: number;
@@ -125,6 +127,7 @@ export function forSave(c: SurveyCampaign): SurveyCampaign {
     ...c,
     name: c.name.trim(),
     goal: c.goal.trim(),
+    style: (c.style ?? '').trim(),
     questions: renumberGroups(c.questions.map((q) => ({ ...q, text: q.text.trim() }))),
     invites: c.invites.map((i) => ({
       ...i, name: i.name.trim(), role: i.role.trim(), context: i.context.trim(), avoid: i.avoid.trim(),
@@ -140,4 +143,36 @@ export function moveQuestion(list: SurveyQuestion[], index: number, step: -1 | 1
   const next = [...list];
   [next[index], next[to]] = [next[to], next[index]];
   return next;
+}
+
+/**
+ * Moves a question one place up (-1) or down (+1). At the edge of its section it joins the next section instead
+ * (keyboard reorder that can cross sections); sections are renumbered after.
+ */
+export function stepQuestion(list: SurveyQuestion[], index: number, step: -1 | 1): SurveyQuestion[] {
+  const to = index + step;
+  if (index < 0 || index >= list.length) return list;
+  const q = list[index];
+  if (to >= 0 && to < list.length && list[to].group === q.group) return moveQuestion(list, index, step);
+  if (to < 0 || to >= list.length) return list;
+  return renumberGroups(list.map((x, n) => (n === index ? { ...x, group: list[to].group } : x)));
+}
+
+/** Drag and drop: the question at `from` takes the place of the one at `to`, and joins its section. */
+export function dropQuestion(list: SurveyQuestion[], from: number, to: number): SurveyQuestion[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
+  const next = [...list];
+  const [q] = next.splice(from, 1);
+  next.splice(to, 0, { ...q, group: list[to].group });
+  return renumberGroups(next);
+}
+
+/** Moves a question to the end of a section (a new section when `group` is past the last). */
+export function moveToGroup(list: SurveyQuestion[], index: number, group: number): SurveyQuestion[] {
+  if (index < 0 || index >= list.length) return list;
+  const q = { ...list[index], group };
+  const rest = list.filter((_, n) => n !== index);
+  const last = rest.reduce((at, x, n) => (x.group === group ? n : at), -1);
+  rest.splice(last === -1 ? rest.length : last + 1, 0, q);
+  return renumberGroups(rest);
 }
