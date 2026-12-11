@@ -61,8 +61,9 @@ describe('survey call screen', () => {
   it('greets by first name and starts the call with the link token', async () => {
     renderCall();
     expect(screen.getByText('Hi Sam')).toBeTruthy();
-    expect(screen.getByText('About 8 min')).toBeTruthy();
-    expect(screen.getByText('A quick chat with our AI.')).toBeTruthy();
+    // Owner 2026-12-12: the page shows only the greeting and Start; Ruby explains the call herself.
+    expect(screen.queryByText(/About \d+ min/)).toBeNull();
+    expect(screen.queryByText(/quick chat/i)).toBeNull();
     expect(document.body.textContent).not.toMatch(/Ruby/);
     await startCall();
     expect(sessionArgs).toMatchObject({ token: 'tok', language: 'en' });
