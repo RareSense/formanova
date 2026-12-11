@@ -71,6 +71,15 @@ export function QuestionsTab({ draft, onChange }: Props) {
         aria-label="Goal" value={draft.goal} maxLength={3000} placeholder="Add a goal: what do you want to learn?"
         className="-mx-2 text-base text-muted-foreground" onChange={(goal) => onChange({ ...draft, goal })}
       />
+      <div className="-mt-6 space-y-1">
+        <p className="text-sm font-medium">How she behaves</p>
+        <PlainText
+          aria-label="How she behaves" value={draft.style ?? ''} maxLength={2000}
+          placeholder="Tone, pace, what to dig into. Optional."
+          className="-mx-2 text-sm text-muted-foreground" onChange={(style) => onChange({ ...draft, style })}
+        />
+        <p className="text-xs text-muted-foreground">She follows this but never reads it out.</p>
+      </div>
 
       {list.length === 0 && (
         <div className="space-y-4 py-8 text-center">

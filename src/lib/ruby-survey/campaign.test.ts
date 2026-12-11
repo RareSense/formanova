@@ -84,4 +84,9 @@ describe('question reorder', () => {
     const fresh = moveToGroup(qs, 0, 5);
     expect(fresh[fresh.length - 1]).toMatchObject({ id: 'q1', group: 5 });
   });
+
+  it('keeps the "How she behaves" notes, trimmed, and sends empty when unset', () => {
+    expect(forSave({ ...blankCampaign(), style: '  Casual and warm.  ' }).style).toBe('Casual and warm.');
+    expect(forSave(blankCampaign()).style).toBe('');
+  });
 });

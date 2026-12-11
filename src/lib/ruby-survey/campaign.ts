@@ -27,6 +27,8 @@ export interface SurveyCampaign {
   id: string;
   name: string;
   goal: string;
+  /** How the AI should behave on this survey (tone, pace, what to dig into). Never read out. Owner 2026-12-11. */
+  style?: string;
   questions: SurveyQuestion[];
   language: string;
   max_minutes: number;
@@ -125,6 +127,7 @@ export function forSave(c: SurveyCampaign): SurveyCampaign {
     ...c,
     name: c.name.trim(),
     goal: c.goal.trim(),
+    style: (c.style ?? '').trim(),
     questions: renumberGroups(c.questions.map((q) => ({ ...q, text: q.text.trim() }))),
     invites: c.invites.map((i) => ({
       ...i, name: i.name.trim(), role: i.role.trim(), context: i.context.trim(), avoid: i.avoid.trim(),
