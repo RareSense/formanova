@@ -361,7 +361,11 @@ export function FixScreen(props: FixScreenProps) {
   const chat = guideSaid.length ? mergeThreads(ruby.messages, guideSaid) : ruby.messages;
   const lastRuby = [...ruby.messages].reverse().find((m) => m.from === 'ruby');
   // Her Yes button: when she asked about the 3D view, or when no call is going (nobody to ask).
-  const offerView = intro && (ASKS_VIEW.test(lastRuby?.text ?? '') || callStatus === 'failed' || callStatus === 'ended');
+  // Her Yes button while she asks; otherwise, once the call is up, a plain Open 3D view button stays while the view is
+  // closed (a customer on 2026-12-12 could not open it when she said "it's open" without opening it).
+  const asksView = ASKS_VIEW.test(lastRuby?.text ?? '');
+  const offerView = intro && (asksView || callStatus === 'live' || callStatus === 'failed' || callStatus === 'ended');
+  const openViewLabel = asksView ? 'Yes, open 3D' : 'Open 3D view';
 
   /** With unsent changes, ending asks first (once): the popup. True when it is up. */
   const askFirst = () => {
@@ -579,8 +583,9 @@ export function FixScreen(props: FixScreenProps) {
         language={props.voice ? { languages, value: language, onChange: pickLanguage } : undefined}
         onOpenView={offerView ? () => {
           setViewOpen(true);
-          ruby.tell('The user tapped Yes, open 3D. The 3D view is open now.');
+          ruby.tell(`The user tapped ${openViewLabel}. The 3D view is open now.`);
         } : undefined}
+        openViewLabel={openViewLabel}
         annotations={annotations}
         onComment={comment}
         onCommentDone={commentDone}

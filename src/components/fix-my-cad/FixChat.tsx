@@ -51,6 +51,8 @@ export interface FixChatProps {
   language?: { languages: CallLanguage[]; value: string; onChange: (code: string) => void };
   /** Shown when Ruby asked to open the 3D view (or there is no call): the user's Yes. */
   onOpenView?: () => void;
+  /** The open-view button's words: "Yes, open 3D" while Ruby asks, else "Open 3D view". */
+  openViewLabel?: string;
   /** The End button; defaults to the call's own end. */
   onEnd?: () => void;
   /** Their marked pictures, in the thread where they were added. */
@@ -161,7 +163,7 @@ export function FixChat(props: FixChatProps) {
           {props.onOpenView && (
             <Button type="button" className="h-11 rounded-none px-6" onClick={props.onOpenView}>
               <Box className="mr-2 h-5 w-5" aria-hidden="true" />
-              Yes, open 3D
+              {props.openViewLabel ?? 'Yes, open 3D'}
             </Button>
           )}
         </div>
