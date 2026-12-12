@@ -129,6 +129,18 @@ describe('Improve My CAD on the call', () => {
     expect(document.body.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
   }, 15000);
 
+  // A customer on 2026-12-12: Ruby said "it's open" without opening it, and her Yes button had gone. A plain button stays.
+  it('keeps an Open 3D view button while the view is closed on a live call, even when Ruby is not asking', async () => {
+    await open(false, false);
+    await act(async () => { engine.says('ruby', "Alright, hold on, opening it now. Okay, it's open. What would you like changed?"); });
+    await stop();
+    expect(screen.queryByRole('button', { name: 'Yes, open 3D' })).toBeNull();
+    await press('Open 3D view');
+    expect(screen.getByRole('toolbar', { name: 'Drawing tools' })).toBeTruthy();
+    expect(engine.notes).toContain('[Screen] The user tapped Open 3D view. The 3D view is open now.');
+    expect(screen.queryByRole('button', { name: 'Open 3D view' })).toBeNull();
+  }, 15000);
+
   // Seen on the v7 shots: while the version loads (call not dialled yet), the card showed the old typed explainer.
   it('shows no explainer text on the card while the call waits to start', async () => {
     const p = props();
