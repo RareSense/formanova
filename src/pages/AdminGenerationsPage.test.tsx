@@ -70,6 +70,24 @@ describe('AdminGenerationsPage cost columns', () => {
     return view;
   }
 
+  // Owner 2026-12-12: Ruby Studio's own list/save runs looked like survey calls.
+  it('hides Ruby Studio page-load runs (survey_admin) from the list', async () => {
+    listAdminGenerations.mockResolvedValue({
+      items: [row('wf-design', 'design_image_v1', 14, 0), row('wf-studio', 'survey_admin', 0, 0)],
+      total: 2, limit: 20, offset: 0,
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/admin/generations']}>
+          <AdminGenerationsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await view.findByText('wf-design@b.co');
+    expect(view.queryByText('wf-studio@b.co')).toBeNull();
+  });
+
   it('names the columns User paid and Workflow cost, each with a one-line explanation', async () => {
     const view = await renderList();
     expect(view.getByRole('columnheader', { name: /User paid/ })).toBeTruthy();

@@ -33,6 +33,7 @@ import { parseServerTime } from '@/lib/server-time';
 import { costView, USER_PAID_HELP, WORKFLOW_COST_HELP } from '@/lib/admin-cost-display';
 import { CostLabel, WorkflowCostValue } from '@/components/admin/AdminCost';
 import { ClientBadge } from '@/components/admin/ClientBadge';
+import { SURVEY_ADMIN_WORKFLOW } from '@/lib/ruby-survey-api';
 
 const PAGE_SIZE = 20;
 // 'queued' intentionally absent: the backend never sets it (rows start at 'running').
@@ -169,7 +170,9 @@ export default function AdminGenerationsPage() {
     retry: false,
   });
 
-  const serverItems = query.data?.items ?? [];
+  // Ruby Studio's own list/save runs are page loads, not work: hidden unless searched for by name (owner 2026-12-12).
+  const serverItems = (query.data?.items ?? []).filter((item) => item.workflow_name !== SURVEY_ADMIN_WORKFLOW
+    || (hasSearch && searchField === 'workflow' && trimmedSearch === SURVEY_ADMIN_WORKFLOW));
   const items = useMemo(
     () => (hasSearch
       ? serverItems.filter((item) => matchesAdminGenerationSearch(item, search))
